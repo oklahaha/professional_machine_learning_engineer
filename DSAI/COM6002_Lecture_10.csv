@@ -1,0 +1,68 @@
+Why is a centralised ETL approach slow for machine learning on very large data held in a database?,"All the data must be transferred from the database to your program before it can run, and that transfer is very slow."
+What is Hadoop's core principle?,Moving computation is cheaper than moving data.
+When was Apache Hadoop first released?,It was first released in 2006.
+"Do the database approaches (SQL, MongoDB) move data or computation?","They move data to the program, instead of moving computation to the data."
+What are the three steps of moving computation?,Send the code to all machines hosting the data; each machine runs it on its local data; only the local partial result is sent over the network.
+What is HDFS?,"The Hadoop Distributed File System: the underlying data management system behind Hadoop, basically a distributed file system."
+Why does HDFS store the same data on more than one node?,Data is replicated for availability (fault tolerance).
+What is MapReduce?,"The programming model of Hadoop: copy the program to the data, not the data to the program."
+What is the goal of the MapReduce framework?,Compute the result distributedly while minimising network traffic.
+"In the letter-count example, what does the mapper do?","It counts the frequency of each letter in its local text records and emits the counts as key-value pairs, e.g. `(a, 2,101,445)`."
+What form do MapReduce intermediate messages take?,Key-value pairs: they are the mapper results and the reducer inputs.
+How are intermediate messages routed to reducers?,So that all messages with the same key always go to the same reducer.
+What does the reducer do in the letter-count example?,"Combines all intermediate messages for a key into the final count, e.g. summing every `(a, …)` count."
+Name four hard parts of distributed programming that MapReduce handles for you.,"Locking for concurrency control, multiprocessing, communication over the network, and fault tolerance."
+What must the programmer define when using MapReduce?,Only the map and reduce functions (plus a few other functions); the system does the distributed dirty work.
+What architecture does HDFS use?,"Client-server, with a single master node (the NameNode) that manages the file system, and DataNodes that hold the data."
+What is the role of the NameNode?,It is the single master node that manages the file system (its metadata and the list of blocks).
+What is the role of a DataNode?,It holds the actual data blocks.
+How does HDFS store a file?,As a sequence of blocks; all blocks except the last are the same size.
+What is the typical default HDFS block size?,128MB (large block sizes of 128MB to 256MB are used).
+Can block size and replication be configured?,"Yes, both are configurable per file."
+What two messages does each DataNode send the NameNode?,A Heartbeat and a BlockReport.
+What does a BlockReport contain?,All the blocks stored on that DataNode.
+Why is a large block size necessary in HDFS?,"Fewer blocks to manage, so the block list fits in the NameNode, there is less metadata and faster NameNode processing, and MapReduce has fewer items to manage."
+What is the small files problem in HDFS?,"Many small files each need their own metadata, increasing the burden on the NameNode."
+What is the workaround for the small files problem?,Combine multiple small files into a single unit for storage.
+Why do large blocks hurt frequent random access?,"Even to access a small portion you must read the entire block from disk to memory, or write the entire block to multiple machines."
+What does write-once read-many mean in HDFS?,"Data is written only once; after that it is immutable (cannot be modified or deleted), and there is no limit on reads."
+What problem does write-once read-many avoid?,"Consistency and integrity issues from concurrent writes, so there is no locking and no deadlock."
+What is the default HDFS replication factor?,3: each block is stored on three nodes.
+Why is the NameNode a weakness of classic HDFS?,"There is only one, so it is a single point of failure."
+What is HDFS HA and what does it cost?,"High Availability: use two or more NameNodes, at the price of extra health-check and synchronisation overhead."
+"In HDFS HA, what does the Active NameNode do?",It handles all client operations.
+"In HDFS HA, what does the Standby NameNode do?","It stays synchronised with the Active NameNode's state, following leader/follower logic like the Raft algorithm."
+What do ZooKeeper and the Quorum Journal Manager do in HDFS HA?,ZooKeeper handles failover detection and leader election; the QJM replicates the metadata.
+List the pros of HDFS/Hadoop.,"Built on commodity hardware; highly scalable, with horizontal scaling without downtime; good for petabyte-level data."
+How does HDFS add or remove nodes without downtime?,The NameNode is informed about the new or removed nodes while it continues to serve.
+List the cons of HDFS/Hadoop.,"Low latency is impossible, and Hadoop is implemented in Java."
+"What is the status of MapReduce in MongoDB, and why?",It existed in earlier versions but is deprecated; MongoDB Aggregation integrates distributed processing better because MongoDB can optimise those queries.
+Is Spark a platform like Hadoop?,"No. Spark is a processing framework comparable to MapReduce, and it can run under Hadoop."
+How do MapReduce and Spark differ in handling intermediate results?,MapReduce reads from and writes intermediate results to disk at every step; Spark retains data in memory for subsequent steps.
+What is the impact of Spark keeping data in memory?,"It is faster (up to 100 times for small in-memory workloads) but needs more RAM, so it costs more."
+What is a Directed Acyclic Graph (DAG)?,A graph with directed edges and no cycles: following the edges always reaches a dead end.
+What are the stages of the word count logical execution plan as a DAG?,"Read, Map (count locally), Shuffle (send intermediate results), Reduce (consolidate results)."
+Why is Spark more flexible than MapReduce?,It allows arbitrary combinations of operations and automatically groups multiple local operations into one continuous pipeline.
+Why is a chain of MapReduce jobs slow?,"Each Map-Reduce job writes its result to disk, and the next job must read it back from disk."
+"What are PySpark, `pyspark.pandas` and MLlib?",PySpark is the Python package for Spark; `pyspark.pandas` is the Spark version of pandas; MLlib is Spark's machine learning library.
+Does every machine learning algorithm have a distributed version in Spark?,"No; some neural network components, such as CNN and RNN, do not."
+Why is moving computation not always cheaper than moving data today?,"Network speeds have skyrocketed and SSDs read up to 550MB/s, so moving data to the program no longer looks bad and may even be better."
+What is the modern cloud architecture for big data?,"Decouple compute from storage: HDFS is replaced by cloud storage, e.g. data on AWS S3 pulled by AWS EC2 compute (as in Databricks)."
+Why can MapReduce and Spark adapt to cloud storage easily?,Both HDFS and cloud storage behave like a file system.
+What must hold to decouple compute from storage on an on-premise server?,The intranet must be fast enough.
+What is Delta Lake?,"An open-source protocol, not a database system nor a storage system."
+What is the key concept of Delta Lake?,"Separating the metadata (JSON logs in a folder) from the data (multiple Parquet files), which achieves ACID transactions."
+What does a 'transaction' mean in Delta Lake?,"One single operation (such as a batch write or updating multiple values), not exactly the same as a database transaction."
+What kind of file format is Parquet?,A column-oriented format that also supports semi-structured data such as JSON.
+How does Parquet store nested JSON?,"It converts every leaf into a column, e.g. `student`, `profile.major`, `profile.year` (Dremel record shredding)."
+"How are Delta Lake log files named, and what else do they serve as?","In natural number order (`0005.json`, `0006.json`); they also serve as recovery logs."
+Why add checkpoints to the Delta Lake log?,To avoid recovering from the beginning of the log.
+How does Delta Lake update `part-001.parquet`?,"Files are immutable, so it creates `part-002.parquet` and adds a log action: remove `part-001.parquet`, insert `part-002.parquet`."
+What storage-layer operation resolves Delta Lake log conflicts?,An atomic put-if-absent operation (e.g. conditional writes on AWS S3).
+What happens if the next log file (e.g. `0005.json`) already exists?,"Another worker wrote an update: if its actions do not conflict with ours, try the next log (`0006.json`); if they conflict, abort and optionally retry."
+Does a Delta Lake delete remove the Parquet files?,No; data files are not deleted even for a delete command.
+What does `VACUUM` clean up?,Parquet files never registered in the logs (e.g. from a failed worker) and files logically removed beyond the retention period (e.g. 7 days).
+What does the retention period allow?,Time travel: querying or rolling back to previous versions of the data.
+Is `VACUUM` automatic?,No; Databricks offers scheduling and predictive optimisation to run it automatically.
+What is Databricks?,"A cloud platform, from the inventors of Spark and Delta Lake, that uses Spark and Delta Lake, is relatively easy to use and supports SQL."
+"What do Delta Lake, Iceberg and Hudi have in common, and how do they differ?",All store the actual data in Parquet; they differ in metadata format.

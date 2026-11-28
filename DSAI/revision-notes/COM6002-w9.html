@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COM6002 · Week 9 Cloud Computing</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<link rel="stylesheet" href="../assets/style.css">
+<script defer src="../assets/app.js"></script>
+</head>
+<body data-page="COM6002-w9">
+<header class="topbar">
+  <a class="home" href="../index.html">📚 DSAI Revision</a>
+  <span class="crumb">COM6002 Big Data Management › Week 9</span>
+  <span class="spacer"></span>
+  <button id="examToggle" aria-pressed="false" title="只顯示考試重點">⭐ Exam-only</button>
+  <button id="doneToggle" aria-pressed="false">標記為已溫習</button>
+  <button id="themeToggle" title="深色/淺色">◐</button>
+</header>
+<div class="layout">
+<nav class="toc"><h4>目錄</h4><ol></ol></nav>
+<main>
+<p class="meta">COM6002 · Week 9 · Source: 9-Cloud.pptx（46 slides）</p>
+<h1>Cloud Computing: Concepts</h1>
+
+<div class="overview">
+  <h3>🎯 本講重點 (Learning outcomes)</h3>
+  <ul>
+    <li>Cloud computing 嘅定義：network access to a <mark class="k">scalable</mark> and <mark class="k">elastic</mark> pool of resources，self-service、on-demand。</li>
+    <li>三種 service models：<b>IaaS / PaaS / SaaS</b>（AWS / GCP / Azure 例子），同 DBaaS、FaaS 等延伸類別。</li>
+    <li>點解用 cloud：cost、rapid provisioning、elasticity、security、global reach。</li>
+    <li>Enabling technology：<mark class="k">Virtualization</mark>（host / guest、hypervisor）、VM vs emulator、<mark class="k">Docker container</mark>、<mark class="k">Kubernetes</mark>。</li>
+    <li><mark class="k">Serverless</mark> vs dedicated；EKS vs Lambda 比較。</li>
+    <li>Cloud data services：DBaaS、data warehouse / lake / lakehouse、<mark class="k">ETL vs ELT</mark>、Snowflake vs Databricks、cloud 嘅 concerns。</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li><b>IaaS vs PaaS vs SaaS</b>：你要管幾多（OS / runtime / app），同每類嘅例子（EC2、Colab / App Engine、Power BI / Google Workspace）。</li>
+    <li><b>Scalable vs Elastic</b>：scalable 識 grow；elastic 仲識 scale down。</li>
+    <li><b>VM vs Docker container</b>：hypervisor + 每個 VM 自己 guest OS，對比 containers 共用 host OS kernel；performance / isolation trade-off。VM 重 isolation，emulator 重 translation。</li>
+    <li><b>Serverless vs dedicated</b>（resources、cost、cold start）同 <b>EKS vs Lambda</b> 表（control、cost model、portability、15-min limit、stateful / stateless）。</li>
+    <li><b>ETL vs ELT</b> 比較表，同 slides 37–38 stock trading ETL 例子嘅 E / T / L 動作。</li>
+  </ol>
+</div>
+
+<h2>1. 乜嘢係 Cloud computing（slide 2）</h2>
+<p>Slide 引用 ISO 定義（via Wikipedia）：</p>
+<blockquote>A paradigm for enabling network access to a <b>scalable</b> and <b>elastic</b> pool of shareable physical or virtual resources with self-service provisioning and administration on-demand.</blockquote>
+<p>拆開嚟睇：資源（CPU、storage、network）係一個 <b>shareable pool</b>，可以係 physical 或 virtual；你經 network 用；要幾多自己開（<b>self-service</b>），隨時要隨時有（<b>on-demand</b>）。</p>
+<div class="box exam"><span class="label">⭐ Scalable vs Elastic</span>
+<table>
+<tr><th>Term</th><th>意思</th></tr>
+<tr><td><b>Scalable</b></td><td>The ability to <b>grow</b>：workload 大咗，可以加資源應付。</td></tr>
+<tr><td><b>Elastic</b></td><td>Not only scaling up, but also <b>scaling down</b>：workload 細返，資源（同費用）都跟住減。</td></tr>
+</table>
+</div>
+<div class="box tip"><span class="label">💡 直覺理解</span><p>自己買 server 係 scalable（可以再買多部），但唔 elastic：淡季部機閒置，錢已經使咗。Cloud 嘅 elasticity 令你只為實際用量畀錢。</p></div>
+<div class="box link"><span class="label">🔗 跨科連繫</span><p><a href="COM6002-w6.html">Week 6</a> 嘅 scale up（vertical）vs scale out（horizontal）係「點樣 grow」；今章嘅 elastic 補充「仲要識縮」。</p></div>
+
+<h2>2. Service models：IaaS / PaaS / SaaS（slides 3–8）</h2>
+<div class="box exam"><span class="label">⭐ 三種 service models（slide 3）</span>
+<table>
+<tr><th>Model</th><th>你攞到乜</th><th>你要自己管乜</th><th>Slide 例子</th></tr>
+<tr><td><b>IaaS</b> Infrastructure-as-a-service</td><td>Computing resources：processing、storage、networking 等</td><td>Operating system、runtime environment、上面所有 software</td><td>AWS EC2（slide 5）</td></tr>
+<tr><td><b>PaaS</b> Platform-as-a-service</td><td>A pre-set ready-to-use platform</td><td>只需 focus on your application code and data</td><td>Google Colab（slide 6）</td></tr>
+<tr><td><b>SaaS</b> Software-as-a-service</td><td>Use a specific application through the Internet</td><td>幾乎乜都唔使管，只係用</td><td>Power BI (web)（slide 7）</td></tr>
+</table>
+</div>
+<p>由 IaaS → PaaS → SaaS，provider 幫你管嘅層數越嚟越多，你嘅 control 越嚟越少，但越易上手。</p>
+
+<h3>Examples by provider（slide 4）</h3>
+<table>
+<tr><th>Service</th><th>AWS</th><th>GCP</th><th>Azure</th></tr>
+<tr><td>IaaS</td><td>EC2</td><td>Google Compute Engine</td><td>Azure Virtual Machines</td></tr>
+<tr><td>PaaS</td><td>Beanstalk（web app）</td><td>Google App Engine（web and mobile）</td><td>Azure App Service（web）</td></tr>
+<tr><td>SaaS</td><td>…</td><td>Google Workspace（Gmail、Docs、Drive）、Google Maps、Google Analytics</td><td>Microsoft (Office) 365、Microsoft Teams</td></tr>
+</table>
+<div class="box warn"><span class="label">⚠️ 留意</span><p>Slide 4 note：<b>Sometimes, it is not clear whether a service is purely IaaS / PaaS / SaaS.</b> 考試如果問分類，要講埋理由（你要管邊幾層），唔好死記名。</p></div>
+
+<h3>三個具體例子（slides 5–7）</h3>
+<ul>
+<li><b>IaaS — AWS EC2</b>：租一部 VM (virtual machine)；用 command line interface（<code>ssh</code>）入去；<b>software stack 要自己裝</b>。</li>
+<li><b>PaaS — Google Colab</b>：provide 好 Python notebook environment；你可以 install 自己嘅 packages；但 <b>backend software 你控制唔到</b>。</li>
+<li><b>SaaS — Power BI (web)</b>：用嚟砌 dashboards / visualization。Slide 提醒：<b>usually, what you have done on one cloud application cannot be used in another similar service from another provider</b>，即係 vendor lock-in。</li>
+</ul>
+<div class="box note"><span class="label">🖼️ 圖片內容</span><p class="missing">Slides 5–7 嘅圖係 EC2、Colab、Power BI 嘅介面截圖，冇額外考點。</p></div>
+<div class="box link"><span class="label">🔗 跨科連繫</span><p>Power BI 喺 <a href="COM6002-w5.html">Week 5</a> 學過；COM6001 嘅 notebooks 可以喺 Colab（PaaS）行。</p></div>
+
+<h3>More categories?（slide 8）</h3>
+<p>仲有好多「X-as-a-Service」：<b>Database-as-a-Service (DBaaS)</b>、Backend-as-a-Service、<b>Function-as-a-Service</b>（即第 6 節嘅 serverless，例如 AWS Lambda）、Containers-as-a-Service（第 5 節嘅 container 管理）……</p>
+
+<h2>3. Why cloud computing?（slides 9–10）</h2>
+<p>Slide 9 用 GPU 做例子（圖片內容）：喺 cloud 上租一張 <b>NVIDIA H100 PCIe 80 GB</b> 大約 <b>$2.49 / GPU / hr</b>（表中仲有 GH200、H100 SXM、A100、A10、A6000 等價錢）；而買一張 H100 PCIe 80GB 要 <b>HK$259,000–260,000</b>。</p>
+<div class="box tip"><span class="label">💡 粗略 break-even（自行估算，非 slide 內容）</span><p>假設租價係 US$2.49/hr、匯率 US$1 ≈ HK$7.8：每小時約 HK$19.4。HK$260,000 ÷ 19.4 ≈ 13,400 小時 ≈ 24/7 用 1.5 年先「回本」，仲未計電費、伺服器、維護同折舊。如果你只係間中 train model，租明顯平好多。</p></div>
+<div class="box exam"><span class="label">⭐ Why cloud computing（slide 10）</span>
+<ul>
+<li><b>Cost considerations</b>
+  <ul><li><b>Lower entry cost</b>：唔使一次過買硬件。</li>
+  <li><b>Potential lower cost due to economies of scale</b>：provider 大批採購同共用資源。</li></ul></li>
+<li><b>Rapid provisioning</b>：幾分鐘開到機。</li>
+<li><b>Elastic and scalable</b></li>
+<li><b>Robust security and durability</b></li>
+<li><b>Global reach</b>：多地區 data centres。</li>
+</ul>
+</div>
+
+<h2>4. Data science 常用 cloud services（slides 11–15）</h2>
+<table>
+<tr><th>用途</th><th>Service</th></tr>
+<tr><td>Development</td><td>Google Colab</td></tr>
+<tr><td>VM</td><td>AWS EC2</td></tr>
+<tr><td>Serverless computing</td><td>AWS Lambda</td></tr>
+<tr><td>Container management</td><td>AWS Elastic Container Service (ECS)</td></tr>
+<tr><td>Machine learning platform</td><td>AWS SageMaker：a single platform for managing all machine learning related tasks, e.g., model storage</td></tr>
+</table>
+<ul>
+<li><b>SageMaker</b>（slides 12–13）：technical developers 可以喺 <b>Jupyter Notebook</b> environment 寫 code；not so technical users 有 <b>little to no code</b> 嘅工具做 data analysis / ML tasks。</li>
+<li><b>SageMaker Ground Truth</b>（slide 14）：labelling service，將 labelling jobs 發畀 Internet crowds，用 <b>Amazon Mechanical Turk</b>。</li>
+<li><b>Amazon Mechanical Turk</b>（slide 15）：<b>crowdsourcing marketplace</b>，outsource your task to other people。亦叫 <b>"an artificial AI"</b>（logo 寫 "Artificial Artificial Intelligence"）：human pretends to be machine, answering your questions automatically。圖係 18 世紀「Mechanical Turk」下棋機，入面其實匿咗個人。</li>
+</ul>
+<div class="box link"><span class="label">🔗 跨科連繫</span><p>Labelled data 係 supervised learning（COM6004 Classification）嘅前提；Ground Truth / MTurk 就係大規模攞 class labels 嘅方法。亦連返 <a href="COM6002-w2.html">Week 2</a> data collection。</p></div>
+<div class="box note"><span class="label">🖼️ 圖片內容</span><p class="missing">Slides 12–14 係 SageMaker / Ground Truth 介面截圖，冇額外文字考點。</p></div>
+
+<h2>5. Enabling technology：Virtualization（slides 16–21）</h2>
+<p>Common virtualization software：<b>VMWare</b>、<b>Oracle VirtualBox</b>、<b>Docker</b>。</p>
+<table>
+<tr><th>Traditional Stack</th><th>Virtualized Stack</th></tr>
+<tr><td>Hardware → Operating System → App, App, App</td><td>Hardware → <b>Hypervisor</b> → 多個 OS（每個 OS 上面有自己嘅 Apps）</td></tr>
+</table>
+
+<h3>Virtualization 定義（slide 17）</h3>
+<p><span class="tag exam">Exam</span> Create multiple simulated (virtual) environments or resources from a <b>single physical machine</b>；可以靈活分配唔同份量嘅資源。</p>
+<ul>
+<li>Physical machine ＝ <mark class="k">host</mark></li>
+<li>Simulated (virtual) environment / machine ＝ <mark class="k">guest</mark>，亦叫 <b>virtual machine (VM)</b></li>
+</ul>
+
+<div class="box exam"><span class="label">⭐ Why virtualization?（slide 18）</span>
+<ul>
+<li><b>Allow sharing of computing resources</b> → better utilization of the machine。</li>
+<li><b>Separated environments</b> → better security：一個 VM 中毒 / 出事唔會 infect / affect host 同其他 VMs。</li>
+<li><b>Easier backup</b>：成部 VM 可以當一個 single data item，整體 back up。</li>
+</ul>
+</div>
+<div class="box tip"><span class="label">💡 直覺理解</span><p>Cloud provider 嘅生意模式就靠 virtualization：一部大 server 切成好多部 VM 租畀唔同客，每個客以為自己有部獨立機（isolation），provider 就提高 utilization（economies of scale）。</p></div>
+
+<h3>Challenges：VM vs Emulator（slide 19）</h3>
+<p>例子：喺 PC 行 Android / iOS apps，點做？點解唔可以直接開個 VM？因為要用 <b>emulator</b>：different platforms（CPU / OS）可能有 <b>different instruction sets</b>（例如手機 ARM vs PC x86），要逐條指令翻譯。</p>
+<div class="box exam"><span class="label">⭐ Slide 19 Note</span><p>The key of <b>VM</b> is to provide <b>isolation</b>, while the key of <b>emulator</b> is to provide <b>translation</b>.</p></div>
+
+<h3>Hypervisor（slide 20）</h3>
+<p><span class="tag exam">Exam</span> Hypervisor 係 VM 嘅 key component，負責：</p>
+<ul>
+<li>Emulate hardware for each VM</li>
+<li>Keep different VM instances <b>isolated</b></li>
+<li>Translation of instructions from guest to host</li>
+<li>Cater for different file systems</li>
+</ul>
+
+<h3>VM is often slow, why?（slide 21）</h3>
+<ol>
+<li><b>Insufficient resources</b>：你部機除咗 host 自己，仲要預留 CPU / RAM 畀 VM。</li>
+<li><b>Hypervisor overhead</b>：translation and abstraction。</li>
+</ol>
+<p>Host 同 guest architecture 一樣會快啲（例如兩邊都係 x86 Windows）；喺 ARM 嘅 macOS host 行 Windows guest 就會慢啲，因為要額外翻譯。</p>
+
+<h2>6. Lightweight container：Docker（slides 22–24）</h2>
+<ul>
+<li><b>Not a whole VM</b>：<b>no hypervisor layer</b>，所有 docker containers 用<b>同一個 OS kernel</b>。喺 Windows，docker 行喺一層 lightweight <b>WSL</b>（Windows Subsystem for Linux）上面。</li>
+<li>The guest OS architecture <b>must be</b> the host OS architecture（因為冇 hypervisor 幫你翻譯 / 模擬）。</li>
+<li>一個 container 包含 all the relevant files and settings（app + bins / libs）。</li>
+</ul>
+<p>Slide 22 圖（已 render 確認）：</p>
+<table>
+<tr><th>Virtual Machines</th><th>Containers</th></tr>
+<tr><td>Infrastructure → <b>Hypervisor</b> → 每個 App 各自有 Guest OS + Bins/Lib</td><td>Infrastructure → Operating System → <b>Container Engine</b> → 每個 App 只有 Bins/Lib（冇 Guest OS）</td></tr>
+</table>
+<p><b>Example（slide 23）</b>：用 docker container 喺自己部機 serve <b>Ollama</b>，幫你 locally run LLM models（slide 舉 Qwen 系列）。Image 喺 <code>hub.docker.com/r/ollama/ollama</code>。</p>
+<pre><code># 示意：拉 image 再開 container（Docker 官方 Ollama image）
+docker run -d -p 11434:11434 --name ollama ollama/ollama
+docker exec -it ollama ollama run &lt;model-name&gt;</code></pre>
+
+<div class="box exam"><span class="label">⭐ Why Docker? 同 concern（slide 24）</span>
+<table>
+<tr><th>Performance（優點）</th><th>Concern（缺點）</th></tr>
+<tr><td>
+<ul><li>In general, provide <b>near-native performance</b></li>
+<li><b>Faster startup time</b></li>
+<li><b>Smaller container file</b>（more portable）</li></ul></td>
+<td>
+<ul><li>Docker container offers <b>less isolation</b></li>
+<li>All containers share the same docker engine：docker engine 出問題，<b>所有 containers 都會停</b></li></ul></td></tr>
+</table>
+</div>
+<div class="box exam"><span class="label">⭐ VM vs Container 總比較</span>
+<table>
+<tr><th></th><th>VM</th><th>Docker container</th></tr>
+<tr><td>Hypervisor</td><td>有</td><td>冇（用 container engine）</td></tr>
+<tr><td>Guest OS</td><td>每個 VM 一個完整 OS</td><td>共用 host OS kernel</td></tr>
+<tr><td>Guest / host architecture</td><td>可以唔同（但慢）</td><td>必須一樣</td></tr>
+<tr><td>Performance / startup</td><td>較慢（overhead）</td><td>Near-native、快</td></tr>
+<tr><td>File size</td><td>大</td><td>細、portable</td></tr>
+<tr><td>Isolation</td><td>強</td><td>較弱；engine 壞晒全部停</td></tr>
+</table>
+</div>
+
+<h2>7. Kubernetes (K8s)（slides 25–27）</h2>
+<p>K8s 係 a common tool for <b>managing Docker containers</b>（kubernetes.io）；AWS 版本叫 <b>Elastic Kubernetes Service (EKS)</b>。</p>
+<p><span class="tag exam">Exam</span> Summary（slide 26）：<b>Automatically deploy containers on machines to serve users' requests.</b></p>
+<ul>
+<li>K8s 管理一批 machines，叫 <b>Kubernetes Nodes</b>。</li>
+<li><mark class="k">Pod</mark> is the basic unit，可以包含 one or more containers。</li>
+<li>K8s keeps monitoring the health (workload) of the pods。</li>
+<li>Automates the management of containers across clusters of machines；處理 starting、stopping、scaling containers based on demand。</li>
+</ul>
+<div class="box exam"><span class="label">⭐ Advantages of K8s（slide 27）</span>
+<table>
+<tr><th>Advantage</th><th>做乜</th></tr>
+<tr><td><b>Container Orchestration</b></td><td>Automates deployment：喺一個 cluster 嘅機器上 deploy containers</td></tr>
+<tr><td><b>Scaling</b></td><td><b>Horizontal scaling</b>：按 demand 自動 scale up / down</td></tr>
+<tr><td><b>Load Balancing</b></td><td>Traffic distribution：將 incoming traffic 分去多個 containers，保持 performance 同 availability</td></tr>
+<tr><td><b>Self-Healing</b></td><td>自動 restart failed containers、需要時 replace，同 kill 唔回應 <b>health checks</b> 嘅 containers</td></tr>
+</table>
+</div>
+<div class="box link"><span class="label">🔗 跨科連繫</span><p>Horizontal scaling、load balancing、failure recovery 同 <a href="COM6002-w6.html">Week 6</a> distributed databases、<a href="COM6002-w8.html">Week 8</a> MongoDB replica set（primary 壞咗就 election）係同一種思路：用多部機換 availability。</p></div>
+
+<h2>8. Serverless architecture（slides 28–32）</h2>
+<p>Cloud provider <b>dynamically manages</b> the provisioning, scaling, and maintenance of the servers。對用家嚟講嘅特徵：</p>
+<ul>
+<li><b>No server management</b></li>
+<li><b>Pay-for-use pricing</b></li>
+<li><b>Automatic scaling</b></li>
+</ul>
+<p>Example services：<b>AWS Lambda</b>、<b>Google Cloud Functions</b>（即 Function-as-a-Service）。「Serverless」唔係真係冇 server，而係你唔使理 server。</p>
+
+<div class="box exam"><span class="label">⭐ Serverless vs Dedicated（slide 29）</span>
+<table>
+<tr><th></th><th>Serverless</th><th>Dedicated</th></tr>
+<tr><td>Resources</td><td>Dynamic</td><td>Fixed</td></tr>
+<tr><td>Cost</td><td>Pay-per-use</td><td>A flat-rate cost regardless of usage</td></tr>
+<tr><td>Start latency</td><td><b>Cold start</b>：service execution 分配到新 node 時要 deployment time / cost</td><td>Always ready to serve</td></tr>
+</table>
+</div>
+<div class="box exam"><span class="label">⭐ Pros / Cons of serverless（slide 30）</span>
+<table>
+<tr><th>Pros</th><th>Cons</th></tr>
+<tr><td><ul>
+<li>More elastic cost structure</li>
+<li>Better and faster scaling（dedicated 要較耐先 respond 到 workload 變化）</li>
+<li>Rapid development：少咗 hardware resources allocation 嘅管理工夫</li></ul></td>
+<td><ul>
+<li>Limited control of the underlying infrastructure</li>
+<li>Potential cold start problems</li>
+<li>More difficult to debug：你個 service 可能喺一部、兩部或更多部機度執行</li></ul></td></tr>
+</table>
+</div>
+
+<h3>When is serverless more suitable?（slide 31）</h3>
+<ul>
+<li><b>More dynamic workload</b>：unpredictable traffic。</li>
+<li><b>Microservice</b>：service 細，deployment 快，所以 cold start time 可以接受。</li>
+</ul>
+<div class="box exam"><span class="label">⭐ Slide 31 例子</span><p>Running an <b>LLM service on serverless architecture is <u>not</u> a good idea</b>：LLM model 通常幾個 GB，每次 cold start 要將 model load 去新 node，時間會好長。</p></div>
+<div class="box tip"><span class="label">💡 判斷口訣</span><p>Traffic 忽高忽低 + 每次 job 細同快 → serverless。Traffic 穩定 / 長時間運行 / model 大 / 要保存 state → dedicated 或 K8s。</p></div>
+
+<h3>AWS EKS vs Serverless (Lambda)（slide 32）</h3>
+<p>Slide 32 本身係一條 Q&amp;A：<i>"Can you describe the differences between K8s and Serverless architecture?"</i> 好似考試題型。</p>
+<div class="box exam"><span class="label">⭐ EKS vs Lambda（slide 32）</span>
+<table>
+<tr><th></th><th>EKS</th><th>Lambda</th></tr>
+<tr><td>Control</td><td>High</td><td>Low</td></tr>
+<tr><td>Cost model</td><td>Pay for all underlying resources (even idle)</td><td>Pay per execution</td></tr>
+<tr><td>Portability</td><td>High：可以 migrate 去其他 K8s clouds</td><td>Low：require significant code updates</td></tr>
+<tr><th colspan="3">Product-specific differences</th></tr>
+<tr><td>Run time</td><td>Long-running tasks</td><td>At most <b>15 mins per task</b></td></tr>
+<tr><td>State management</td><td>Support stateful and stateless</td><td><b>Stateless</b></td></tr>
+</table>
+</div>
+<div class="box warn"><span class="label">⚠️ 易混淆</span><p>K8s 都識 auto scale，但你要畀晒所有 nodes 嘅錢（即使閒置）；serverless 係按次數收錢。「15 mins」同「stateless」係 Lambda 呢個 product 嘅限制，唔係所有 serverless 嘅定義。</p></div>
+
+<h2>9. Database-as-a-Service (DBaaS)（slides 33–34）</h2>
+<p>另一種 cloud service。<span class="tag exam">Exam</span> DBaaS 可以歸類為 <b>SaaS 或 PaaS</b>，視乎你要理幾多 configuration：</p>
+<table>
+<tr><th>Closer to PaaS</th><th>Closer to SaaS</th></tr>
+<tr><td>要 plan the cluster：指定 software version、nodes 數量同類型、instance sizes 等；仲要做 <b>capacity planning</b></td><td>Low configuration；immediate productivity</td></tr>
+</table>
+<h3>Cloud database providers（slide 34）</h3>
+<table>
+<tr><th>類型</th><th>例子</th></tr>
+<tr><td>Relational database</td><td>Amazon Relational Database Service (RDS)、Microsoft Azure Database</td></tr>
+<tr><td>NoSQL database</td><td>MongoDB Atlas（cloud version MongoDB）、Google Cloud Bigtable、Amazon DynamoDB（key-value and document structure）</td></tr>
+</table>
+<div class="box link"><span class="label">🔗 跨科連繫</span><p>RDBMS 見 <a href="COM6002-w3.html">Week 3</a>–<a href="COM6002-w4.html">4</a>；Bigtable（wide-column）、DynamoDB（key-value）見 <a href="COM6002-w7.html">Week 7</a>；MongoDB 見 <a href="COM6002-w8.html">Week 8</a>。</p></div>
+
+<h2>10. Data warehouse、ETL 同 ELT（slides 35–41）</h2>
+<p><b>Data warehouse / Data lake / Lakehouse</b>：a centralized repository (database) that stores all your structured / unstructured data（Chapter 1 講過）。Slide 35 圖：Data Source 1 / 2 / 3 → <b>Extract, Transform, and Load process</b> → Data Warehouse → Visualization、Reporting、Business Intelligence。</p>
+<div class="box link"><span class="label">🔗 跨科連繫</span><p>Warehouse vs lake vs lakehouse 嘅分別見 <a href="COM6002-w1.html">Week 1</a>；warehouse 支援嘅 OLAP 見 <a href="COM6002-w5.html">Week 5</a>。</p></div>
+
+<h3>What is ETL?（slide 36）</h3>
+<p><b>Data pipeline</b>：an automated, sequential set of processes that moves data from one or more sources to a designated destination。</p>
+<div class="box exam"><span class="label">⭐ E / T / L</span>
+<ul>
+<li><b>Extract</b>：從 sources 攞 data。</li>
+<li><b>Transform</b>：將 raw data 轉成我哋需要嘅 features。</li>
+<li><b>Load</b>：將 transformed data load 去 target database / machine learning model。</li>
+</ul>
+</div>
+
+<h3>Sample ETL：stock trading（slides 37–38）</h3>
+<p>兩個 data sources：</p>
+<table>
+<tr><th>Internal trade system（MySQL）：Trade records</th><th>Exchange（Web API）：Stock price data</th></tr>
+<tr><td>
+<table>
+<tr><th>Action ID</th><th>Stock</th><th>Action</th><th>Volume</th><th>Datetime</th></tr>
+<tr><td>1</td><td>5</td><td>Buy</td><td>10</td><td>2:30pm</td></tr>
+</table></td>
+<td>
+<table>
+<tr><th>Timestamp</th><th>Stock</th><th>Price</th></tr>
+<tr><td>2:29pm</td><td>5</td><td>22.3</td></tr>
+</table></td></tr>
+</table>
+<p>目標：data warehouse 存一個 consolidated table（Datetime、<b>Profit &amp; Loss</b>，例如 2:30pm → 20.75），再喺 dashboard 做 visualization。</p>
+<div class="box exam"><span class="label">⭐ Q: What are the corresponding ETL actions?（slide 38）</span>
+<ul>
+<li><b>E</b>：Connect to MySQL and web API；只攞需要嘅 data（例如 <b>Action ID is not needed</b>）。</li>
+<li><b>T</b>：Calculate the <b>portfolio value every time step</b>。</li>
+<li><b>L</b>：Connect to the warehouse；upload the data there。</li>
+</ul>
+</div>
+<div class="box note"><span class="label">📝 數字</span><p>Slide 只展示示意 rows（20.75 等），冇提供完整數據計 P&amp;L，所以唔好嘗試由 22.3 × 10 推返 20.75。</p></div>
+<p>用 COM6001 嘅 pandas 寫個示意 Transform（自製細 data，非 slide 數據）：</p>
+<pre><code>import pandas as pd
+
+# E：假設已由 MySQL / web API 攞到（Action ID 唔要）
+trades = pd.DataFrame({"Stock": [5, 5], "Action": ["Buy", "Sell"],
+                       "Volume": [10, 4], "Datetime": ["14:30", "14:32"]})
+prices = pd.DataFrame({"Timestamp": ["14:30", "14:31", "14:32"],
+                       "Stock": [5, 5, 5], "Price": [22.3, 22.5, 22.4]})
+
+# T：每個 time step 計持倉同 portfolio value
+trades["Signed"] = trades["Volume"].where(trades["Action"] == "Buy", -trades["Volume"])
+df = prices.merge(trades[["Stock", "Datetime", "Signed"]],
+                  left_on=["Stock", "Timestamp"], right_on=["Stock", "Datetime"], how="left")
+df["Signed"] = df["Signed"].fillna(0)
+df["Position"] = df.groupby("Stock")["Signed"].cumsum()
+df["Value"] = df["Position"] * df["Price"]
+print(df[["Timestamp", "Position", "Value"]])
+# L：df.to_sql("portfolio", warehouse_engine) 之類，上傳去 warehouse</code></pre>
+
+<h3>ETL vs ELT（slide 39）</h3>
+<p>有人鍾意 ELT。分別：<b>ETL</b> 將 <b>transformed</b> data 存入 data warehouse / lake；<b>ELT</b> 將 <b>raw</b> data 存入去，需要時先 transform。</p>
+<div class="box exam"><span class="label">⭐ ETL vs ELT 比較表（slide 39）</span>
+<table>
+<tr><th></th><th>ETL</th><th>ELT</th></tr>
+<tr><td>Data storage in the data warehouse / lake</td><td>Minimized</td><td>Larger</td></tr>
+<tr><td>Speed (from data sources to data warehouse / lake)</td><td>Slower</td><td>Faster</td></tr>
+<tr><td>Speed (from data warehouse / lake to application)</td><td>Faster</td><td>Slower</td></tr>
+<tr><td>Flexibility</td><td>Low</td><td>High</td></tr>
+</table>
+</div>
+<div class="box tip"><span class="label">💡 點樣唔使死記</span><p>記住「T 喺邊度做」：ETL 入倉前做晒 T → 入倉慢、存得少、用嘅時候快，但 raw data 冇咗，想要新 feature 就唔夠 flexible。ELT 照搬 raw data 入倉 → 入倉快、存得多、每次用都要 transform 所以慢，但隨時可以用新方法 transform（flexible）。</p></div>
+
+<h3>Example ETL cloud service：Informatica（slides 40–41）</h3>
+<p>Informatica provide ETL functions as a cloud service。例子：constantly fetch（extract）data from AWS / MongoDB，transform（例如 count-group by query），再 load 去 data warehouse（例如 Oracle）。Slide 41 係「configuring how to connect to a database」嘅截圖。</p>
+
+<h2>11. Cloud data warehouse：Snowflake vs Databricks（slides 42–45）</h2>
+<p>兩大 cloud data warehouse services：<b>Snowflake</b>、<b>Databricks</b>（可以喺 db-engines.com/en/ranking 睇排名）。</p>
+<div class="box exam"><span class="label">⭐ Why not just a cloud database service?（slide 42）</span>
+<ul>
+<li><b>Database</b>：focus on daily operational data（<b>OLTP</b>）。</li>
+<li><b>Warehouse</b>：focus on more complex tasks（<b>OLAP</b>, data analytics）。</li>
+</ul>
+</div>
+<div class="box exam"><span class="label">⭐ Snowflake vs Databricks（slide 43）</span>
+<table>
+<tr><th></th><th>Snowflake</th><th>Databricks</th></tr>
+<tr><td>Data</td><td>Structured data（data <b>warehouse</b>）</td><td>Structured and unstructured data（<b>Lakehouse</b>）</td></tr>
+<tr><td>Technology</td><td><b>Proprietary</b> technologies</td><td><b>Open-source</b>：由 Apache Spark 原作者創立；用 Apache Spark、Delta Lake</td></tr>
+<tr><td>Primary use</td><td>BI and data analytics</td><td>更複雜嘅 tasks，例如 machine learning</td></tr>
+<tr><td>User feedback（slides 44–45）</td><td>Easy to use</td><td>More powerful control；support SQL and Spark</td></tr>
+</table>
+</div>
+<div class="box note"><span class="label">🖼️ 圖片內容</span><p class="missing">Slides 44–45 係用家評價 / 介面截圖，重點已寫喺標題（Snowflake easy to use；Databricks more powerful control，support SQL and Spark）。</p></div>
+<div class="box link"><span class="label">🔗 跨科連繫</span><p>OLTP vs OLAP 見 <a href="COM6002-w5.html">Week 5</a>；Spark 係 COM6001 Week 12 big data frameworks 嘅內容。</p></div>
+
+<h2>12. Concerns in cloud services（slide 46）</h2>
+<ul>
+<li><b>Quality of the service provider</b>：need for transparency，尤其細 provider。</li>
+<li><b>Security and privacy</b>，slide 例子：
+  <ul>
+  <li><b>Facebook–Cambridge Analytica data scandal</b>（2018）。</li>
+  <li><b>2018 Google data breach</b>：Google+ API exposed the private data of over 500,000 users。</li>
+  <li><b>2022 AWS data breach</b>：Pegasus Airlines 伺服器（AWS bucket）上 6.5 TB 資料外洩。</li>
+  </ul></li>
+</ul>
+<div class="box link"><span class="label">🔗 跨科連繫</span><p>Data ethics / privacy 同 COM6001 Week 12 ethics 部分呼應。</p></div>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 解釋 scalable 同 elastic 嘅分別，點解 cloud 強調 elastic？</summary><p>Scalable ＝ 識 grow（workload 增加可以加資源）；elastic ＝ 除咗 scale up，仲識 scale down。Cloud 可以喺需求下降時釋放資源，用家只為實際用量畀錢，自己買機做唔到。</p></details>
+<details class="q"><summary>Q2. 將以下分類為 IaaS / PaaS / SaaS，並講理由：AWS EC2、Google Colab、Power BI (web)、Google App Engine、Microsoft Teams。</summary><p>EC2 → IaaS（租 VM，OS 同 software stack 自己裝）；Colab → PaaS（現成 notebook platform，可以裝 packages，但控制唔到 backend）；App Engine → PaaS；Power BI (web)、Teams → SaaS（經 Internet 直接用 application）。Slide 4 提醒有啲 service 分界唔清楚，答題要講你需要管邊幾層。</p></details>
+<details class="q"><summary>Q3. 點解 VM 通常慢？點樣先會快啲？</summary><p>(1) Insufficient resources：部機要同時分資源畀 host 同 VM；(2) Hypervisor overhead：translation and abstraction。Host 同 guest architecture 一樣（例如都係 x86）會快啲；ARM macOS host 行 Windows guest 就慢。</p></details>
+<details class="q"><summary>Q4. VM 同 emulator 嘅 key 分別係乜？點解喺 PC 行 Android app 要 emulator？</summary><p>VM 嘅 key 係 isolation，emulator 嘅 key 係 translation。手機同 PC 嘅 CPU / OS 可能有唔同 instruction sets，所以要逐條指令翻譯。</p></details>
+<details class="q"><summary>Q5. 比較 Docker container 同 VM 嘅優缺點。</summary><p>Docker 冇 hypervisor、共用 host OS kernel → near-native performance、faster startup、container file 細（portable）；但 isolation 較弱，所有 containers 共用 docker engine，engine 出事全部停；而且 guest architecture 必須同 host 一樣。VM 有 hypervisor 同各自嘅 guest OS → isolation 強、可跨 architecture，但慢、大。</p></details>
+<details class="q"><summary>Q6. K8s 入面 Pod 係乜？列出 K8s 四個 advantages。</summary><p>Pod 係 K8s 嘅 basic unit，包含一個或多個 containers；K8s 喺一班 Kubernetes Nodes 上 deploy pods 並 monitor 佢哋嘅 health。Advantages：Container Orchestration（automates deployment）、Scaling（horizontal，按 demand up / down）、Load Balancing（traffic distribution）、Self-Healing（restart / replace failed containers，kill 唔通過 health checks 嘅）。</p></details>
+<details class="q"><summary>Q7. Describe the differences between K8s (EKS) and serverless architecture (Lambda).</summary><p>Control：EKS high / Lambda low。Cost model：EKS 畀所有 underlying resources 嘅錢（閒置都要畀）/ Lambda pay per execution。Portability：EKS high（可以搬去其他 K8s clouds）/ Lambda low（要大改 code）。Run time：EKS 可以 long-running / Lambda 每個 task 最多 15 mins。State：EKS 支援 stateful 同 stateless / Lambda stateless。</p></details>
+<details class="q"><summary>Q8. 一間公司想將幾 GB 嘅 LLM 放上 serverless，你會點建議？</summary><p>唔建議。Serverless 有 cold start：execution 分配到新 node 時要 deploy，LLM model 幾 GB，每次 load 都好耐。Serverless 適合 unpredictable traffic 同細、deploy 快嘅 microservices。LLM 應該用 dedicated / K8s，保持 always ready to serve。</p></details>
+<details class="q"><summary>Q9. 喺 stock trading 例子（MySQL trade records + exchange web API → warehouse 嘅 P&amp;L table），寫出 E、T、L 動作。</summary><p>E：connect MySQL 同 web API，只攞需要嘅 fields（Action ID 唔要）。T：每個 time step 計 portfolio value（P&amp;L）。L：connect data warehouse，將結果 upload 上去，之後 dashboard visualization。</p></details>
+<details class="q"><summary>Q10. ETL 同 ELT 喺 storage、兩段 speed 同 flexibility 上點比較？點解？</summary><p>ETL：storage minimized、source → warehouse slower、warehouse → application faster、flexibility low。ELT：storage larger、source → warehouse faster、warehouse → application slower、flexibility high。原因：ETL 入倉前已 transform（入倉慢但用時快，raw data 冇保留）；ELT 存 raw data，用嘅時候先 transform。</p></details>
+<details class="q"><summary>Q11. 已經有 cloud database，點解仲要 Snowflake / Databricks？兩者點揀？</summary><p>Database 做 daily operational data（OLTP）；warehouse 做複雜 analytics（OLAP）。Snowflake：structured data warehouse、proprietary、主要做 BI / analytics、易用。Databricks：lakehouse（structured + unstructured）、基於 open-source Apache Spark / Delta Lake、支援 ML 等更複雜 tasks、control 更強（SQL + Spark）。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li><b>Cloud</b> ＝ network access to scalable + elastic shareable resources，self-service、on-demand。Scalable＝grow；Elastic＝仲識 scale down。</li>
+<li><b>IaaS</b>（EC2：自己管 OS / runtime）→ <b>PaaS</b>（Colab、App Engine：只管 code + data）→ <b>SaaS</b>（Power BI、Google Workspace、M365：直接用）。分界有時唔清楚；SaaS 有 lock-in。</li>
+<li>Why cloud：lower entry cost、economies of scale、rapid provisioning、elastic &amp; scalable、security &amp; durability、global reach（租 H100 ≈ $2.49/hr vs 買 ≈ HK$260k）。</li>
+<li>DS services：Colab、EC2、Lambda、ECS、SageMaker（+ Ground Truth labelling via Mechanical Turk ＝ "artificial artificial intelligence"）。</li>
+<li><b>Virtualization</b>：一部 physical host → 多個 guest VMs；好處：sharing / utilization、isolation（security）、easier backup。</li>
+<li><b>Hypervisor</b>：emulate hardware、isolate VMs、translate instructions、handle file systems。VM 慢：資源唔夠 + hypervisor overhead；同 architecture 會快啲。</li>
+<li>VM → isolation；emulator → translation。</li>
+<li><b>Docker</b>：冇 hypervisor、共用 OS kernel、architecture 要同 host 一樣；near-native、快 start、細 file；但 isolation 弱，engine 壞全部停。</li>
+<li><b>K8s</b>：自動喺 nodes 上 deploy containers；Pod＝basic unit；Orchestration、Horizontal scaling、Load balancing、Self-healing（health checks）。AWS 版＝EKS。</li>
+<li><b>Serverless</b>（Lambda、Cloud Functions）：no server mgmt、pay-for-use、auto scaling；缺點：cold start、limited control、難 debug。適合 unpredictable traffic + 細 microservice；LLM ✗。</li>
+<li><b>EKS vs Lambda</b>：control high/low；pay all resources/pay per execution；portability high/low；long-running/≤15 min；stateful+stateless/stateless。</li>
+<li><b>DBaaS</b>：PaaS-like（plan cluster、capacity planning）↔ SaaS-like（low config）；RDS、Azure Database；MongoDB Atlas、Bigtable、DynamoDB。</li>
+<li><b>ETL</b>：Extract → Transform → Load（data pipeline）。<b>ELT</b> 存 raw：storage 大、入倉快、用時慢、flexible。</li>
+<li>Database＝OLTP；Warehouse＝OLAP。<b>Snowflake</b>：structured、proprietary、BI、易用。<b>Databricks</b>：lakehouse、open-source Spark / Delta Lake、ML、SQL + Spark。</li>
+<li>Concerns：provider quality / transparency；security &amp; privacy（Cambridge Analytica、Google+ 500k users、AWS / Pegasus 6.5 TB）。</li>
+</ul></div>
+
+<nav class="pager">
+  <a href="COM6002-w8.html">← Week 8 MongoDB</a>
+  <a href="COM6002-exam.html">Exam Revision →</a>
+</nav>
+</main>
+</div>
+</body>
+</html>

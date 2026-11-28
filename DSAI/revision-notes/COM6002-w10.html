@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COM6002 · Week 10 Distributed Storage</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<link rel="stylesheet" href="../assets/style.css">
+<script defer src="../assets/app.js"></script>
+</head>
+<body data-page="COM6002-w10">
+<header class="topbar">
+  <a class="home" href="../index.html">📚 DSAI Revision</a>
+  <span class="crumb">COM6002 Big Data Management › Week 10</span>
+  <span class="spacer"></span>
+  <button id="examToggle" aria-pressed="false" title="只顯示考試重點">⭐ Exam-only</button>
+  <button id="doneToggle" aria-pressed="false">標記為已溫習</button>
+  <button id="themeToggle" title="深色/淺色">◐</button>
+</header>
+<div class="layout">
+<nav class="toc"><h4>目錄</h4><ol></ol></nav>
+<main>
+<p class="meta">COM6002 · Week 10 · Source: 10-Distributed storage.pptx（37 slides）</p>
+<h1>Distributed Storage: Hadoop / Spark, HDFS / Delta Lake</h1>
+
+<div class="overview">
+  <h3>🎯 本講重點 (Learning outcomes)</h3>
+  <ul>
+    <li>點解 PB 級 machine learning data 唔適合放 RDBMS / NoSQL 再 ETL 出嚟：<mark class="k">Moving Computation is Cheaper than Moving Data</mark>。</li>
+    <li><mark class="k">HDFS</mark>：distributed file system；NameNode / DataNode、block（128MB）、replication（factor 3）、Heartbeat / BlockReport、Write-Once Read-Many。</li>
+    <li>Large block size 嘅好處同代價（small files problem、random access latency）；NameNode 係 <mark class="k">single point of failure</mark>，HDFS HA 點解決。</li>
+    <li><mark class="k">MapReduce</mark>：Mapper → shuffle（same key → same reducer）→ Reducer；佢幫你處理咗 distributed processing 嘅 dirty work。</li>
+    <li><mark class="k">Spark</mark> vs MapReduce：in-memory、DAG、pipelining；PySpark、<code>pyspark.pandas</code>、MLlib。</li>
+    <li>Paradigm shift：網絡變快 → <mark class="k">decoupling compute from storage</mark>（S3 + EC2）。</li>
+    <li><mark class="k">Delta Lake</mark>：protocol；JSON logs + Parquet data；immutable files 達成 ACID；put-if-absent 解 log conflict；VACUUM、time travel；Databricks。</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li><b>Moving computation vs moving data</b>：database approach 係 move data；Hadoop 將 code 送去有 data 嘅機，只傳 local partial result。</li>
+    <li><b>HDFS architecture</b>：一個 NameNode（管 file system / metadata）+ 多個 DataNode（存 blocks）；Heartbeat + BlockReport；block 128MB、replica 3；WORM。</li>
+    <li><b>Large block size</b> 嘅 implication（metadata 少、NameNode 快、MapReduce 易管）同 overheads（small files、random access 要讀寫成個 block）。</li>
+    <li><b>MapReduce vs Spark</b>：disk vs memory、rigid two-phase vs DAG、速度 vs RAM 成本。</li>
+    <li><b>Delta Lake ACID</b>：immutable Parquet + 順序編號 JSON log；update ＝ 寫新 file + 加 log；put-if-absent 解衝突；VACUUM 唔自動。</li>
+  </ol>
+</div>
+
+<h2>1. 問題：PB 級 data 點儲？（slides 2–3）</h2>
+<p>Slide 2 嘅 discussion scenario：</p>
+<ul>
+<li>Use case：<b>Machine learning</b></li>
+<li>Volume of data：<b>Extremely big (e.g., PB level)</b></li>
+<li>Available resources：<b>Lots of computers</b>，connected using <b>standard Internet speed</b></li>
+<li>Question：How to store the data？Option 1 RDBMS；Option 2 NoSQL（which one?）；Option 3 any other possible solution？</li>
+</ul>
+<p>Slide 3 指出 database 做法嘅 <b>performance problem</b>：ETL process 係 <i>get all data from the database → execute the program → analysis</i>。問題係 <b>very slow to transfer all data to your program</b>：PB 級 data 要經普通網速全部搬去一部機先開始計。結論：<b>the machine learning task should not be run as a centralized task</b>。</p>
+<div class="box tip"><span class="label">💡 直覺</span><p>粗略估算（自行計，非 slide 內容）：1 PB ＝ \(10^{15}\) bytes；用 1 Gbps（≈ 125 MB/s）傳，要 \(10^{15} / (1.25 \times 10^{8}) = 8 \times 10^{6}\) 秒 ≈ 93 日。你個 ML program 未開始行，data 已經搬咗三個月。</p></div>
+<div class="box link"><span class="label">🔗 跨科連繫</span><p>ETL 喺 <a href="COM6002-w9.html">Week 9</a> 學過；scale out（horizontal）同 replication 嘅概念喺 <a href="COM6002-w6.html">Week 6</a>。今章答 Option 3：用 distributed file system，並將 computation 送去 data 嗰度。</p></div>
+
+<h2>2. Hadoop：Moving Computation is Cheaper than Moving Data（slide 4）</h2>
+<p>Apache Hadoop was first released in <b>2006</b>。核心口號：</p>
+<div class="box exam"><span class="label">⭐ Moving Computation is Cheaper than Moving Data</span>
+<ul>
+<li>For the database approach (SQL / MongoDB), we are <b>moving data</b> instead of moving computation。</li>
+<li><b>Moving Computation</b>：
+  <ol>
+  <li>We send the <b>code</b> to all the machines hosting the data；</li>
+  <li>The machines run the code on their <b>local data</b>；</li>
+  <li>Only the <b>(local partial) result</b> is sent over the network。</li>
+  </ol></li>
+</ul>
+</div>
+<p>點解平啲？Code 通常得幾 KB 至幾 MB，partial result（例如每個字母嘅 count）亦好細；但 data 係 PB 級。網絡上傳嘅嘢由「全部 data」變成「code + 細細嘅 partial results」。</p>
+<div class="box warn"><span class="label">⚠️ 留意</span><p>呢個口號喺 2006 年嘅網速背景下成立。Slide 27 會反問「Is this really true?」：見第 9 節 paradigm shift。考試答題要識講兩面。</p></div>
+
+<h2>3. HDFS：Hadoop Distributed File System（slides 5, 13）</h2>
+<p><b>HDFS is the underlying data management system behind Hadoop</b>，basically a distributed <b>file system</b>（唔係 database：冇 table、冇 SQL，只係 files）。</p>
+<p>Slide 5 個圖：Data 1–7 分散喺 Node 1–3，而且每份 data 喺唔同 nodes 出現多過一次（例如 Data 1 喺 Node 1 同 Node 2 都有），即係 <b>data replicates for availability</b>：一部機壞咗，仲有其他副本。</p>
+<div class="box exam"><span class="label">⭐ HDFS Architecture（slide 13）</span>
+<ul>
+<li><b>Client-server architecture</b>。</li>
+<li>Have <b>only one master node</b>, called <b>NameNode</b>：manage the file system（邊個 file 有邊幾個 blocks、每個 block 喺邊幾部 DataNode，即 metadata）。</li>
+<li>The <b>DataNodes</b> hold the data：每部 DataNode 將 blocks 存喺自己嘅 local disk。</li>
+<li>HDFS Client 先問 NameNode（拎 metadata），再直接同 DataNodes 讀寫 data。</li>
+</ul>
+</div>
+<p>Slide 13 圖：一個 HDFS Client ↔ NameNode；NameNode ↔ 5 部 DataNode，每部有幾粒唔同顏色嘅 blocks（同色 ＝ 同一 block 嘅 replicas，分散喺唔同 DataNodes），每部 DataNode 下面接自己嘅 Local Disk。</p>
+<div class="box tip"><span class="label">💡 類比</span><p>NameNode 似圖書館嘅目錄卡（書喺邊個書架），DataNodes 係書架。你問目錄邊度有書，然後自己去書架攞；目錄本身唔放書。</p></div>
+
+<h2>4. Hadoop in action / Interacting with HDFS（slides 6–8）［Not in exam］</h2>
+<div class="box warn"><span class="label">⚠️ Not in exam</span><p>Slides 6–8 標明 <b>[Not in exam]</b>，以下只供理解。</p></div>
+<ul>
+<li>Install Hadoop：跟 documentation（SingleCluster guide）逐個裝 required software、setup <b>NameNode</b> 同 <b>DataNode</b>，然後 start the service。</li>
+<li>主要用 command line interface (CLI)。</li>
+</ul>
+<pre><code># 開 folder：叫 NameNode "waikit.local:10000" 建立 "test"
+hadoop fs -mkdir hdfs://waikit.local:10000/test
+
+# 上載 local file 去 "test" folder
+hadoop fs -put simple.txt hdfs://waikit.local:10000/test</code></pre>
+<ul>
+<li><code>hadoop</code>：every Hadoop action is handled by the main access point (program)。</li>
+<li><code>fs</code>：indicates that the command is for the file system (HDFS)。</li>
+<li><code>-mkdir</code>：create a folder；路徑用 HDFS style path <code>hdfs://host:port/path</code>。</li>
+</ul>
+<div class="box note"><span class="label">🖼️ 圖片內容</span><p class="missing">Slide 8 有兩張 terminal 截圖：listing the contents of the "test" folder，同 displaying the file content of "simple.txt"（file contains a single line "abc"）。截圖入面嘅實際 command 文字冇抽到出嚟，呢度唔估。</p></div>
+
+<h2>5. MapReduce：Hadoop 嘅 programming model（slides 9–12）</h2>
+<p><b>The programming model of Hadoop</b>：<b>move (copy) the program, not data</b>。Client 將 Mapper / Reducer 嘅 program 分發去 Node 1–3。</p>
+<div class="box exam"><span class="label">⭐ MapReduce framework（slide 10）</span>
+<p>目標：<b>Compute the result distributedly while minimizing network traffic</b>。</p>
+<ol>
+<li><b>Map</b>：每個 node 嘅 Mapper 處理自己 local 嘅 data，輸出 intermediate key-value pairs。</li>
+<li><b>Shuffle</b>：intermediate messages are distributed so that <b>messages with the same key always go to the same reducer</b>。</li>
+<li><b>Reduce</b>：每個 Reducer combine 同一 key 嘅 intermediate messages，得出 Result 1、2、3、4……</li>
+</ol>
+</div>
+
+<h3>Example task：數字母（slide 11）</h3>
+<ul>
+<li>The data（key-value 形式）：<code>(data1, 'HSU is the best')</code>、<code>(data2, 'Do you agree?')</code>、……</li>
+<li><b>Mapper</b>：count the frequency of each alphabet。</li>
+<li><b>Intermediate message</b>（mapper result / reducer input）also in key-value form，例如 <code>(a, 2,101,445)</code>、<code>(b, 323,839)</code>。</li>
+<li><b>Reducer</b>：combine all intermediate messages to get the final count：<code>(a, 2,101,445), (a, 3,120,295), …</code> → <code>(a, 201,277,390)</code>。</li>
+</ul>
+<p>即係：每個 mapper 喺自己嗰份 data 數到 a 有 2,101,445 個、另一個 mapper 數到 3,120,295 個……全部 <code>a</code> 嘅 partial counts 去同一個 reducer，加埋得 201,277,390。網絡上只傳咗每個 mapper 每個字母一個數字。</p>
+<p>以下係用純 Python 模擬嘅細例子（stdlib，可直接行；唔係 Hadoop code），用 slide 嗰兩句：</p>
+<pre><code>from collections import defaultdict
+
+# 每個 node 只有自己嘅 local data（key, value）
+nodes = {
+    "Node 1": [("data1", "HSU is the best")],
+    "Node 2": [("data2", "Do you agree?")],
+}
+
+def mapper(key, text):
+    # 喺 local data 數每個字母，輸出 intermediate (letter, count)
+    counts = defaultdict(int)
+    for ch in text.lower():
+        if ch.isalpha():
+            counts[ch] += 1
+    return list(counts.items())
+
+def reducer(letter, partial_counts):
+    return letter, sum(partial_counts)
+
+# Map phase：每個 node 各自行 mapper（move computation, not data）
+intermediate = [kv for data in nodes.values() for k, v in data for kv in mapper(k, v)]
+
+# Shuffle：同一個 key 一定去同一個 reducer
+groups = defaultdict(list)
+for letter, c in intermediate:
+    groups[letter].append(c)
+
+# Reduce phase
+result = dict(sorted(reducer(l, cs) for l, cs in groups.items()))
+print(result)
+# {'a': 1, 'b': 1, 'd': 1, 'e': 4, 'g': 1, 'h': 2, 'i': 1, 'o': 2,
+#  'r': 1, 's': 3, 't': 2, 'u': 2, 'y': 1}</code></pre>
+<p>例如 <code>e</code>：Node 1 mapper 出 <code>(e, 2)</code>（"the best"），Node 2 mapper 出 <code>(e, 2)</code>（"agree"），shuffle 後同一個 reducer 收到 <code>[2, 2]</code> → <code>(e, 4)</code>。</p>
+
+<div class="box exam"><span class="label">⭐ Advantages of MapReduce（slide 12）</span>
+<p><b>Programming for distributed processing is not easy</b>，要處理：</p>
+<ul>
+<li>Locking for concurrency control</li>
+<li>Multiprocessing</li>
+<li>Communication over the network</li>
+<li>Fault tolerance</li>
+</ul>
+<p><b>The system handles all the dirty work for distributed processing for you.</b> We only need to define <b>map</b> and <b>reduce</b> functions (and a bit other functions…)。</p>
+</div>
+<div class="box link"><span class="label">🔗 跨科連繫</span><p>MapReduce 嘅 shuffle + reduce 同 pandas <code>groupby().sum()</code> 一樣嘅諗法（split–apply–combine，<a href="COM6001-w10.html">COM6001 Week 10</a>）；<a href="COM6001-w12.html">COM6001 Week 12</a> 亦有介紹 Hadoop / Spark。Locking 同 concurrency control 見 <a href="COM6002-w6.html">Week 6</a>。</p></div>
+
+<h2>6. HDFS 細節：blocks、replication、block size（slides 14–17）</h2>
+<div class="box exam"><span class="label">⭐ Data replication（slide 14）</span>
+<ul>
+<li>Each file is a <b>sequence of blocks</b>。</li>
+<li>Typical (default) data block size：<b>128MB</b>。</li>
+<li>All blocks in the file <b>except the last</b> are of the same size。</li>
+<li>Blocks are <b>replicated for fault tolerance</b>。</li>
+<li>Block size and replicas are <b>configurable per file</b>。</li>
+<li>The NameNode receives a <b>Heartbeat</b> and a <b>BlockReport</b> from each DataNode in the cluster。<b>BlockReport contains all the blocks on a DataNode</b>。</li>
+</ul>
+</div>
+<p>Heartbeat ＝「我仲生存」；收唔到 heartbeat，NameNode 就知部 DataNode 死咗，可以安排將佢啲 blocks 喺其他機再複製返夠 replicas。BlockReport 令 NameNode 知道每部機實際有咩 blocks。</p>
+<div class="box tip"><span class="label">🧮 Worked example（自行設計）</span>
+<p>一個 300MB 嘅 file，block size 128MB，replica factor 3：</p>
+<ul>
+<li>Blocks：128MB + 128MB + 44MB ＝ <b>3 個 blocks</b>（最後一個細啲，符合 "all blocks except the last are of the same size"）。</li>
+<li>Block replicas：\(3 \times 3 = 9\) 份，分散喺唔同 DataNodes。</li>
+<li>總 storage ≈ \(300 \times 3 = 900\) MB。</li>
+</ul>
+<p>一個 1GB（1024MB）嘅 file：\(1024 / 128 = 8\) 個 blocks → 24 份 replicas。</p>
+</div>
+
+<h3>Block size 點解要大？（slide 15）</h3>
+<div class="box exam"><span class="label">⭐ Large block size is necessary in HDFS</span>
+<p>Block size 比 typical file system 大好多：<b>128MB ~ 256MB</b>。Implication：<b>fewer blocks to manage</b></p>
+<ul>
+<li>The list of blocks can <b>fit in NameNode</b>（memory）。</li>
+<li>Improved performance (of NameNode)：<b>less metadata → faster processing speed at NameNode</b>。</li>
+<li><b>Simpler management for MapReduce</b>：less items to manage。</li>
+</ul>
+</div>
+
+<h3>Overheads of large block size（slide 16）</h3>
+<div class="box exam"><span class="label">⭐ 兩大代價</span>
+<ol>
+<li><b>Small files problem</b>：increased burden to NameNode。Workaround：<b>combine multiple small files into a single unit for storage</b>。</li>
+<li><b>Increased latency for frequent random access (read / write)</b>：even if you just need to access a small portion of the block, you need to read/write the <b>entire block</b>。
+  <ul><li>Read：read entire block data from disk to memory。</li>
+  <li>Write：write entire block data to <b>multiple</b> machines / disks（因為有 replicas）。</li></ul></li>
+</ol>
+<p><b>Q：should you use HDFS if your application is of this nature?</b> 答：<b>唔應該</b>。頻繁 random access、細 read / write（例如 online transaction）用 HDFS 會好慢；應該用 database（RDBMS / NoSQL）。HDFS 適合大批量、sequential scan 嘅 analytics。</p>
+</div>
+<div class="box tip"><span class="label">🧮 Small files 例子（自行設計）</span><p>1,000,000 個 1KB files（總共約 1GB）：每個 file 至少一個 block → NameNode 要記 1,000,000 個 blocks 嘅 metadata。同樣 1GB 合成一個 file → 只得 8 個 blocks。Data 一樣大，metadata 差十幾萬倍。</p></div>
+
+<h3>Write-Once Read-Many（slide 17）</h3>
+<div class="box exam"><span class="label">⭐ WORM</span>
+<ul>
+<li>Data is written to the HDFS <b>only once</b>。</li>
+<li>After writing, the data is <b>immutable</b>：it cannot be modified or deleted。</li>
+<li>Prevents issues related to data consistency and integrity that can arise from <b>concurrent writes</b> → <b>no more locking and deadlock</b>。</li>
+<li><b>No limit to read operations</b>。</li>
+</ul>
+</div>
+<div class="box link"><span class="label">🔗 跨科連繫</span><p>Week 6 嘅 2PL / deadlock 全部係因為 concurrent writes 搶同一份 data。HDFS 直頭唔准改，問題就消失。第 10 節 Delta Lake 用同一招（immutable files）去做 ACID。</p></div>
+
+<h2>7. Fault tolerance 與 HDFS HA（slides 18–19）</h2>
+<ul>
+<li>Data block is repeated many times：default <b>replica factor 3</b>。DataNode 壞咗冇問題。</li>
+<li><b>Q：What if the NameNode is down?</b> 佢係 <b>single point of failure</b> in Hadoop！冇咗 NameNode，冇人知 blocks 喺邊，成個 file system 用唔到。</li>
+<li>Alternative architecture：<b>HDFS HA (High Availability)</b>：use <b>two or more NameNodes</b>，at the price of additional overhead of <b>health check and synchronization</b>。</li>
+</ul>
+<div class="box exam"><span class="label">⭐ HA Architecture（slide 19）</span>
+<table>
+<tr><th>Component</th><th>角色</th></tr>
+<tr><td><b>Active NameNode (ANN)</b></td><td>Handles all client operations</td></tr>
+<tr><td><b>Standby NameNode (SNN)</b></td><td>Stays synchronized with the ANN's state；leader / follower logic like <b>Raft</b> algorithm</td></tr>
+<tr><td><b>Apache ZooKeeper</b></td><td>Failover detection / leader election</td></tr>
+<tr><td><b>Quorum Journal Manager (QJM)</b></td><td>Metadata replication</td></tr>
+</table>
+</div>
+<div class="box link"><span class="label">🔗 跨科連繫</span><p>Raft（leader election、log replication）喺 <a href="COM6002-w6.html">Week 6</a>；MongoDB 嘅 replica set 都係 primary / secondary（<a href="COM6002-w8.html">Week 8</a>）。思路一樣：多過一部機存 state，一部死咗另一部頂上。</p></div>
+
+<h2>8. Summary of HDFS / Hadoop 與 MongoDB MapReduce（slides 20–21）</h2>
+<div class="box exam"><span class="label">⭐ Pros &amp; Cons（slide 20）</span>
+<table>
+<tr><th>Pros</th><th>Cons</th></tr>
+<tr><td>
+<ul>
+<li>Built on <b>commodity hardware</b>（普通平價機）</li>
+<li><b>Highly scalable</b>：HDFS achieves <b>horizontal scalability without downtime</b>：inform NameNode about the new / removed nodes while continuing to serve</li>
+<li>Good for <b>Petabytes</b> level data（Byte → KB → MB → GB → TB → PB）</li>
+</ul></td>
+<td>
+<ul>
+<li><b>Low latency is impossible</b>（大 block、batch processing、寫 disk）</li>
+<li>Hadoop is implemented in <b>Java</b></li>
+</ul></td></tr>
+</table>
+</div>
+<div class="box note"><span class="label">📝 補充</span><p>Slide 只列 "implemented in Java" 為 con，冇解釋原因。常見理解係：要用 Java（或 JVM）生態寫 / 調用，對慣用 Python 嘅 data scientist 唔方便（後來 PySpark 補咗呢個位）。考試照 slide 寫就得。</p></div>
+<h3>MapReduce support in MongoDB（slide 21）</h3>
+<ul>
+<li>MongoDB also provided MapReduce operations in <b>earlier versions</b>，utilize its distributed nature（moving computation is cheaper）。</li>
+<li>依家 <b>Deprecated</b>：<b>MongoDB Aggregation</b> is a better integration of distributed processing framework。Reason：MongoDB can provide <b>better query optimization</b>。</li>
+</ul>
+<div class="box link"><span class="label">🔗 跨科連繫</span><p>Aggregation pipeline（<code>$match</code>、<code>$group</code>……）見 <a href="COM6002-w8.html">Week 8</a>。</p></div>
+
+<h2>9. Spark：in-memory 同 DAG（slides 22–26）</h2>
+<p><b>Spark is a processing framework</b>，所以應該同 <b>MapReduce</b> 比較（唔係同 Hadoop 比）。<b>Hadoop is a platform</b>，我哋可以喺 Hadoop 上面用 Spark（例如 data 照放 HDFS）。</p>
+<div class="box exam"><span class="label">⭐ MapReduce vs Spark（slides 22, 25）</span>
+<table>
+<tr><th></th><th>MapReduce</th><th>Spark</th></tr>
+<tr><td>中間結果</td><td>Every process <b>reads data from disk and writes intermediate results to disk</b></td><td><b>Retain data in memory</b> for subsequent steps</td></tr>
+<tr><td>結構</td><td><b>Rigid</b>：strict two-phase，always Map then Reduce；呢個係 basic job unit</td><td><b>Flexible</b>：DAG，allow arbitrary combinations of operations</td></tr>
+<tr><td>多步工作</td><td>Result of each Map-Reduce job is always written to disk；下一個 job 要由 disk 再讀返上一個 job 嘅結果</td><td>Automatically groups multiple (local) operations into a <b>single continuous pipeline</b></td></tr>
+<tr><td>速度</td><td>慢</td><td>Faster（<b>up to 100 times</b> for small workload in memory）</td></tr>
+<tr><td>成本</td><td>RAM 要求低</td><td><b>Higher RAM requirement → more expensive</b></td></tr>
+</table>
+</div>
+<p>Slide 22 標題：Spark — solution for <b>real-time processing</b> on large scale（對應 Hadoop 嘅 "low latency is impossible"）。</p>
+
+<h3>DAG：Directed Acyclic Graph（slides 23–24）</h3>
+<ul>
+<li>A graph with <b>directed edges</b>，<b>no cycle</b>：always reach a dead-end if you follow the edges。</li>
+<li>Word count 嘅 <b>Logical Execution Plan</b>：<b>Read</b>（read file）→ <b>Map</b>（count locally）→ <b>Shuffle</b>（send intermediate results）→ <b>Reduce</b>（consolidate results）。</li>
+<li><b>Physical DAG execution across cluster</b>（slide 24）：Node 1、2、3 各自行 read file → count locally → send intermediate results；shuffle 之後三個 consolidate results 再合成 final output。</li>
+</ul>
+<div class="box tip"><span class="label">💡 直覺</span><p>MapReduce 好似每做完一步就將半製成品搬返倉（disk），下一步再由倉搬出嚟；Spark 就似流水線，半製成品留喺工作枱（memory）直接傳落下一站。工作枱大（RAM 多）先得，所以貴啲。</p></div>
+
+<h3>Data analytics on Spark（slide 26）</h3>
+<ul>
+<li><b>PySpark</b>：the Python package for using Spark。</li>
+<li><b><code>pyspark.pandas</code></b>：the Spark version of Pandas，used just like pandas。</li>
+<li><b>MLlib</b>：the Spark version of machine learning。</li>
+<li>Note：<b>not every algorithm has its distributed version</b>，e.g., some neural network components (e.g., CNN / RNN)。</li>
+</ul>
+<p>Slide 26 嘅 code 截圖：</p>
+<pre><code>data = spark.read.format("libsvm")\
+    .load("hdfs://...")
+
+from pyspark.mllib.classification import SVMWithSGD, SVMModel
+from pyspark.mllib.regression import LabeledPoint</code></pre>
+<p>留意 <code>load("hdfs://...")</code>：Spark 直接由 HDFS 讀 data，即「Spark under Hadoop」。</p>
+<div class="box link"><span class="label">🔗 跨科連繫</span><p><code>pyspark.pandas</code> 嘅 API 同 <a href="COM6001-w4.html">COM6001</a> 學嘅 pandas DataFrame 一樣；SVM 喺 <a href="COM6004-ch4a.html">COM6004 Ch 4A</a>。</p></div>
+
+<h2>10. Paradigm shift：decoupling compute from storage（slides 27–29）</h2>
+<p><b>Moving Computation is Cheaper than Moving Data? Wait! Is this really true?</b></p>
+<ul>
+<li>Nowadays, network speeds <b>skyrocketed</b>：slide 27 截圖新聞標題「AI Networking Speeds Are Surpassing 800 Gbps in Modern Data Centers」（1 Apr 2026, Datacenters.com）。</li>
+<li>Access speed of SSD harddisk：<b>up to 550MB/s</b>。</li>
+<li>Moving data to your program doesn't look that bad any more。<b>Maybe it is even better!</b></li>
+</ul>
+<div class="box tip"><span class="label">🧮 對比（自行計）</span><p>800 Gbps ＝ 800 / 8 ＝ 100 GB/s，而 SATA SSD ≈ 0.55 GB/s。Data center 入面網絡隨時快過本機 disk，瓶頸由網絡變咗 disk，「data 一定要同 computation 喺同一部機」嘅前提就唔再必要。</p></div>
+<div class="box exam"><span class="label">⭐ Modern architecture：the cloud shift（slide 28）</span>
+<ul>
+<li><b>Decoupling compute from storage</b>：HDFS is replaced by <b>cloud storage</b>。</li>
+<li>Example：<b>Databricks</b>：store data on <b>AWS S3</b>；compute：<b>AWS EC2</b> instances pull data from S3。</li>
+<li>Note：MapReduce / Spark can easily adapt to this architecture，因為 HDFS / cloud storage behaves like a <b>file system</b>。</li>
+</ul>
+</div>
+<div class="box warn"><span class="label">⚠️ On-premise server（slide 29）</span><p>To decouple compute from storage, your <b>intranet speed must be fast enough</b>！仲有好多 <b>legacy on-premise Hadoop systems running on HDFS</b>。所以兩種 architecture 都要識。</p></div>
+<div class="box tip"><span class="label">💡 點解 decouple 好？</span><p>（補充）Storage 同 compute 可以獨立 scale：data 多咗只加 S3 空間，計得多先開多啲 EC2，唔用就熄機，配合 <a href="COM6002-w9.html">Week 9</a> 講嘅 elastic。HDFS 做法 storage 同 compute 綁死喺同一班機。</p></div>
+
+<h2>11. Delta Lake（slides 30–36）</h2>
+<div class="box exam"><span class="label">⭐ Delta Lake 定義（slide 30）</span>
+<ul>
+<li><b>Open-source</b>（github.com/delta-io/delta）。</li>
+<li>It is a <b>protocol</b>, <b>not</b> database system <b>nor</b> storage system。</li>
+<li>Key concept：<b>separation of metadata</b>（the <b>JSON logs</b> in a folder）<b>and the data</b>（multiple <b>Parquet</b> files）。</li>
+<li>Achieve <b>ACID transactions</b>。</li>
+<li>Note：transaction here refers to <b>ONE single operation</b>, not exactly the same as database transaction。The single operation can be a batch write, updating multiple values, but still not the same as database transaction。</li>
+</ul>
+</div>
+<div class="box warn"><span class="label">⚠️ 易混淆</span><p>RDBMS 嘅 transaction 可以 <code>BEGIN … 好多條 SQL … COMMIT</code>；Delta Lake 嘅 "transaction" 只係<b>一個</b> operation（可以係一個 batch write）係 atomic。唔好當佢係完整 database transaction。</p></div>
+
+<h3>Parquet file format（slide 31）</h3>
+<ul>
+<li><b>Column-oriented format</b>，亦 support semi-structured data，e.g., JSON。</li>
+<li>Very high-level idea：<b>convert every leaf into a column</b>。</li>
+<li>例子：JSON <code>{ "student": "Alice", "profile": { "major": "CS", "year": 3 }}</code> → Parquet 3 columns：<code>student</code>、<code>profile.major</code>、<code>profile.year</code>。</li>
+<li>用 <b>Dremel Record Shredding algorithm</b>（Melnik et al., VLDB 2010）：<b>no redundancy, compact, efficient</b>。</li>
+</ul>
+<div class="box link"><span class="label">🔗 跨科連繫</span><p>Column-oriented storage 喺 <a href="COM6002-w7.html">Week 7</a>（column / wide-column NoSQL）出現過：analytics 通常只讀幾個 columns，按 column 存就唔使讀成行。將 nested JSON 攤平成 columns 同 pandas <code>json_normalize</code> 嘅結果相似（<code>profile.major</code> 呢種 column 名）。</p></div>
+
+<h3>Log files（slide 32）</h3>
+<ul>
+<li>The names of the log files follow a <b>natural number order</b>（000000.json、000001.json、000002.json……）。</li>
+<li>Also serves as <b>recovery logs</b>。</li>
+<li><b>Checkpoints</b> can be added to avoid recovery from the beginning。</li>
+</ul>
+<p>Slide 32 圖嘅 folder 結構：</p>
+<pre><code>my_table/
+├── _delta_log/                      ← Transaction Log（Single Commits）
+│   ├── 000000.json
+│   ├── 000001.json
+│   ├── 000002.json
+│   ├── ...
+│   ├── 0000010.json
+│   └── 0000010.checkpoint.parquet   ← Checkpoint Files
+├── date=2019-01-01/                 ← (Optional) Partition Directories
+│   └── file-1.parquet               ← Data Files
+└── date=2019-01-02/
+    └── file-2.parquet</code></pre>
+<p>Checkpoint 將到某個版本為止嘅 table state 匯總成一個 Parquet，讀 table 時由最近 checkpoint 開始，再 replay 之後嘅 JSON logs，唔使由 000000 開始讀。</p>
+
+<h3>ACID Transaction in Delta Lake（slide 33）</h3>
+<div class="box exam"><span class="label">⭐ 用 immutable files 做 update</span>
+<ul>
+<li>All underlying file objects are <b>immutable</b>。</li>
+<li>All update to an existing file object is to <b>write a new file object</b>。</li>
+<li>Example：Goal：update <code>part-001.parquet</code>。Actions：
+  <ol><li>Create <code>part-002.parquet</code>（新版本 data）；</li>
+  <li>Add a new action log saying "<b>Remove part-001.parquet, insert part-002.parquet</b>"。</li></ol></li>
+</ul>
+</div>
+<div class="box tip"><span class="label">💡 點解咁就有 ACID？</span><p>Reader 只會跟 log 決定邊啲 Parquet files 屬於 table。寫新 file 嗰陣，未有 log 記錄佢，所以冇人睇到半寫好嘅 data；log file 一寫成功，change 就一次過生效。寫唔成就當冇發生（atomic），舊 file 仲喺度（durable）。呢個同 HDFS 嘅 WORM 一脈相承。</p></div>
+
+<h3>Resolving conflict at the log level（slides 34–35）</h3>
+<ul>
+<li>Using the <b>atomic "put-if-absent" operation</b> at the storage layer。</li>
+<li>Example：setting write condition on <b>AWS S3</b>：slide 34 截圖 S3 documentation，圈出 condition key <code>s3:if-none-match</code>（另一個係 <code>s3:if-match</code>），可以用 bucket policy enforce conditional writes。</li>
+</ul>
+<div class="box exam"><span class="label">⭐ Resolving log conflict 步驟（slide 35）</span>
+<p>Suppose we want to create the log file <code>0005.json</code>：</p>
+<ul>
+<li><b>No such file exists (no conflict)</b> → just create the log。</li>
+<li><b>The file already exists (conflict)</b> → another worker has another update → check the new log：
+  <ul>
+  <li>If the action from the other worker <b>does not conflict</b> with our actions (e.g., we work on different data items) → try creating the <b>next</b> log record <code>0006.json</code>。</li>
+  <li>If the other worker has <b>conflicting actions</b> → <b>abort</b> and (optionally) <b>retry</b> again。</li>
+  </ul></li>
+</ul>
+</div>
+<div class="box link"><span class="label">🔗 跨科連繫</span><p>呢個係 optimistic concurrency control：唔鎖，寫嗰陣先檢查有冇撞，撞就 abort / retry。對比 <a href="COM6002-w6.html">Week 6</a> 嘅 2PL（pessimistic，先鎖）同 timestamp ordering。</p></div>
+
+<h3>Garbage collection（slide 36）</h3>
+<div class="box exam"><span class="label">⭐ VACUUM &amp; time travel</span>
+<ul>
+<li>Delta Lake <b>DO NOT delete</b> the actual Parquet data files, even for a delete command（只係 log 寫「remove」）。</li>
+<li>The <b>VACUUM</b> command cleans up your storage：
+  <ul><li>Parquet files that are <b>never registered in the logs</b>（e.g., from a failed worker）；</li>
+  <li>Parquet files that were <b>logically removed</b> and <b>beyond the retention period</b>（e.g., 7 days）。</li></ul></li>
+<li><b>Retention period</b> allows <b>time travel</b>：query / roll-back to previous versions of the data。</li>
+<li><b>VACUUM is NOT automatic</b>。Databricks provides scheduling service and predictive optimization features for automatically running VACUUM。</li>
+</ul>
+</div>
+<div class="box warn"><span class="label">⚠️ Trade-off</span><p>（補充）VACUUM 之後，retention period 以前嘅版本就冇 data files，time travel 返唔到去。唔 VACUUM 就 storage 一路漲。</p></div>
+
+<h2>12. Databricks（slide 37）</h2>
+<ul>
+<li>A <b>cloud platform</b>，use <b>Spark</b> and <b>Delta Lake</b>。</li>
+<li>It supports other data (table) formats：<b>Delta Lake vs Iceberg vs Hudi</b>：different metadata format，but all store actual data in <b>Parquet</b> format。</li>
+<li>Created by the inventors of Spark and Delta Lake。</li>
+<li>(Relatively) easy to use，support even <b>SQL</b>。</li>
+</ul>
+<div class="box link"><span class="label">🔗 跨科連繫</span><p><a href="COM6002-w9.html">Week 9</a> 比較過 Snowflake vs Databricks（lakehouse、open-source Spark / Delta Lake）；今章解釋咗 Databricks 底層點運作：S3 storage + EC2 compute + Spark + Delta Lake protocol。</p></div>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 解釋 "Moving Computation is Cheaper than Moving Data"。SQL / MongoDB 嘅做法屬於邊一種？</summary><p>SQL / MongoDB（database approach + ETL）係 moving data：將所有 data 由 database 傳去 program 先計。Moving computation：將 code 送去所有存有 data 嘅機，各自喺 local data 上行，只將 local partial result 經網絡傳。Code 同 partial result 遠細過 PB 級 data，所以網絡流量大減。</p></details>
+<details class="q"><summary>Q2. 描述 HDFS architecture：NameNode 同 DataNode 各做乜？NameNode 點知 DataNodes 嘅狀態？</summary><p>Client-server architecture，只有一個 master node（NameNode）manage the file system（metadata：file → blocks → 喺邊部 DataNode）；DataNodes hold the data（blocks 存 local disk）。每部 DataNode 定期送 Heartbeat（仲生存）同 BlockReport（佢身上所有 blocks 嘅清單）畀 NameNode。</p></details>
+<details class="q"><summary>Q3. 一個 600MB file 放 HDFS，default block size 同 replica factor，有幾多個 blocks、幾多份 block replicas、大約用幾多 storage？</summary><p>Default 128MB、replica 3。600 = 128 × 4 + 88 → 5 個 blocks（頭 4 個 128MB，最後一個 88MB）。Replicas：5 × 3 = 15 份。Storage ≈ 600 × 3 = 1,800MB。</p></details>
+<details class="q"><summary>Q4. 點解 HDFS 要用大 block size？有咩代價？</summary><p>好處：fewer blocks to manage → block list 放得落 NameNode；less metadata → NameNode 處理快；MapReduce 管理簡單（less items）。代價：(1) small files problem：大量細 file 加重 NameNode 負擔，workaround 係將細 files 合成一個 unit；(2) frequent random access latency 高：只要少少 data 都要讀 / 寫成個 block（寫仲要寫去多部機）。</p></details>
+<details class="q"><summary>Q5. 一個 online banking system 每秒有大量細嘅 random read / write，應唔應該用 HDFS？</summary><p>唔應該。HDFS 大 block 令細 random access 要讀寫成個 block，latency 高（"low latency is impossible"）；而且 WORM：寫咗唔改得。應該用 RDBMS（或合適嘅 NoSQL）。HDFS 適合 PB 級、批量 sequential 嘅 analytics。</p></details>
+<details class="q"><summary>Q6. Write-Once Read-Many 有咩好處？</summary><p>寫咗之後 data immutable（不能 modify / delete），避免 concurrent writes 引起嘅 consistency / integrity 問題，所以 no more locking and deadlock；read 冇限制，可以好多 client 同時讀。</p></details>
+<details class="q"><summary>Q7. 點解 NameNode 係 single point of failure？HDFS HA 點解決？代價係乜？</summary><p>只有一個 NameNode 管 metadata；佢死咗冇人知 blocks 喺邊，成個 HDFS 用唔到。HDFS HA 用兩個或以上 NameNode：Active NameNode 處理所有 client operations，Standby NameNode 同 ANN 保持 synchronized（leader / follower，似 Raft）；Apache ZooKeeper 做 failover detection / leader election；Quorum Journal Manager 做 metadata replication。代價：額外 health check 同 synchronization overhead。</p></details>
+<details class="q"><summary>Q8. 用 MapReduce 數字母：兩份 data 'HSU is the best' 同 'Do you agree?' 喺兩部機。寫出字母 e 同 s 嘅 intermediate messages 同 final result。點樣保證結果正確？</summary><p>Node 1 mapper：(e, 2)、(s, 3)；Node 2 mapper：(e, 2)（"agree"），冇 s。Shuffle：同一 key 一定去同一 reducer，所以 e 嘅 reducer 收到 [2, 2] → (e, 4)；s 嘅 reducer 收到 [3] → (s, 3)。正確性靠 "messages with the same key always go to the same reducer"，唔會有兩個 reducer 各自得一半。</p></details>
+<details class="q"><summary>Q9. 比較 MapReduce 同 Spark（最少四點）。點解唔應該拎 Spark 同 Hadoop 比？</summary><p>MapReduce：每步讀 / 寫 disk；rigid two-phase（Map then Reduce）；多個 job 之間要由 disk 重讀；慢但 RAM 要求低。Spark：data 留 memory；DAG 容許任意組合；自動將多個 local operations 合成 continuous pipeline；快（in-memory 細 workload up to 100×）但 RAM 要求高、貴。Spark 係 processing framework，Hadoop 係 platform；Spark 可以行喺 Hadoop（HDFS）上面，所以應該同 MapReduce 比。</p></details>
+<details class="q"><summary>Q10. 乜嘢係 DAG？寫出 word count 嘅 logical execution plan。</summary><p>Directed Acyclic Graph：edges 有方向、冇 cycle，沿住 edges 行一定去到盡頭。Word count：Read（read file）→ Map（count locally）→ Shuffle（send intermediate results）→ Reduce（consolidate results）。</p></details>
+<details class="q"><summary>Q11. 點解今日 "moving computation is cheaper" 未必成立？Modern architecture 係點？On-premise 有咩前提？</summary><p>網速大增（data center 網絡超過 800 Gbps），SSD 只係 up to 550MB/s，搬 data 唔再咁貴，甚至可能更好。Modern architecture：decoupling compute from storage，HDFS 換成 cloud storage，例如 Databricks 將 data 存 AWS S3，EC2 instances 由 S3 拉 data 計；MapReduce / Spark 因為 storage 似 file system 可以照用。On-premise 要 decouple，intranet speed 必須夠快；好多 legacy on-premise Hadoop 仍然用 HDFS。</p></details>
+<details class="q"><summary>Q12. Delta Lake 點樣 update part-001.parquet 而保持 ACID？兩個 worker 同時想寫 0005.json 會點？</summary><p>所有 file immutable：寫一個新 part-002.parquet，再加一條 log：「Remove part-001.parquet, insert part-002.parquet」。Log 用 storage layer 嘅 atomic put-if-absent（例如 S3 conditional write）建立。0005.json 未存在 → 直接建立；已存在 → 另一 worker 已 commit，睇佢嘅 log：如果冇衝突（處理唔同 data items），改為建立 0006.json；有衝突 → abort，可以 retry。</p></details>
+<details class="q"><summary>Q13. 喺 Delta Lake 執行 delete 之後，storage 用量點解冇減？VACUUM 清走啲乜？</summary><p>Delta Lake 唔會真係刪 Parquet files，只係 log 記錄 logically removed，咁先可以 time travel。VACUUM（唔自動，要自己行或者用 Databricks scheduling / predictive optimization）會清走：(1) 從未登記喺 log 嘅 Parquet files（例如 failed worker 留低）；(2) logically removed 而且超過 retention period（例如 7 日）嘅 files。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li><b>問題</b>：PB 級 ML data + 普通網速 → ETL 搬晒 data 太慢；ML task 唔應該 centralized。</li>
+<li><b>Hadoop</b>（2006）：Moving Computation is Cheaper than Moving Data：code 去 data 度，只傳 local partial result。DB approach（SQL / MongoDB）＝ moving data。</li>
+<li><b>HDFS</b>：distributed file system；client-server；<b>一個 NameNode</b>（manage file system / metadata）+ 多個 <b>DataNode</b>（hold data）；Heartbeat + BlockReport（DataNode 上所有 blocks）。</li>
+<li><b>Blocks</b>：default 128MB（128–256MB）；除最後一個外同 size；default replica 3；block size / replicas per file configurable。</li>
+<li><b>Large block</b> ✓：fewer blocks、metadata 放得落 NameNode、NameNode 快、MapReduce 易管。✗：small files problem（合併細 files）、random access 要讀寫成個 block。頻繁 random read / write → 唔好用 HDFS。</li>
+<li><b>WORM</b>：寫一次、immutable、no locking / deadlock、無限 read。</li>
+<li><b>NameNode ＝ single point of failure</b> → HDFS HA：Active NN（client ops）+ Standby NN（sync，Raft-like）+ ZooKeeper（failover / leader election）+ QJM（metadata replication）；代價：health check + sync overhead。</li>
+<li>Pros：commodity hardware、horizontal scalability without downtime、PB 級。Cons：low latency impossible、Java。</li>
+<li><b>MapReduce</b>：Map（local）→ Shuffle（same key → same reducer）→ Reduce（combine）。系統包辦 locking、multiprocessing、network communication、fault tolerance；你只寫 map + reduce。MongoDB MapReduce deprecated → Aggregation（better query optimization）。</li>
+<li><b>Spark</b>（processing framework，可行喺 Hadoop 上）：in-memory、DAG（directed、no cycle）、pipeline 多個 local ops；up to 100× faster，但 RAM 貴。MapReduce：disk、rigid Map→Reduce、每個 job 寫 disk。</li>
+<li>PySpark、<code>pyspark.pandas</code>（似 pandas）、MLlib；唔係每個 algorithm 有 distributed 版（如 CNN / RNN）。</li>
+<li><b>Paradigm shift</b>：網速（800 Gbps）&gt; SSD（550MB/s）→ <b>decouple compute from storage</b>：S3 存、EC2 計（Databricks）；on-premise 要 intranet 夠快，legacy 仍用 HDFS。</li>
+<li><b>Delta Lake</b>：protocol（非 DB、非 storage）；metadata（JSON logs，自然數順序，兼 recovery log，有 checkpoints）+ data（Parquet）；ACID 只係 ONE single operation。</li>
+<li><b>Parquet</b>：column-oriented，每個 leaf 一個 column（<code>profile.major</code>）；Dremel record shredding：no redundancy、compact。</li>
+<li><b>Update</b>：immutable → 寫新 file + log「remove old, insert new」。<b>Conflict</b>：put-if-absent（S3 <code>if-none-match</code>）；log 已存在 → 冇衝突試下一個號碼，有衝突 abort / retry。</li>
+<li><b>VACUUM</b>（唔自動）：清未登記 files + logically removed 且超過 retention（e.g. 7 日）嘅 files；retention 支援 time travel。</li>
+<li><b>Databricks</b>：cloud platform，Spark + Delta Lake；支援 Iceberg / Hudi（metadata 唔同，data 都係 Parquet）；支援 SQL。</li>
+</ul></div>
+
+<nav class="pager">
+  <a href="COM6002-w9.html">← Week 9 Cloud</a>
+  <a href="COM6002-exam.html">Exam Revision →</a>
+</nav>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COM6002 · Exam Revision Guide</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<link rel="stylesheet" href="../assets/style.css">
+<script defer src="../assets/app.js"></script>
+</head>
+<body data-page="COM6002-exam">
+<header class="topbar">
+  <a class="home" href="../index.html">📚 DSAI Revision</a>
+  <span class="crumb">COM6002 Big Data Management › Exam Revision</span>
+  <span class="spacer"></span>
+  <button id="examToggle" aria-pressed="false" title="只顯示考試重點">⭐ Exam-only</button>
+  <button id="doneToggle" aria-pressed="false">標記為已溫習</button>
+  <button id="themeToggle" title="深色/淺色">◐</button>
+</header>
+<div class="layout">
+<nav class="toc"><h4>目錄</h4><ol></ol></nav>
+<main>
+<p class="meta">COM6002 · Exam Revision · Source: exam/exam-info.pptx（10 slides）+ Week 6–9 slides</p>
+<h1>Exam Revision Guide</h1>
+
+<div class="overview">
+  <h3>🎯 點用呢頁</h3>
+  <ul>
+    <li>呢頁跟 <b>exam-info.pptx 列出嘅 sub-topics 同分數</b>排次序。每項有：要識嘅重點、<b>model answer（point form）</b>、練習題，同埋連去對應 week 嘅詳細筆記。</li>
+    <li>Section A 三題只列 <b>Week 6（DDB）、Week 7（NoSQL）、Week 8a（MongoDB）、Week 9（Cloud）</b>嘅內容。Week 1–5（RDBMS、SQL、Power BI 等）冇出現喺 Section A 嘅清單，但 Section B case study 可能用到 ACID、indexing 等基礎概念。</li>
+    <li>Marking：「Around 1 point = 1 mark」。所以每題睇分數，<b>寫返相同數量嘅獨立要點</b>就夠，唔使長篇大論。</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li><b>Basic T/O mechanism [8]</b>：RTS / WTS 定義、Read rule、Write rule（包括 Thomas Write Rule），識逐步 trace 一個 schedule。全卷最大嘅單一項目。</li>
+    <li><b>Vector database [8]</b>：點解用（semantic search vs keyword search）、cosine similarity / distance 手計、kNN、IVF vs HNSW。</li>
+    <li><b>Wound-wait vs Wait-die [3] + 三種 distributed 2PL [3]</b>：規則同比較表。</li>
+    <li><b>TF-IDF [4]、Graph DB applications [4]、Column-oriented [3]、Raft [3]</b>。</li>
+    <li><b>MongoDB / Cloud [9]</b>：Embedding vs Referencing、MongoDB server architecture（Router / Config Server / Shard）、Serverless vs Dedicated。</li>
+  </ol>
+</div>
+
+<h2>0. 考試資料同溫習策略</h2>
+<div class="box exam"><span class="label">⭐ Exam format（slides 2–4）</span>
+<table>
+<tr><th></th><th>Section A</th><th>Section B</th></tr>
+<tr><td>形式</td><td>On-site written exam</td><td>Take-home case study</td></tr>
+<tr><td>內容</td><td>3 topics，50 marks</td><td>One question，50 marks</td></tr>
+<tr><td>時間</td><td><b>12 Dec 2026 2:00 pm – 3:00 pm</b>（1 hour）</td><td><b>19 Dec 2026 9:00 am – 21 Dec 2026 9:00 am</b>（2 days）</td></tr>
+<tr><td>地點 / 溝通</td><td>A403 &amp; A404；唔明題目（language problem）可以舉手問，但答案要用 proper English</td><td>公開問題用 Moodle forum；private email 除非有需要否則唔會覆</td></tr>
+</table>
+<p><b>Marking</b>：唔要求 exact phrasing，意思啱就有分；約 1 point = 1 mark；答案唔使好長，重點係 “to the point”；minor spelling errors 唔扣分（但唔好濫用）。</p></div>
+
+<p><span class="tag exam">Exam</span> <b>分數分佈</b>（Section A，共 50 marks，1 hour ≈ 每分 1.2 分鐘）：</p>
+<table>
+<tr><th>Question</th><th>Sub-topic</th><th>Marks</th><th>詳細筆記</th></tr>
+<tr><td rowspan="6">Q1 Distributed DBMS [21]</td><td>Why distributed DBMS?</td><td>2</td><td rowspan="6"><a href="COM6002-w6.html">Week 6</a></td></tr>
+<tr><td>Centralized 2PL vs Primary copy 2PL vs Distributed 2PL</td><td>3</td></tr>
+<tr><td>Wound-wait vs Wait-die</td><td>3</td></tr>
+<tr><td>Basic T/O mechanism</td><td><b>8</b></td></tr>
+<tr><td>Basic T/O analysis (pros and cons)</td><td>2</td></tr>
+<tr><td>Raft algorithm</td><td>3</td></tr>
+<tr><td rowspan="5">Q2 NoSQL [20]</td><td>Graph database applications</td><td>4</td><td rowspan="5"><a href="COM6002-w7.html">Week 7</a></td></tr>
+<tr><td>Column-oriented database</td><td>3</td></tr>
+<tr><td>In-memory database</td><td>1</td></tr>
+<tr><td>Elasticsearch, especially TF-IDF（明白 formula，唔使背）</td><td>4</td></tr>
+<tr><td>Vector database（簡單計數；why；indexing methods）</td><td><b>8</b></td></tr>
+<tr><td>Q3 MongoDB &amp; Cloud [9]</td><td>Embedding vs Referencing；MongoDB Server architecture；Serverless vs Dedicated</td><td>9</td><td><a href="COM6002-w8.html">Week 8</a>、<a href="COM6002-w9.html">Week 9</a></td></tr>
+</table>
+
+<div class="box tip"><span class="label">💡 溫習次序建議（今日至 12 Dec 約兩星期半）</span><ol>
+<li><b>先攻 16 分</b>：Basic T/O（§1.4）同 Vector DB（§2.5），兩項都係「跟規則做」嘅題型，練熟就穩攞分。</li>
+<li>再溫比較題：2PL 三種、Wound-wait vs Wait-die、IVF vs HNSW、Embedding vs Referencing、Serverless vs Dedicated。每個比較表背 3–4 行。</li>
+<li>最後溫「列舉題」：Why DDBMS、Graph applications、Raft 步驟、column store、in-memory。</li>
+<li>考前一日：只開 <b>⭐ Exam-only</b> 模式睇一次，再做 §4 Self-test。</li>
+</ol></div>
+<div class="box warn"><span class="label">⚠️ Exam-info 冇講嘅嘢</span><p>Exam-info 冇講 Section A 係 open-book 定 close-book、可唔可以用 calculator（只講 vector DB 題目「even without a calculator」都計到）。考前喺 Moodle 或者問 lecturer 確認。</p></div>
+
+<h2>1. Q1 Distributed DBMS [21]</h2>
+
+<h3>1.1 Why do we use distributed DBMS? [2]</h3>
+<div class="box exam"><span class="label">⭐ Model answer（Week 6 slide 2，揀 2 點以上）</span><ul>
+<li><b>Distributed nature of data</b>：data 本身喺產生嘅地方（唔同 sites）。</li>
+<li><b>Increased reliability and availability</b>：data replicated 喺多個 nodes，一個 site fail 唔會令成個系統停。</li>
+<li><b>Improved performance (scalability)</b>：queries 可以喺多個 sites parallel 執行；喺近 data 嘅地方處理，減少 network latency。</li>
+<li><b>Economic benefits</b>：連接多部細、平嘅機，通常比買一部 monolithic mainframe 平。</li>
+</ul></div>
+<p>2 分題寫 3 點最安全（萬一一點唔夠清楚都有後備）。</p>
+
+<h3>1.2 Centralized 2PL vs Primary copy 2PL vs Distributed 2PL [3]</h3>
+<p>三種都係將 two-phase locking 搬去 distributed 環境，分別在於「<b>邊個 node 負責批 lock</b>」。Slides 用同一個例子：x 存喺 Node 1、3、7；y 存喺 Node 2、5、8；transaction T1 = Read(x), Write(y)。</p>
+<div class="box exam"><span class="label">⭐ 比較表（slides 20–26）</span>
+<table>
+<tr><th></th><th>Centralized 2PL</th><th>Primary copy 2PL</th><th>Distributed 2PL</th></tr>
+<tr><td>Lock manager</td><td>一個 central site 管<b>所有</b> data items</td><td><b>每個 data item</b> 有自己嘅 manager（primary copy），唔同 items 可以唔同 manager</td><td>冇單一 manager；<b>majority vote</b>：過半 nodes 批 lock 先繼續</td></tr>
+<tr><td>Read</td><td>可以讀最近嘅 copy</td><td>只讀 primary copy，其他 copies 做 backup</td><td>讀最近嘅 copy</td></tr>
+<tr><td>Pros</td><td>最易 implement；<b>最易 detect deadlock</b></td><td>Scalability 比 centralized 好少少；比 distributed 2PL 易 implement 同更 efficient</td><td><b>Improved availability</b>：冇 single point of failure；避開距離遠嘅 manager</td></tr>
+<tr><td>Cons</td><td>Central node network congestion；scale 受 central node 限制；去 central node 嘅 network cost 高；<b>single point of failure</b></td><td>Hot data item 會 congestion；冇考慮地理位置；每個 data item 有 single point of failure</td><td><b>Messages 數量大幅增加</b>；implementation 複雜；deadlock detection 難</td></tr>
+</table></div>
+<div class="box note"><span class="label">📝 Diagram</span><p>Slides 21、23、25 嘅訊息次序（1 Readlock(x) → 2 Read(x) → 3 Writelock(y) → 4 Write(y)）係用圖表示，文字只抽到編號同 node 名。詳細解讀見 <a href="COM6002-w6.html">Week 6</a>。</p></div>
+<p><b>Deadlock detection</b>（slide 27）：除咗 centralized 2PL，其餘兩種 deadlock detection 都好複雜。例如 T1 喺 site 1 等 T2（item x），T2 喺 site 2 等 T1（item y），單一 site 睇唔到成個 loop，要靠 sites 之間溝通。呢個就係引入 timestamp-based 方法嘅原因。</p>
+
+<h3>1.3 Wound-wait vs Wait-die [3]</h3>
+<p>兩個 protocol 都用 timestamp 決定優先次序：<b>older（細 timestamp）優先於 younger（大 timestamp）</b>。設 T1 想 lock 一個 data item，而 T2 正持有佢：</p>
+<div class="box exam"><span class="label">⭐ 規則（slides 29–31）</span>
+<table>
+<tr><th>情況</th><th>Wound-Wait</th><th>Wait-Die</th></tr>
+<tr><td>T1 <b>older</b>（T1 細 timestamp）</td><td><b>Wound</b>：殺 T2（T2 rollback）</td><td>T1 <b>wait</b></td></tr>
+<tr><td>T1 <b>younger</b>（T1 大 timestamp）</td><td>T1 <b>wait</b></td><td>T1 <b>die</b>（T1 rollback）</td></tr>
+<tr><td>點解冇 deadlock</td><td>Older 永遠唔會等 younger</td><td>Younger 永遠唔會等 older</td></tr>
+<tr><td>Abort 特性</td><td><b>Abort rate 較低，但每次 abort 較貴</b>（被 wound 嘅 transaction 可能已做咗好多嘢）</td><td><b>Abort rate 較高，但 abort 較平</b>（younger 早死，浪費少）</td></tr>
+</table>
+<p>同 2PL 比較：2PL 會有 deadlock，但冇 unnecessary abort；Wound-wait 同 Wait-die 都 prevent deadlock，但會有 unnecessary abort。</p></div>
+<div class="box tip"><span class="label">💡 記法</span><p>永遠由「<b>提出 request 嘅人（T1）</b>」角度睇。<b>Wound-wait</b>：老人「打傷」後生，後生遇老人就「等」。<b>Wait-die</b>：老人「等」，後生遇老人就「死」。兩者都係老人有優勢，分別只係後生死得早定死得遲。</p></div>
+<p><b>Unique timestamp 點嚟</b>（slide 28）：Centralized（一個 site 派 timestamp），或者 Distributed：\( TS(T) = \text{Local\_Timestamp} \,\|\, \text{Site\_ID} \)（local timestamp 串接 site ID，確保唔同 sites 唔會撞）。</p>
+
+<h3>1.4 Basic T/O mechanism [8]</h3>
+<p>全卷最大嘅一項。核心思想：<b>如果 T1 timestamp 細過 T2，T1 必須「好似」喺 T2 之前完成</b>。所以每個 operation 嚟到，都要檢查「有冇更 younger 嘅 transaction 已經讀過 / 寫過呢個 item」。</p>
+<div class="box exam"><span class="label">⭐ 定義（slide 32）</span><ul>
+<li>每個 transaction 有一個 timestamp \( t \)。</li>
+<li>每個 data item X 有兩個 timestamps：</li>
+<li>\( RTS(X) \)：<b>成功讀過</b> X 嘅最 younger transaction 嘅 timestamp。</li>
+<li>\( WTS(X) \)：<b>成功寫過</b> X 嘅最 younger transaction 嘅 timestamp。</li>
+</ul></div>
+<div class="box exam"><span class="label">⭐ T/O rules（slides 33–34）— 要識默寫</span>
+<p><b>Rule 1：READ(X)</b></p>
+<ul>
+<li>If \( t &lt; WTS(X) \)：Too late，一個 younger transaction 已經寫咗 X → <b>Die (rollback)</b>。</li>
+<li>Else：讀，並更新 \( RTS(X) := \max(RTS(X), t) \)。</li>
+</ul>
+<p><b>Rule 2：WRITE(X)</b></p>
+<ul>
+<li>If \( t &lt; RTS(X) \)：Too late，一個 younger transaction 已經讀咗 X → <b>Die (rollback)</b>。</li>
+<li>Else if \( t &lt; WTS(X) \)：寫嘅值已過時，但唔影響 correctness → <b>忽略呢個 write（Thomas Write Rule）</b>，do nothing。</li>
+<li>Else：寫，並設 \( WTS(X) := t \)。</li>
+</ul></div>
+<div class="box warn"><span class="label">⚠️ 常見錯誤</span><ul>
+<li>READ 只同 <b>WTS</b> 比；WRITE 先同 <b>RTS</b> 比，再同 <b>WTS</b> 比。次序唔好掉轉：Write 先檢查 RTS（die），然後先檢查 WTS（ignore）。</li>
+<li>READ 成功後係 \( \max(RTS, t) \)，<b>唔係</b>直接設成 \( t \)。舊 transaction 讀完唔會令 RTS 變細。</li>
+<li>WRITE 成功後 \( WTS := t \) 唔使 max，因為已經確認 \( t \ge WTS \)。</li>
+<li>Thomas Write Rule 係「ignore」，唔係「abort」。</li>
+</ul></div>
+
+<p><b>Worked example（自編練習）</b>：X 開始時 \( RTS(X)=0,\ WTS(X)=0 \)。Transactions 嘅 timestamps：T1 = 1、T2 = 2、T3 = 3、T4 = 4。以下 operations 依次到達：</p>
+<table>
+<tr><th>Step</th><th>Operation</th><th>檢查</th><th>結果</th><th>\( RTS(X) \)</th><th>\( WTS(X) \)</th></tr>
+<tr><td>0</td><td>（開始）</td><td></td><td></td><td>0</td><td>0</td></tr>
+<tr><td>1</td><td>T2: READ(X)</td><td>\( 2 \ge WTS=0 \)</td><td>OK</td><td>\( \max(0,2)=2 \)</td><td>0</td></tr>
+<tr><td>2</td><td>T1: WRITE(X)</td><td>\( 1 &lt; RTS=2 \)</td><td><b>T1 die</b>（younger T2 已讀）</td><td>2</td><td>0</td></tr>
+<tr><td>3</td><td>T3: WRITE(X)</td><td>\( 3 \ge RTS=2 \)，\( 3 \ge WTS=0 \)</td><td>OK</td><td>2</td><td>3</td></tr>
+<tr><td>4</td><td>T2: WRITE(X)</td><td>\( 2 \ge RTS=2 \)，但 \( 2 &lt; WTS=3 \)</td><td><b>Ignore（Thomas Write Rule）</b></td><td>2</td><td>3</td></tr>
+<tr><td>5</td><td>T4: READ(X)</td><td>\( 4 \ge WTS=3 \)</td><td>OK</td><td>\( \max(2,4)=4 \)</td><td>3</td></tr>
+<tr><td>6</td><td>T3: READ(X)</td><td>\( 3 \ge WTS=3 \)</td><td>OK</td><td>\( \max(4,3)=4 \)（唔變）</td><td>3</td></tr>
+</table>
+<p>最終 \( RTS(X)=4,\ WTS(X)=3 \)；T1 被 rollback。</p>
+<div class="box tip"><span class="label">💡 答題格式</span><p>考試 trace 題用上面咁嘅表：每步寫「比較咗咩（\( t \) vs RTS / WTS）→ 結果（OK / die / ignore）→ 新 RTS、WTS」。8 分題好大機會係「定義 + rules + trace 幾步」，每步交代清楚就係分。</p></div>
+<div class="box note"><span class="label">📝 Slides 冇講</span><p>被 rollback 嘅 transaction 重新開始時用咩 timestamp，slides 冇講。一般教科書做法係派一個<b>新</b>（較大）嘅 timestamp；如果題目冇特別講，可以唔理。</p></div>
+
+<h3>1.5 Basic T/O analysis [2]</h3>
+<div class="box exam"><span class="label">⭐ Pros / Cons（slide 35）</span>
+<table>
+<tr><th>Pros</th><th>Cons</th></tr>
+<tr><td>No locking is required<br>No waiting is required</td><td><b>High abort rate</b><br><b>May lead to cascading aborts</b></td></tr>
+</table></div>
+<p><b>Cascading abort</b> 點解會發生：T2 讀咗 T1 寫嘅值，之後 T1 被 abort，T2 讀到嘅係「冇正式存在過」嘅值，所以 T2 都要 abort，如此類推。</p>
+<p><b>延伸：MVTO</b>（slides 36–39，可能用嚟比較）：保留 X 所有 versions，<b>read never aborts</b>（攞啱 version 讀），abort rate 大幅降低；代價係 storage cost 高、garbage collection 複雜；write abort 仍然存在。MVCC 係一般方法，MVTO 係 MVCC 嘅一種具體 algorithm（PostgreSQL、Oracle、MySQL 都用 MVCC 嘅變種）。</p>
+<p>MVTO 例子（slides 37–38）：versions 喺 \( t=1,3,5,8 \)，values 10、30、20、15，last read timestamp = 6。READ with \( t=2 \) → 讀 \( t \le 2 \) 最新嘅 version = 10；\( t=6 \) → 20。WRITE(X=40) with \( t=4 \)：\( t=5 \) 嘅 version 已經被 \( t=6 \) 讀咗，如果插入 \( t=4 \) 嘅 version 會令嗰次 read 錯 → <b>abort</b>；\( t=6 \) 或 \( t=7 \) → 加入新 version。</p>
+
+<h3>1.6 Raft algorithm [3]</h3>
+<div class="box exam"><span class="label">⭐ Model answer（slides 43–46）</span><ul>
+<li><b>Purpose</b>：consensus / fault-tolerance protocol，處理 distributed 環境嘅 failure，提高 availability。</li>
+<li>一個 <b>Raft group 負責一個 partition / shard</b>。Nodes 選出<b>一個 unique leader</b>，其他係 <b>followers</b>。</li>
+<li><b>Normal request</b>：client 只同 leader 溝通 → leader 處理並將 update 送去 followers → 要有 <b>majority acknowledgement（consensus）</b>先正式宣佈 operation 完成。</li>
+<li><b>Failure detection</b>：leader 定期送 <b>heartbeat</b> 俾所有 followers 維持 authority；leader 被發現 “dead” → <b>選出新 leader</b>；failed node 恢復後由 group 同步 data。</li>
+<li>提醒：Raft <b>唔係用嚟分擔 workload</b>；leader 反而有額外工作（synchronization）。主要目的係 fault tolerance。</li>
+<li>用 Raft 嘅 DB：MongoDB、TiDB、YugabyteDB。</li>
+</ul></div>
+<div class="box link"><span class="label">🔗 連繫</span><p>MongoDB 嘅 Replica set（§3.2）同 Raft 好似：primary ≈ leader、secondary ≈ follower、heartbeat、primary fail 就 elect 新 primary、<code>w: "majority"</code> ≈ majority acknowledgement。</p></div>
+
+<h2>2. Q2 NoSQL systems [20]</h2>
+
+<h3>2.1 Graph database applications [4]</h3>
+<p><b>點解唔用 RDBMS</b>（slides 4–5）：graph 雖然可以存成 edge table，但搵 relationships 要大量 <b>joins</b>，好貴。Graph database 有 native graph operations，用 <b>index-free adjacency</b>（直接存相連 nodes 嘅 pointers），traversal time 係 constant。Neo4j 用 Cypher query language。</p>
+<div class="box exam"><span class="label">⭐ Graph analytics → application（slides 6–12）</span>
+<table>
+<tr><th>Graph analytics</th><th>做咩</th><th>Example application</th></tr>
+<tr><td>Breadth-first search (BFS)</td><td>先探索所有 depth 1 neighbours，再 depth 2……</td><td>判斷一個 user 喺 social network 上係咪喺另一個 user 某個距離之內</td></tr>
+<tr><td>PageRank</td><td>量度 nodes 嘅相對重要性 / influence</td><td>搵 social media 上嘅 influential users / KOL</td></tr>
+<tr><td>Weakly connected components</td><td>搵出每對 nodes 都互相 reachable 嘅 subgraphs（「島」嘅數目）</td><td><b>Fraud detection</b> &amp; identity resolution</td></tr>
+<tr><td>Community detection（label propagation）</td><td>每個 node 開始有 unique label，不斷改成 neighbours 嘅 majority label 直至 converge</td><td>Marketing segmentation、content targeting</td></tr>
+<tr><td>Local clustering coefficient</td><td>量度一個 node 嘅 neighbours 幾接近形成 complete graph</td><td>Spam 同 fake account detection</td></tr>
+<tr><td>Single source shortest paths（Dijkstra）</td><td>由一個 node 去其他 nodes 嘅最短路徑</td><td>Route optimization</td></tr>
+<tr><td>Knowledge graph / RDF</td><td>RDF record = Subject–Predicate–Object，用 SPARQL 查詢</td><td>AI（例如 IBM Watson 2011 贏 Jeopardy）、Semantic Web</td></tr>
+</table></div>
+<p><b>Fraud detection 詳細例子</b>（slide 8，好適合 4 分題）：</p>
+<ul>
+<li>情境：有人操控幾百個 fake accounts；佢哋無可避免會<b>共用資源</b>（IP address、credit card、Wi-Fi、送貨地址）。</li>
+<li>Graph：node = account；兩個 accounts 有相同 feature 值就連 edge → fake accounts 形成一個大嘅 weakly connected component。</li>
+<li>處理 false positives：過濾 <b>supernodes</b>（例如公用電腦）；加 <b>weights &amp; thresholds</b>（同 IP → low weight，同 credit card → high weight，越多共同 features 越重；要求至少一條 high-weight path 等）；加<b>時間關係</b>（只考慮短時間 window 內嘅活動，例如 30 mins）。</li>
+</ul>
+
+<h3>2.2 Column-oriented database [3]</h3>
+<div class="box exam"><span class="label">⭐ 重點（slides 13–19）</span><ul>
+<li><b>Core difference</b>：standard RDBMS 按 <b>rows</b> 存；column-oriented DB 按 <b>columns</b> 存（C-Store paper；例子 KDB，用 Q language，金融界常用，支援 time-series）。</li>
+<li><b>RDBMS 係 write-optimized；column-oriented 係 read-optimized</b>：讀（例如計一個 attribute 嘅 mean）快，寫（加新 record）慢。</li>
+<li><b>Compression</b>：同一 column 嘅 data 性質相近，壓縮率高 → 儲存成本低、處理快。例如 <b>Run-Length Encoding</b>：F, F, F, M, M, F, F → F3M2F2；<b>Dictionary Encoding</b>：Sha Tin, Central, Sha Tin, Tai Po → 1,2,1,3（Dictionary：Sha Tin→1、Central→2、Tai Po→3）。</li>
+<li><b>Use case</b>：金融 data analytics，好多 columns（MACD、RSI、Bollinger Bands），但每個 quantitative task 只用少數幾個 columns（mean、SD、CI、correlation）。</li>
+</ul></div>
+<p><b>Disk I/O 例子</b>（slides 14–16）：3 個 records × 4 個 attributes（x1…x12），假設每次 disk I/O 讀 3 個 values。</p>
+<table>
+<tr><th>Task</th><th>RDBMS（x1, x2, x3, …, x12）</th><th>Column-oriented（x1,x5,x9 | x2,x6,x10 | …）</th></tr>
+<tr><td>Sum 第一個 attribute（x1, x5, x9）</td><td>3 disk I/O</td><td><b>1 disk I/O</b></td></tr>
+<tr><td>加一個有 4 個 values 嘅新 record</td><td><b>2 disk I/O</b></td><td>4 disk I/O（每個 column 一次）</td></tr>
+</table>
+<div class="box warn"><span class="label">⚠️ 唔好混淆</span><p><b>Column-oriented</b>（KDB，按 column 存，為 analytics 讀取優化）≠ <b>Wide-column</b>（Cassandra、HBase、Bigtable，為 horizontal scaling 同大量 writes 設計，用 append-only + LSM tree，冇 JOIN，只有 eventual consistency）。Exam 列嘅係 column-oriented。</p></div>
+
+<h3>2.3 In-memory database [1]</h3>
+<div class="box exam"><span class="label">⭐ 1 分題寫一兩句即可（slides 30–36）</span><ul>
+<li><b>Data 主要放喺 RAM</b>，所以極快（RAM 2–20 GB/s vs SSD 200–550 MB/s vs HDD 80–160 MB/s）；硬碟只做 backup。例子：<b>Redis</b>（key-value store）。</li>
+<li>問題：RAM <b>volatile</b>（斷電 data 冇晒）、貴而有限。Redis persistence：Snapshot、AOF（Append Only File）、No persistence、Snapshot + AOF。</li>
+<li>Indexing 用 <b>hash table</b>（\( O(1) \)，但唔支援 range queries）；B-tree 為 disk I/O 設計，喺 memory 唔理想。</li>
+<li>Use cases：user session management（shopping cart）、gaming leaderboards、high-frequency trading。</li>
+</ul></div>
+
+<h3>2.4 Elasticsearch &amp; TF-IDF [4]</h3>
+<p>Elasticsearch 係 search engine：data 係 JSON documents；核心係 <b>inverted index</b>（term → document IDs）。Elastic Stack (ELK) = Logstash（data pipeline）+ Elasticsearch（core engine）+ Kibana（frontend）。</p>
+<p><b>Analysis pipeline</b>（slides 40–41）：Character filter（例如去 HTML tags）→ Tokenizer → Normalization（Apple → apple）→ Stopword filter（the、a、is）→ Stemming filter（ran → run）→ Synonym filter（automobile → car）。例如 <code>&lt;p&gt;The quick brown Fox's Tail, is nice.&lt;/p&gt;</code> → [quick, brown, fox, tail, nice]。</p>
+<p><b>點解要 relevance score</b>：單純 term matching 會返回大量 documents，唔知邊份最 relevant。Elasticsearch 用 <b>BM25</b>（基於 TF-IDF 改良）。</p>
+<div class="box exam"><span class="label">⭐ TF-IDF 嘅意思（slides 43–45；明白就得，唔使背 formula）</span>
+<div class="formula">$$ \text{TF-IDF}(t,d) = \text{TF}(t,d) \times \text{IDF}(t) $$</div>
+<ul>
+<li><b>TF（Term Frequency）</b>：term \( t \) 喺 document \( d \) 出現得越多 → 越 relevant。</li>
+<li><b>IDF（Inverse Document Frequency）</b>：term 喺越少 documents 出現 → 越有辨別力，IDF 越大；所有 documents 都有嘅字（例如 “cat” 喺 3 份都有）IDF 最細。IDF 對所有 documents 都一樣。</li>
+<li>所以 TF-IDF 高 = 呢個字喺<b>呢份</b> document 常見，但喺<b>成個 corpus</b> 罕見。</li>
+</ul>
+<table>
+<tr><th></th><th>Textbook version</th><th>Scikit-learn version</th></tr>
+<tr><td>\( \text{TF}(t,d) \)</td><td>count of \( t \) in \( d \) / total terms in \( d \)</td><td>count of \( t \) in \( d \)</td></tr>
+<tr><td>\( \text{IDF}(t) \)</td><td>\( \log_{10}\!\left(\dfrac{N}{\text{df}(t)}\right) \)</td><td>\( \ln\!\left(\dfrac{1+N}{1+\text{df}(t)}\right)+1 \)</td></tr>
+</table>
+<p>\( N \) = total number of documents；\( \text{df}(t) \) = number of documents containing \( t \)。</p></div>
+<p><b>Slides 例子</b>（scikit-learn 版本）：corpus = “The cat sat on the mat.”、“The cat chased the cat.”、“The mouse ran from the cat.”；去 stop words 後 vocabulary = [cat, chased, mat, mouse, ran, sat]，\( N=3 \)。</p>
+<div class="formula">$$ \text{IDF}(\text{cat}) = \ln\frac{1+3}{1+3}+1 = 1,\qquad \text{IDF}(\text{其他 5 個字}) = \ln\frac{1+3}{1+1}+1 = \ln 2 + 1 \approx 1.6931 $$</div>
+<table>
+<tr><th></th><th>cat</th><th>chased</th><th>mat</th><th>mouse</th><th>ran</th><th>sat</th><th>L2 norm</th></tr>
+<tr><td>\( d_1 \)（未 normalize）</td><td>1</td><td>0</td><td>1.6931</td><td>0</td><td>0</td><td>1.6931</td><td>2.5949</td></tr>
+<tr><td>\( d_2 \)</td><td>2</td><td>1.6931</td><td>0</td><td>0</td><td>0</td><td>0</td><td>2.6204</td></tr>
+<tr><td>\( d_3 \)</td><td>1</td><td>0</td><td>0</td><td>1.6931</td><td>1.6931</td><td>0</td><td>2.5949</td></tr>
+<tr><td>\( d_1 \)（÷ \( n_1 \)）</td><td>0.3854</td><td>0</td><td>0.6525</td><td>0</td><td>0</td><td>0.6525</td><td>1</td></tr>
+<tr><td>\( d_2 \)（÷ \( n_2 \)）</td><td>0.7632</td><td>0.6461</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td></tr>
+<tr><td>\( d_3 \)（÷ \( n_3 \)）</td><td>0.3854</td><td>0</td><td>0</td><td>0.6525</td><td>0.6525</td><td>0</td><td>1</td></tr>
+</table>
+<p>例如 \( n_1 = \sqrt{1^2 + (\ln 2+1)^2 + (\ln 2+1)^2} \approx 2.5949 \)。（Normalized 數值係根據 slide 48 嘅 weights 重新計，slide 49 嘅結果係圖片。）</p>
+<div class="box exam"><span class="label">⭐ Problems of TF-IDF → BM25（slides 50–51）</span><ul>
+<li><b>Linear TF increase（saturation issue）</b>：出現 50 次嘅 weight 係 10 次嘅 5 倍，但 relevance 唔會線性增加。→ BM25 用 modified TF function，<b>cap 住 TF 增加分數嘅速度</b>。</li>
+<li><b>Bias to long documents（normalization issue）</b>：normalization 唔夠，長 documents 著數。→ BM25 用 tuneable parameters 控制 document length 嘅影響。</li>
+<li><b>Lack of tuning</b>：冇 hyperparameter。</li>
+<li>BM25 formula 本身 <b>Not required in the exam</b>。</li>
+</ul></div>
+<p>其他：<b>Fuzzy search</b> 用 edit distance 處理 typo（打 “box” 都搵到 “fox”）；applications：website search、enterprise search、data analytics（例如統計 incident documents 最常見原因畫 treemap）。</p>
+
+<h3>2.5 Vector database [8]</h3>
+<p>Exam-info 點名三樣：<b>Calculation（easy math，唔使 calculator）</b>、<b>Why do we use a vector database?</b>、<b>Indexing methods</b>。</p>
+
+<p><span class="tag exam">Exam</span> <b>Why vector database?</b>（slides 54–56）</p>
+<div class="box exam"><span class="label">⭐ Model answer</span><ul>
+<li>Embedding model（neural network）將 text / image / 其他 data 變成 <b>dense vector</b>；<b>semantically similar</b> 嘅 inputs，vectors 會互相接近。</li>
+<li><b>Semantic search</b>：將 text chunk 成小段 → 每段 embed 成 vector 存入 DB → query 都 embed 成 vector → 用 <b>k Nearest Neighbor (kNN) search</b> 搵最近嘅 vectors → 返回語意相近嘅 chunks。</li>
+<li><b>點解唔用 keyword search</b>：一段 text 有 keyword 唔代表 relevant；冇 keyword 都唔代表唔 relevant（例如同義詞、唔同講法）。</li>
+<li>其他 vector data：user-product ratings（YouTube、Netflix）、item features（例如 TF-IDF vector）。</li>
+<li>Pure vector DB：Pinecone、Qdrant、Chroma、FAISS；PostgreSQL、MongoDB、Oracle 等都加入咗 vector 功能。</li>
+</ul></div>
+<div class="box link"><span class="label">🔗 連繫</span><p>呢個就係 RAG（Retrieval-Augmented Generation）嘅 retrieval 部分：exam-info slide 9 都提到 AI tools 用 RAG 搵最新資料。kNN 同 cosine similarity 亦喺 COM6004 Classification（KNN）同 Chapter 2 similarity measures 出現。</p></div>
+
+<p><span class="tag exam">Exam</span> <b>Calculation：Cosine similarity / distance</b>（slides 57–58）</p>
+<div class="box exam"><span class="label">⭐ Formula</span>
+<div class="formula">$$ \text{Cosine similarity} = \frac{x \cdot y}{|x|\,|y|} = \cos\theta, \qquad \text{Cosine distance} = 1 - \text{Cosine similarity} $$</div>
+<p>\( |x| \) = vector \( x \) 嘅 magnitude（\( \sqrt{x_1^2 + x_2^2 + \cdots} \)）；\( \theta \) = 兩個 vectors 之間嘅角度。Embedding model 通常輸出 <b>unit vectors</b>（magnitude = 1），所以 cosine similarity 就係 <b>dot product</b>。</p></div>
+<p><b>Worked example 1（自編）</b>：\( x=(3,4),\ y=(4,3) \)。</p>
+<div class="formula">$$ x\cdot y = 3\times4 + 4\times3 = 24,\quad |x| = |y| = \sqrt{9+16} = 5,\quad \cos\theta = \frac{24}{25} = 0.96,\quad \text{distance} = 0.04 $$</div>
+<p><b>Worked example 2：kNN（k = 2）</b>：query \( q=(1,0) \)；data：\( a=(3,4),\ b=(4,3),\ c=(0,5),\ d=(-3,4) \)（全部 magnitude = 5）。</p>
+<table>
+<tr><th>Vector</th><th>\( q\cdot v \)</th><th>Cosine similarity</th><th>Cosine distance</th></tr>
+<tr><td>a</td><td>3</td><td>3/5 = 0.6</td><td>0.4</td></tr>
+<tr><td>b</td><td>4</td><td>4/5 = 0.8</td><td>0.2</td></tr>
+<tr><td>c</td><td>0</td><td>0</td><td>1</td></tr>
+<tr><td>d</td><td>−3</td><td>−0.6</td><td>1.6</td></tr>
+</table>
+<p>2 nearest neighbours = <b>b、a</b>（similarity 最大 / distance 最細）。如果先將 data 變成 unit vectors（每個 ÷ 5），直接做 dot product 會得到同樣嘅 similarity。</p>
+<div class="box warn"><span class="label">⚠️ 易錯位</span><ul>
+<li>Cosine similarity 越<b>大</b>越近；cosine distance 越<b>細</b>越近。題目問 “closest” 時唔好排錯方向。</li>
+<li>Cosine 只睇方向唔睇長度：\( (1,1) \) 同 \( (5,5) \) 嘅 similarity = 1。</li>
+<li>Cosine similarity 範圍係 \( [-1, 1] \)，所以 cosine distance 範圍係 \( [0, 2] \)。</li>
+</ul></div>
+
+<p><span class="tag exam">Exam</span> <b>Indexing methods for kNN</b>（slides 59–62）</p>
+<div class="box exam"><span class="label">⭐ 比較表</span>
+<table>
+<tr><th></th><th>Brute-force</th><th>IVF（Inverted File Index）</th><th>HNSW（Hierarchical Navigable Small World）</th></tr>
+<tr><td>Idea</td><td>同每個 vector 都計一次</td><td>先用 <b>K-means</b> 將 data 分 clusters；search 時只搵 candidate clusters</td><td>多層 graph：上層係下層嘅 <b>sparser subset</b>，最底層有全部 vectors；每個 node 存 neighbours 嘅 edges</td></tr>
+<tr><td>Complexity (average)</td><td>\( O(n) \)</td><td>\( O(\sqrt{n}) \)；worst case \( O(n) \)</td><td>\( O(\lg n) \)；worst case \( O(n) \)</td></tr>
+<tr><td>Result</td><td>Exact</td><td><b>Approximate</b></td><td><b>Approximate</b></td></tr>
+<tr><td>Advantages</td><td></td><td><b>用較少 memory (RAM)</b></td><td><b>Search 較快</b>；<b>唔使 re-training</b>（IVF 要做 K-means）；更 popular</td></tr>
+<tr><td>Used by</td><td></td><td>FAISS</td><td>Pinecone、Qdrant、Chroma、PostgreSQL</td></tr>
+</table></div>
+<p><b>HNSW search 步驟</b>（slide 61）：由 top layer 開始 → loop：greedily hop 去最近嘅 neighbour → 落去更 dense 嘅一層搵更近嘅 neighbours → 到 ground layer 時 refine closest neighbours list，返回 top K。</p>
+<div class="box tip"><span class="label">💡 \( O(\sqrt{n}) \) 嘅直覺（自己補充，非 slide 內容）</span><p>如果分 \( K \approx \sqrt{n} \) 個 clusters，每個 cluster 約有 \( n/K = \sqrt{n} \) 個 vectors。Search 時先同 \( \sqrt{n} \) 個 centroids 比較，再掃一個 cluster 嘅 \( \sqrt{n} \) 個 vectors，共約 \( 2\sqrt{n} \) 次 → \( O(\sqrt{n}) \)。HNSW 似 skip list，每落一層大約將範圍縮細一半 → \( O(\lg n) \)。</p></div>
+<div class="box warn"><span class="label">⚠️ 唔好混淆</span><p>Vector DB 嘅 <b>IVF（Inverted File Index）</b>係將 <b>vectors 按 cluster 分組</b>；Elasticsearch 嘅 <b>inverted index</b> 係 <b>term → document IDs</b>。兩者都叫 “inverted”，但係唔同嘢。</p></div>
+
+<h2>3. Q3 MongoDB and Cloud [9]</h2>
+<p>Exam-info 冇列每項分數，三項合共 9 分，估計每項約 3 分。</p>
+
+<h3>3.1 Embedding vs Referencing</h3>
+<p>MongoDB 係 document database：Database → Collection → Document → Field（對應 RDBMS 嘅 Database → Table → Row → Column），dynamic schema。設計 document 時要決定 related data 點樣放：</p>
+<ul>
+<li><b>Embedding</b>：將 child data 直接放入 document 入面。例如 <code>{Student ID: 101101, Name: Amy, Major: BBA, Results: {COM2006: B, COM2103: A}}</code>。</li>
+<li><b>Referencing</b>：用 ID 指去另一個（或多個）document。例如 student document 只有 ID、Name、Major，成績另外存成 <code>{Student ID: 101101, Course: COM2006, Grade: B}</code> 等 documents。</li>
+</ul>
+<div class="box exam"><span class="label">⭐ Design guideline（slide 11，rules of thumb，基於實踐而非理論）</span>
+<table>
+<tr><th>When to embed?</th><th>When to reference?</th></tr>
+<tr><td>
+<ul>
+<li>Child data 主要喺 parent 嘅 context 下睇</li>
+<li>Child data 細而且 size 有上限（bounded）</li>
+<li>One-to-one relationship</li>
+<li>One-to-many，而 child 只屬於呢個 parent</li>
+<li>需要 <b>fast reads</b>（唔使 joins）</li>
+</ul></td><td>
+<ul>
+<li>Child data 會<b>獨立</b>於 parent 被睇</li>
+<li><b>Many-to-many</b> relationship</li>
+<li>Child data 被多個 parents 共用</li>
+<li>Child data 大或者 <b>unbounded</b>（MongoDB document 最大 <b>16MB</b>）</li>
+</ul></td></tr>
+</table></div>
+<p><b>練習判斷</b>：(1) 用戶嘅 shipping address（一兩個、只喺 user 頁面睇）→ embed。(2) 學生同 modules（many-to-many，module 資料會獨立查）→ reference。(3) 一個 IoT sensor 嘅所有 readings（不停增加，unbounded）→ reference，否則會超 16MB。</p>
+
+<h3>3.2 MongoDB Server architecture</h3>
+<div class="box exam"><span class="label">⭐ Sharded cluster 三個 components（slide 28）</span><ul>
+<li><b>Router（<code>mongos</code>）</b>：server instance，接收 query，再將 workload 分派去適當嘅 shards。可以有 1 個或以上，通常放喺 app server 旁邊。</li>
+<li><b>Config Servers</b>（replica set）：存 cluster 嘅 <b>metadata 同 configuration settings</b>（例如邊個 shard 負責邊段 data）。</li>
+<li><b>Shards</b>（2 個或以上，每個都係 <b>replica set</b>）：每個存部分 data。</li>
+</ul></div>
+<p>相關概念（好可能一齊考）：</p>
+<ul>
+<li><b>Sharding</b>（slides 16–19）= horizontal fragmentation；partitioning 係 deterministic，要揀 <b>shard key</b> 同 strategy。<b>Hashed sharding</b>：按 shard key 嘅 hash value 分佈，平均分散 storage load。<b>Ranged sharding</b>：每個 chunk 負責一段 shard key 範圍，適合 range query（例如用 (account, datetime) 拎某個月嘅 messages）。</li>
+<li><b>Replica set</b>（slides 20–22）：提供 redundancy 同 availability，似 Raft。Default 所有 reads / writes 去 <b>primary</b>（可設定 read 去 secondary，例如 nearest）；secondaries 做 backup &amp; recovery；用 heartbeat 監察；primary fail 就 elect 新 primary。</li>
+<li><b>Write concern</b>（slides 23–26，latency vs durability）：<code>{w: 1}</code>（default，primary 寫完即返，最快，但 failover 時可能失 data）；<code>{w: "majority"}</code>（majority 寫完先返，最 durable，latency 較高）；<code>{j: true}</code>（寫入 on-disk journal 先 acknowledge）。Mission-critical data：<code>w: majority</code> + <code>j: true</code>。</li>
+<li><b>Read concern</b>（slide 27）：<code>local</code>（default，最快，可能未反映其他 members 嘅 writes）；<code>majority</code>（讀已被 majority acknowledge 嘅 data，保證 durable）。</li>
+</ul>
+<div class="box link"><span class="label">🔗 連繫 CAP</span><p>Week 6 slide 51：MongoDB 用 write majority 時係 <b>CP</b>（majority 連唔到就 unavailable）；用 minimal write（只要 primary ack）時係 <b>AP</b>（可能讀到舊 data，ACID 唔保證）。</p></div>
+
+<h3>3.3 Serverless vs Dedicated</h3>
+<p><b>Serverless</b>（slide 28）：cloud provider 動態管理 servers 嘅 provisioning、scaling 同 maintenance。用戶感受：No server management、pay-for-use pricing、automatic scaling。例子：AWS Lambda、Google Cloud Functions。</p>
+<div class="box exam"><span class="label">⭐ 比較（slides 29–31）</span>
+<table>
+<tr><th></th><th>Serverless</th><th>Dedicated</th></tr>
+<tr><td>Resources</td><td>Dynamic</td><td>Fixed</td></tr>
+<tr><td>Cost</td><td>Pay-per-use</td><td>Flat-rate，用唔用都要俾</td></tr>
+<tr><td>Start latency</td><td><b>Cold start</b>：service 被派去新 node 時要部署時間 / 成本</td><td>Always ready to serve</td></tr>
+</table>
+<p><b>Pros of serverless</b>：成本結構更 elastic；scaling 更好更快（dedicated 對 workload 變化反應慢）；rapid development（少理 hardware resource allocation）。</p>
+<p><b>Cons of serverless</b>：對底層 infrastructure 控制有限；cold start；較難 debug（service 可能喺一部、兩部或更多部機上跑）。</p>
+<p><b>幾時適合 serverless</b>：workload 動態、traffic 難預測；microservice（service 細、部署快，cold start 可接受）。<b>反例</b>：LLM service 唔適合，model 通常幾 GB，cold start 太長。</p></div>
+<p><b>AWS EKS（K8s）vs Lambda</b>（slide 32）：</p>
+<table>
+<tr><th></th><th>EKS</th><th>Lambda</th></tr>
+<tr><td>Control</td><td>High</td><td>Low</td></tr>
+<tr><td>Cost model</td><td>俾晒所有底層 resources（idle 都要俾）</td><td>Pay per execution</td></tr>
+<tr><td>Portability</td><td>High，可以搬去其他 K8s cloud</td><td>Low，要大幅改 code</td></tr>
+<tr><td>Run time</td><td>Long-running tasks</td><td>每個 task 最多 15 mins</td></tr>
+<tr><td>State management</td><td>Stateful 同 stateless 都得</td><td>Stateless</td></tr>
+</table>
+
+<h2>4. Section B：Take-home case study [50]</h2>
+<p>Slide 8：題目係一個 <b>2026 年中推出嘅新 database-related product</b>。要研究呢個 product 然後答指定問題，範圍包括 product details 同相關 concepts、alternatives、analysis。可以用 HSUHK 嘅 IEEE Xplore portal 做 research；<b>唔使寫 code</b>。</p>
+<div class="box note"><span class="label">📝 未知內容</span><p>Exam-info 冇講係邊個 product，呢頁唔會估。下面只係一個答題 framework，用返課程概念分析任何 database product。</p></div>
+<div class="box tip"><span class="label">💡 分析 framework（將課程概念對上 product）</span>
+<table>
+<tr><th>角度</th><th>要問嘅問題</th><th>課程出處</th></tr>
+<tr><td>Data model</td><td>Relational、document、graph、column、wide-column、key-value、search、vector？Schema fixed 定 flexible？</td><td>Week 3、7、8</td></tr>
+<tr><td>Distribution</td><td>點樣 sharding（hashed / ranged）、replication、consensus（Raft？）</td><td>Week 6、8</td></tr>
+<tr><td>Consistency</td><td>ACID 定 BASE？CAP 入面係 CP 定 AP？可唔可以 configure（write / read concern）？</td><td>Week 3、6、8</td></tr>
+<tr><td>Concurrency control</td><td>Locking（2PL）、timestamp ordering、MVCC？</td><td>Week 3、6</td></tr>
+<tr><td>Indexing / query</td><td>B+ tree、hash、inverted index、HNSW / IVF？用 SQL、SQL-like 定 API？</td><td>Week 3、4、7、8</td></tr>
+<tr><td>Deployment</td><td>DBaaS？Serverless 定 dedicated？IaaS / PaaS / SaaS？</td><td>Week 9</td></tr>
+<tr><td>Alternatives</td><td>同類 products 嘅 trade-offs（例如 Pinecone vs Qdrant vs PostgreSQL pgvector；Snowflake vs Databricks）</td><td>Week 7、9</td></tr>
+</table></div>
+<div class="box warn"><span class="label">⚠️ 用 AI 嘅注意事項（slide 9）</span><p>可以用 AI 協助，但 LLM 用歷史 data 訓練，<b>未必知道 2026 年中先推出嘅 product</b>。就算 AI 用 web search / RAG 都可能有過時資料。每個事實都要喺官方 docs、release notes 或者 IEEE Xplore 論文核實，並且註明出處。</p></div>
+
+<h2>5. 自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. [2] Give two reasons for using a distributed DBMS.</summary><p>(1) Reliability &amp; availability：data replicated，一個 site fail 系統照行。(2) Performance / scalability：queries 喺多個 sites parallel 執行，近 data 處理減少 latency。（亦可答 data 本身分散、economic benefits。）</p></details>
+<details class="q"><summary>Q2. [3] Compare centralized 2PL, primary copy 2PL and distributed 2PL.</summary><p>Centralized：一個 site 管所有 locks，最易 implement 同 detect deadlock，但係 single point of failure、會 congestion。Primary copy：每個 data item 有自己嘅 manager，scalability 好少少，但 hot items 會 congestion、冇考慮地理位置。Distributed：majority vote，冇 single point of failure、availability 高，但 messages 多好多、implementation 同 deadlock detection 複雜。</p></details>
+<details class="q"><summary>Q3. [3] \( T_A \) (timestamp 10) requests a lock held by \( T_B \) (timestamp 20). What happens under wound-wait and wait-die? What if \( T_B \) requests a lock held by \( T_A \)?</summary><p>\( T_A \) older。Wound-wait：\( T_A \) wound \( T_B \)（\( T_B \) rollback）。Wait-die：\( T_A \) wait。<br>\( T_B \)（younger）request \( T_A \) 持有嘅 lock：Wound-wait → \( T_B \) wait；Wait-die → \( T_B \) die（rollback）。</p></details>
+<details class="q"><summary>Q4. [8] Basic T/O：Y 開始時 \( RTS(Y)=0,\ WTS(Y)=0 \)。依次執行：T5: WRITE(Y)；T3: READ(Y)；T7: READ(Y)；T6: WRITE(Y)；T8: WRITE(Y)；T7: WRITE(Y)。逐步寫出結果同 RTS / WTS。</summary><p>
+1. T5 WRITE：\( 5 \ge RTS=0 \)，\( 5 \ge WTS=0 \) → OK，\( WTS=5 \)。<br>
+2. T3 READ：\( 3 &lt; WTS=5 \) → <b>T3 die</b>。RTS 仍然 0。<br>
+3. T7 READ：\( 7 \ge 5 \) → OK，\( RTS=\max(0,7)=7 \)。<br>
+4. T6 WRITE：\( 6 &lt; RTS=7 \) → <b>T6 die</b>（younger T7 已讀）。<br>
+5. T8 WRITE：\( 8 \ge 7 \)，\( 8 \ge 5 \) → OK，\( WTS=8 \)。<br>
+6. T7 WRITE：\( 7 \ge RTS=7 \)，但 \( 7 &lt; WTS=8 \) → <b>Ignore（Thomas Write Rule）</b>。<br>
+最終 \( RTS(Y)=7,\ WTS(Y)=8 \)。</p></details>
+<details class="q"><summary>Q5. [2] Basic T/O 有咩 pros 同 cons？點解會 cascading abort？</summary><p>Pros：no locking、no waiting。Cons：high abort rate、可能 cascading aborts：如果 T2 讀咗 T1 寫嘅值，而 T1 之後 abort，T2 都要 abort。</p></details>
+<details class="q"><summary>Q6. [3] Describe how Raft handles a client write and a leader failure.</summary><p>Client 只同 leader 溝通；leader 將 update 送去 followers，收到 majority acknowledgement 先宣佈完成。Leader 定期送 heartbeat；followers 發現 leader dead 就 elect 新 leader；failed node 恢復後由 group 同步 data。目的係 fault tolerance，唔係分擔 workload。</p></details>
+<details class="q"><summary>Q7. [4] Give two graph analytics methods and an application for each.</summary><p>例如：PageRank → 搵 social media influencers / KOL；Weakly connected components → fraud detection（fake accounts 共用 IP / credit card / 地址，連成大 component）；BFS → 判斷 user 之間距離；Label propagation → marketing segmentation；Local clustering coefficient → spam / fake account detection；Shortest path → route optimization。</p></details>
+<details class="q"><summary>Q8. [3] 點解 column-oriented database 適合 analytics 但唔適合大量 inserts？用 RLE 壓縮 A, A, B, B, B, A。</summary><p>按 column 存，計一個 attribute（例如 mean）只讀嗰個 column 嘅 blocks，disk I/O 少（slides 例子 1 次 vs 3 次）；但 insert 一個 record 要寫入每個 column（4 次 vs 2 次），所以 read-optimized、write 慢。同 column data 性質相近，壓縮率高。RLE：A2B3A1。</p></details>
+<details class="q"><summary>Q9. [4] 用 scikit-learn 版本，\( N=4 \)，term t 喺 1 份 document 出現，喺 d 出現 2 次；另一 term u 喺全部 4 份都出現，喺 d 出現 5 次。邊個 TF-IDF 高？說明 IDF 嘅作用。</summary><p>\( \text{IDF}(t)=\ln\frac{5}{2}+1\approx1.916 \)，TF-IDF \( \approx 2\times1.916 = 3.83 \)。\( \text{IDF}(u)=\ln\frac{5}{5}+1=1 \)，TF-IDF \( = 5 \)。未 normalize 時 u 較高，因為 TF 線性增加（呢個正係 TF-IDF 嘅 saturation 問題，BM25 會 cap TF）。IDF 令罕見字 weight 較大、所有 documents 都有嘅字 weight 較細。</p></details>
+<details class="q"><summary>Q10. [4] Query \( q=(0.6, 0.8) \)。Data：\( a=(1,0),\ b=(0,1),\ c=(0.8,0.6) \)（全部 unit vectors）。計 cosine similarity 同 distance，搵 1-NN。</summary><p>Unit vectors → similarity = dot product。a：0.6（distance 0.4）；b：0.8（0.2）；c：0.48 + 0.48 = 0.96（0.04）。1-NN = <b>c</b>。</p></details>
+<details class="q"><summary>Q11. [4] Compare IVF and HNSW.</summary><p>IVF：用 K-means 分 clusters，只搜 candidate clusters，average \( O(\sqrt{n}) \)，approximate，用較少 RAM，但要做 K-means（re-training），FAISS 用。HNSW：多層 graph，由 sparse 嘅 top layer greedy hop 落 ground layer，average \( O(\lg n) \)，approximate，search 較快、唔使 re-training、更 popular（Pinecone、Qdrant、Chroma、PostgreSQL）。兩者 worst case 都係 \( O(n) \)。</p></details>
+<details class="q"><summary>Q12. [3] 一個 blog post 有 comments（可以無限增加），亦有 author 資料（多篇 posts 共用）。Embed 定 reference？</summary><p>Comments：unbounded（可能超過 16MB 上限）→ reference（如果數量有上限、只喺 post 入面睇，就可以 embed）。Author：被多個 posts 共用、會獨立睇 → reference。</p></details>
+<details class="q"><summary>Q13. [3] Describe the MongoDB server architecture for a sharded cluster.</summary><p>Router（mongos）：接 query，分派去適當 shards。Config Servers（replica set）：存 cluster metadata 同 configuration（data 喺邊個 shard）。Shards（2 個或以上，每個係 replica set）：各存部分 data；replica set 有 primary 同 secondaries 做 fault tolerance。</p></details>
+<details class="q"><summary>Q14. [3] 一間公司要部署一個 7B LLM chatbot，traffic 穩定；另一個係每日只觸發幾次嘅圖片 resize function。各自用 serverless 定 dedicated？</summary><p>LLM：dedicated，model 幾 GB，serverless cold start 太長，而且 traffic 穩定，flat-rate 抵。圖片 resize：serverless，細嘅 microservice、traffic 少而唔穩定，pay-per-use 平，cold start 可接受。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li><b>Exam</b>：Section A 12 Dec 2:00–3:00 pm（A403 &amp; A404，50 marks）；Section B take-home 19 Dec 9:00 am – 21 Dec 9:00 am（50 marks）。1 point ≈ 1 mark，to the point。</li>
+<li><b>Why DDBMS</b>：data 本身分散；reliability &amp; availability；performance / scalability；economic。</li>
+<li><b>2PL</b>：Centralized（一個 manager，易 deadlock detection，single point of failure）；Primary copy（每 item 一個 manager，hot item congestion）；Distributed（majority vote，availability 高，messages 多、複雜）。</li>
+<li><b>Wound-wait</b>：older 殺 younger，younger 等（abort 少但貴）。<b>Wait-die</b>：older 等，younger 死（abort 多但平）。兩者都 prevent deadlock。</li>
+<li><b>T/O</b>：READ：\( t &lt; WTS \) → die，否則 \( RTS=\max(RTS,t) \)。WRITE：\( t &lt; RTS \) → die；\( t &lt; WTS \) → ignore（Thomas Write Rule）；否則 \( WTS=t \)。Pros：no lock / no wait；Cons：high abort rate、cascading aborts。MVTO：read never aborts。</li>
+<li><b>Raft</b>：每個 shard 一個 group；一個 leader + followers；client → leader → followers，majority ack；heartbeat；leader dead → re-elect；目的係 fault tolerance。</li>
+<li><b>Graph</b>：joins 貴 → index-free adjacency。BFS（距離）、PageRank（KOL）、WCC（fraud）、label propagation（segmentation）、clustering coefficient（spam）、shortest path（route）。</li>
+<li><b>Column-oriented</b>：按 column 存，read-optimized（RDBMS write-optimized）；compression（RLE、dictionary）；KDB、finance。</li>
+<li><b>In-memory</b>：data 放 RAM，極快但 volatile；Redis key-value；hash index \( O(1) \)、冇 range query。</li>
+<li><b>TF-IDF</b>：TF 高（呢份 doc 常見）× IDF 高（corpus 罕見）。問題：linear TF、偏好長 doc、冇 tuning → BM25。</li>
+<li><b>Vector DB</b>：embedding → semantic search（kNN），keyword search 唔可靠。\( \cos\theta = \frac{x\cdot y}{|x||y|} \)；distance = 1 − similarity；unit vectors → dot product。IVF \( O(\sqrt{n}) \)、少 RAM、要 K-means；HNSW \( O(\lg n) \)、快、唔使 re-train；兩者 approximate。</li>
+<li><b>Embed</b>：child 細、bounded、1-to-1 / 專屬 1-to-many、fast reads。<b>Reference</b>：獨立睇、many-to-many、共用、大 / unbounded（16MB 上限）。</li>
+<li><b>MongoDB architecture</b>：Router（mongos）+ Config Servers（metadata）+ Shards（各為 replica set）。</li>
+<li><b>Serverless</b>：dynamic、pay-per-use、cold start、難 debug、控制少；適合 unpredictable traffic / microservice，唔適合 LLM。<b>Dedicated</b>：fixed、flat-rate、always ready。</li>
+</ul></div>
+
+<nav class="pager">
+  <a href="COM6002-w9.html">← Week 9 Cloud</a>
+  <a href="../index.html">返回目錄 →</a>
+</nav>
+</main>
+</div>
+</body>
+</html>

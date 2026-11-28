@@ -1,0 +1,622 @@
+[
+  {
+    "question": "A team has petabytes of training data spread over many ordinary networked machines. Pulling it all into one program over the network is too slow. Which principle does Hadoop apply to this?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Normalise the data into tables first",
+        "Explanation": "Normalisation organises relational data; it does nothing about the cost of shipping petabytes across the network."
+      },
+      {
+        "label": "B",
+        "text": "Buy one larger server to hold everything",
+        "Explanation": "That is vertical scaling, the opposite of Hadoop's design on many commodity machines."
+      },
+      {
+        "label": "C",
+        "text": "Move the computation to the data instead of the data to the computation",
+        "Explanation": "Hadoop sends the code to the machines holding the data, so only partial results cross the network."
+      },
+      {
+        "label": "D",
+        "text": "Compress the data before every transfer",
+        "Explanation": "Compression shrinks transfers but still moves all the data to the program."
+      }
+    ],
+    "answers": [
+      "C"
+    ],
+    "hints": "Think about what is cheaper to send across the network.",
+    "course": "COM6002",
+    "week": "10"
+  },
+  {
+    "question": "Under 'moving computation', what is sent over the network after each machine has processed its local data?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Only the local partial result",
+        "Explanation": "Each machine runs the code locally and sends just its partial result, which keeps network traffic low."
+      },
+      {
+        "label": "B",
+        "text": "The machine's full raw data",
+        "Explanation": "Sending the raw data is moving data, which the approach exists to avoid."
+      },
+      {
+        "label": "C",
+        "text": "A copy of the code back to the client",
+        "Explanation": "The code travels to the data machines at the start; it is not sent back."
+      },
+      {
+        "label": "D",
+        "text": "The machine's whole block list",
+        "Explanation": "Block lists are metadata reported to the NameNode, not the output of a computation."
+      }
+    ],
+    "answers": [
+      "A"
+    ],
+    "hints": "Ask what is small after local processing.",
+    "course": "COM6002",
+    "week": "10"
+  },
+  {
+    "question": "A 300MB file is stored in HDFS with a 128MB block size. How many blocks does it occupy, and how large is the last one?",
+    "options": [
+      {
+        "label": "A",
+        "text": "2 blocks, both 150MB",
+        "Explanation": "HDFS blocks are fixed at the block size; only the last block may be smaller."
+      },
+      {
+        "label": "B",
+        "text": "3 blocks, each 100MB",
+        "Explanation": "Every block except the last must be the full 128MB."
+      },
+      {
+        "label": "C",
+        "text": "3 blocks, each 128MB",
+        "Explanation": "The last block holds only the remainder, not a full 128MB."
+      },
+      {
+        "label": "D",
+        "text": "3 blocks: two of 128MB and one of 44MB",
+        "Explanation": "128 + 128 = 256MB, leaving 44MB for the last block; all blocks except the last are the same size."
+      }
+    ],
+    "answers": [
+      "D"
+    ],
+    "hints": "All blocks except the last are the same size.",
+    "course": "COM6002",
+    "week": "10"
+  },
+  {
+    "question": "A 1GB (1,024MB) file is stored with the default 128MB block size and the default replication factor. How many block replicas does HDFS store?",
+    "options": [
+      {
+        "label": "A",
+        "text": "8",
+        "Explanation": "8 is the number of distinct blocks; each one is also replicated."
+      },
+      {
+        "label": "B",
+        "text": "24",
+        "Explanation": "1,024 / 128 = 8 blocks, and the default replication factor of 3 gives 8 × 3 = 24 replicas."
+      },
+      {
+        "label": "C",
+        "text": "16",
+        "Explanation": "16 would mean a replication factor of 2, but the default is 3."
+      },
+      {
+        "label": "D",
+        "text": "3",
+        "Explanation": "3 is the replication factor alone, not the number of replicas for a multi-block file."
+      }
+    ],
+    "answers": [
+      "B"
+    ],
+    "hints": "Count the blocks first, then apply the default replication factor.",
+    "course": "COM6002",
+    "week": "10"
+  },
+  {
+    "question": "In a letter-frequency MapReduce job, one reducer receives `(a, 2,101,445)` and `(a, 3,120,295)` from different mappers. Why do both reach the same reducer?",
+    "options": [
+      {
+        "label": "A",
+        "text": "The reducer pulls every message from every mapper",
+        "Explanation": "Each reducer receives only the keys routed to it, not every message."
+      },
+      {
+        "label": "B",
+        "text": "Both mappers ran on the same node",
+        "Explanation": "The messages come from different mappers; their node does not decide the routing."
+      },
+      {
+        "label": "C",
+        "text": "Messages with the same key are always routed to the same reducer",
+        "Explanation": "Routing by key guarantees one reducer sees every count for `a` and can add them into the final total."
+      },
+      {
+        "label": "D",
+        "text": "The NameNode merges them first",
+        "Explanation": "The NameNode manages file system metadata; it does not combine intermediate results."
+      }
+    ],
+    "answers": [
+      "C"
+    ],
+    "hints": "Look at what the two messages have in common.",
+    "course": "COM6002",
+    "week": "10"
+  },
+  {
+    "question": "Which of these must a programmer write when using MapReduce?",
+    "options": [
+      {
+        "label": "A",
+        "text": "The map and reduce functions",
+        "Explanation": "You define map and reduce (and a few other functions); the system handles the rest."
+      },
+      {
+        "label": "B",
+        "text": "The locking for concurrency control",
+        "Explanation": "MapReduce handles locking for you; that is one of its advantages."
+      },
+      {
+        "label": "C",
+        "text": "The fault tolerance logic",
+        "Explanation": "Fault tolerance is part of the dirty work the framework does for you."
+      },
+      {
+        "label": "D",
+        "text": "The network communication between nodes",
+        "Explanation": "The framework handles the communication over the network."
+      }
+    ],
+    "answers": [
+      "A"
+    ],
+    "hints": "The framework takes care of the 'dirty work'.",
+    "course": "COM6002",
+    "week": "10"
+  },
+  {
+    "question": "Which HDFS component holds the actual data blocks?",
+    "options": [
+      {
+        "label": "A",
+        "text": "The NameNode",
+        "Explanation": "The NameNode is the master that manages the file system; it does not hold the data."
+      },
+      {
+        "label": "B",
+        "text": "ZooKeeper",
+        "Explanation": "ZooKeeper does failover detection and leader election in HDFS HA."
+      },
+      {
+        "label": "C",
+        "text": "The Quorum Journal Manager",
+        "Explanation": "The QJM replicates metadata between NameNodes in HDFS HA."
+      },
+      {
+        "label": "D",
+        "text": "The DataNodes",
+        "Explanation": "In the client-server architecture, DataNodes hold the data and the single NameNode manages it."
+      }
+    ],
+    "answers": [
+      "D"
+    ],
+    "hints": "Separate the node that manages from the nodes that store.",
+    "course": "COM6002",
+    "week": "10"
+  },
+  {
+    "question": "How does the NameNode learn which blocks each DataNode stores?",
+    "options": [
+      {
+        "label": "A",
+        "text": "It scans every DataNode's disk itself",
+        "Explanation": "The NameNode does not scan disks; the DataNodes report to it."
+      },
+      {
+        "label": "B",
+        "text": "Each DataNode sends it a BlockReport",
+        "Explanation": "A BlockReport lists all the blocks on a DataNode, sent along with the Heartbeat."
+      },
+      {
+        "label": "C",
+        "text": "The client tells it after every upload",
+        "Explanation": "The block inventory comes from the DataNodes, not the client."
+      },
+      {
+        "label": "D",
+        "text": "It reads the Delta Lake log",
+        "Explanation": "The Delta Lake log is a separate protocol and has nothing to do with HDFS block tracking."
+      }
+    ],
+    "answers": [
+      "B"
+    ],
+    "hints": "The DataNodes send two kinds of message.",
+    "course": "COM6002",
+    "week": "10"
+  },
+  {
+    "question": "Why does HDFS use a block size of 128MB or more, much larger than a typical file system?",
+    "options": [
+      {
+        "label": "A",
+        "text": "It makes random access to small records faster",
+        "Explanation": "Large blocks make random access slower, since the whole block must be read or written."
+      },
+      {
+        "label": "B",
+        "text": "It lets HDFS skip replication",
+        "Explanation": "Blocks are still replicated for fault tolerance whatever their size."
+      },
+      {
+        "label": "C",
+        "text": "Fewer blocks mean the block list fits in the NameNode and it processes less metadata",
+        "Explanation": "Large blocks give fewer items to manage, improving NameNode performance and simplifying MapReduce."
+      },
+      {
+        "label": "D",
+        "text": "It removes the need for a NameNode",
+        "Explanation": "There is still one NameNode; large blocks only reduce its workload."
+      }
+    ],
+    "answers": [
+      "C"
+    ],
+    "hints": "Think about the master node's workload.",
+    "course": "COM6002",
+    "week": "10"
+  },
+  {
+    "question": "An application stores millions of 2KB sensor readings as separate files and updates random records constantly. Should it use HDFS?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Yes, because HDFS is designed for petabyte data",
+        "Explanation": "HDFS suits large data, but this access pattern hits both of its large-block overheads."
+      },
+      {
+        "label": "B",
+        "text": "Yes, as long as the replication factor is raised",
+        "Explanation": "More replicas multiply the write cost; they do not help small files or random updates."
+      },
+      {
+        "label": "C",
+        "text": "Yes, because HDFS supports low-latency access",
+        "Explanation": "Low latency is impossible in HDFS, one of its listed cons."
+      },
+      {
+        "label": "D",
+        "text": "No: many small files burden the NameNode, and each random write rewrites whole blocks",
+        "Explanation": "The small files problem and the random-access overhead both apply, and HDFS data is write-once anyway."
+      }
+    ],
+    "answers": [
+      "D"
+    ],
+    "hints": "Consider both overheads of a large block size.",
+    "course": "COM6002",
+    "week": "10"
+  },
+  {
+    "question": "What is the standard workaround for the small files problem in HDFS?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Combine multiple small files into a single unit for storage",
+        "Explanation": "Fewer, larger units cut the metadata burden on the NameNode."
+      },
+      {
+        "label": "B",
+        "text": "Lower the replication factor to 1",
+        "Explanation": "Replication does not change the number of files the NameNode tracks, and it sacrifices fault tolerance."
+      },
+      {
+        "label": "C",
+        "text": "Add more DataNodes",
+        "Explanation": "More DataNodes add storage but do not reduce the NameNode's metadata load."
+      },
+      {
+        "label": "D",
+        "text": "Switch to a 4KB block size",
+        "Explanation": "Smaller blocks create even more blocks for the NameNode to manage."
+      }
+    ],
+    "answers": [
+      "A"
+    ],
+    "hints": "Reduce the number of items the NameNode has to track.",
+    "course": "COM6002",
+    "week": "10"
+  },
+  {
+    "question": "Why does HDFS's write-once read-many model need no locking?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Only one client may read at a time",
+        "Explanation": "There is no limit on reads, so many clients read at once."
+      },
+      {
+        "label": "B",
+        "text": "Data is immutable once written, so concurrent writes cannot conflict",
+        "Explanation": "Data cannot be modified or deleted after writing, so there are no write conflicts, locks or deadlocks."
+      },
+      {
+        "label": "C",
+        "text": "The NameNode serialises every read",
+        "Explanation": "Reads are not serialised; read operations are unlimited."
+      },
+      {
+        "label": "D",
+        "text": "Each block has only one replica",
+        "Explanation": "The default replication factor is 3; replication is unrelated to locking."
+      }
+    ],
+    "answers": [
+      "B"
+    ],
+    "hints": "What can never happen to data after it is written?",
+    "course": "COM6002",
+    "week": "10"
+  },
+  {
+    "question": "Classic HDFS has a single NameNode. What problem does HDFS HA address, and at what cost?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Slow reads, at the cost of more DataNodes",
+        "Explanation": "HA is about NameNode availability, not read speed."
+      },
+      {
+        "label": "B",
+        "text": "Small files, at the cost of larger blocks",
+        "Explanation": "HA does not change how small files are stored."
+      },
+      {
+        "label": "C",
+        "text": "The NameNode as a single point of failure, at the cost of health-check and synchronisation overhead",
+        "Explanation": "HA runs two or more NameNodes, which must be health-checked and kept in sync."
+      },
+      {
+        "label": "D",
+        "text": "Data loss in DataNodes, at the cost of a replication factor of 1",
+        "Explanation": "DataNode failures are covered by replication; HA protects the NameNode."
+      }
+    ],
+    "answers": [
+      "C"
+    ],
+    "hints": "What happens to the cluster if the NameNode is down?",
+    "course": "COM6002",
+    "week": "10"
+  },
+  {
+    "question": "In an HDFS HA cluster, which component detects failure and elects a new leader?",
+    "options": [
+      {
+        "label": "A",
+        "text": "The Standby NameNode alone",
+        "Explanation": "The Standby stays synchronised with the Active, but the election is coordinated elsewhere."
+      },
+      {
+        "label": "B",
+        "text": "The Quorum Journal Manager",
+        "Explanation": "The QJM replicates metadata; it does not elect the leader."
+      },
+      {
+        "label": "C",
+        "text": "The DataNodes, by Heartbeat vote",
+        "Explanation": "DataNodes send Heartbeats to the NameNode; they do not elect it."
+      },
+      {
+        "label": "D",
+        "text": "Apache ZooKeeper",
+        "Explanation": "ZooKeeper handles failover detection and leader election."
+      }
+    ],
+    "answers": [
+      "D"
+    ],
+    "hints": "Separate metadata replication from leader election.",
+    "course": "COM6002",
+    "week": "10"
+  },
+  {
+    "question": "A cluster must grow from 50 to 80 nodes while still serving users. Which HDFS property makes this possible?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Horizontal scaling without downtime: the NameNode is told about the new nodes while it keeps serving",
+        "Explanation": "HDFS scales out by informing the NameNode of added or removed nodes, with no outage."
+      },
+      {
+        "label": "B",
+        "text": "Low-latency access",
+        "Explanation": "HDFS cannot offer low latency; that is listed as a con."
+      },
+      {
+        "label": "C",
+        "text": "Its implementation in Java",
+        "Explanation": "Java is listed as a con, not what enables scaling."
+      },
+      {
+        "label": "D",
+        "text": "Write-once read-many",
+        "Explanation": "WORM concerns data consistency, not adding nodes."
+      }
+    ],
+    "answers": [
+      "A"
+    ],
+    "hints": "Think about scaling out and who must be informed.",
+    "course": "COM6002",
+    "week": "10"
+  },
+  {
+    "question": "A pipeline runs five Map-Reduce jobs in sequence. Why would Spark usually finish it faster?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Spark moves the data to a central server",
+        "Explanation": "Spark distributes work across the cluster; it does not centralise the data."
+      },
+      {
+        "label": "B",
+        "text": "Spark keeps intermediate data in memory and pipelines local operations, while each MapReduce job writes to disk and the next reads it back",
+        "Explanation": "MapReduce's disk round-trips between jobs are what Spark avoids, making it up to 100 times faster on small in-memory workloads."
+      },
+      {
+        "label": "C",
+        "text": "Spark needs less RAM than MapReduce",
+        "Explanation": "Spark needs more RAM, which makes it more expensive."
+      },
+      {
+        "label": "D",
+        "text": "Spark replaces HDFS with its own storage",
+        "Explanation": "Spark is a processing framework and can run under Hadoop on HDFS."
+      }
+    ],
+    "answers": [
+      "B"
+    ],
+    "hints": "Where do intermediate results live between steps?",
+    "course": "COM6002",
+    "week": "10"
+  },
+  {
+    "question": "Which is the correct order of the word-count stages in Spark's logical execution plan (DAG)?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Map → Read → Reduce → Shuffle",
+        "Explanation": "Data must be read before it can be mapped, and shuffled before it is reduced."
+      },
+      {
+        "label": "B",
+        "text": "Read → Shuffle → Map → Reduce",
+        "Explanation": "The shuffle sends the mappers' intermediate results, so it must come after the map."
+      },
+      {
+        "label": "C",
+        "text": "Read → Map → Shuffle → Reduce",
+        "Explanation": "Read the file, count locally, send the intermediate results, then consolidate them."
+      },
+      {
+        "label": "D",
+        "text": "Read → Reduce → Map → Shuffle",
+        "Explanation": "Reducing consolidates the intermediate results, so it comes last."
+      }
+    ],
+    "answers": [
+      "C"
+    ],
+    "hints": "Each stage needs the previous stage's output.",
+    "course": "COM6002",
+    "week": "10"
+  },
+  {
+    "question": "Why did the 'moving computation is cheaper' principle weaken, leading to architectures like Databricks on AWS S3 and EC2?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Hadoop was deprecated in 2006",
+        "Explanation": "Hadoop was first released in 2006; it was not deprecated then."
+      },
+      {
+        "label": "B",
+        "text": "Cloud storage cannot behave like a file system",
+        "Explanation": "Cloud storage does behave like a file system, which is why MapReduce and Spark adapt to it."
+      },
+      {
+        "label": "C",
+        "text": "Spark cannot run on HDFS",
+        "Explanation": "Spark can run under Hadoop on HDFS."
+      },
+      {
+        "label": "D",
+        "text": "Network and SSD speeds rose so much that moving data to compute is no longer costly",
+        "Explanation": "Faster networks and SSDs (up to 550MB/s) made decoupling compute from storage practical."
+      }
+    ],
+    "answers": [
+      "D"
+    ],
+    "hints": "What changed about the cost of moving data?",
+    "course": "COM6002",
+    "week": "10"
+  },
+  {
+    "question": "Two Delta Lake workers both try to write log file `0005.json`. Worker 2 finds it already exists, and worker 1's actions touch different data items. What does worker 2 do?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Try to create the next log record, `0006.json`",
+        "Explanation": "With no conflicting actions, worker 2 simply moves on to the next log number."
+      },
+      {
+        "label": "B",
+        "text": "Overwrite `0005.json` with its own actions",
+        "Explanation": "The atomic put-if-absent write refuses to overwrite an existing log."
+      },
+      {
+        "label": "C",
+        "text": "Abort the operation",
+        "Explanation": "Aborting is only for conflicting actions; these touch different data items."
+      },
+      {
+        "label": "D",
+        "text": "Delete worker 1's Parquet files",
+        "Explanation": "Workers never delete each other's files; Delta Lake files are immutable."
+      }
+    ],
+    "answers": [
+      "A"
+    ],
+    "hints": "Is there a real conflict between the two workers' actions?",
+    "course": "COM6002",
+    "week": "10"
+  },
+  {
+    "question": "A Delta Lake user deletes a table's rows, but storage use does not drop. Why?",
+    "options": [
+      {
+        "label": "A",
+        "text": "The delete was rolled back automatically",
+        "Explanation": "The delete succeeded logically; it just does not remove the data files."
+      },
+      {
+        "label": "B",
+        "text": "Delta Lake keeps the Parquet files until `VACUUM` removes them after the retention period",
+        "Explanation": "Deletes only add log actions; `VACUUM` is not automatic and keeps files within the retention period, which enables time travel."
+      },
+      {
+        "label": "C",
+        "text": "Parquet files are row-oriented and cannot be deleted",
+        "Explanation": "Parquet is column-oriented, and its files can be removed by `VACUUM`."
+      },
+      {
+        "label": "D",
+        "text": "HDFS write-once rules block the delete",
+        "Explanation": "This is Delta Lake's own design: it keeps data files for time travel until vacuumed."
+      }
+    ],
+    "answers": [
+      "B"
+    ],
+    "hints": "Does a delete touch the data files or only the log?",
+    "course": "COM6002",
+    "week": "10"
+  }
+]

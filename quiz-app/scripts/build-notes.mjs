@@ -39,10 +39,10 @@ const text = (html) => decode(html.replace(/<[^>]+>/g, "")).replace(/\s+/g, " ")
 
 const files = readdirSync(DIR)
   .filter((f) => /^[A-Z]+\d+-[a-z0-9]+\.html$/i.test(f))
-  // A course's exam revision guide (COM6001-revision) closes its course instead of sorting before w1.
+  // A course's exam revision guide (COM6001-revision, COM6002-exam) closes its course instead of sorting before w1.
   .sort((a, b) => {
     const [ca, cb] = [a.split("-")[0], b.split("-")[0]];
-    const last = (f) => Number(/-revision\.html$/i.test(f));
+    const last = (f) => Number(/-(revision|exam)\.html$/i.test(f));
     return ca === cb && last(a) !== last(b) ? last(a) - last(b) : a.localeCompare(b, undefined, { numeric: true });
   });
 

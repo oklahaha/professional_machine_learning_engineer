@@ -1,0 +1,59 @@
+"What is cloud computing, according to the ISO definition?","A paradigm for enabling network access to a scalable and elastic pool of shareable physical or virtual resources, with self-service provisioning and administration on demand."
+What is the difference between scalable and elastic?,Scalable means the ability to grow; elastic means not only scaling up but also scaling down.
+"What does Infrastructure-as-a-Service (IaaS) provide, and what must you still manage?","Access to computing resources such as processing, storage and networking; you still manage the operating system and the runtime environment."
+What does Platform-as-a-Service (PaaS) provide?,"A pre-set, ready-to-use platform, so you focus on your application code and data."
+What does Software-as-a-Service (SaaS) provide?,Use of a specific application through the Internet.
+"Name the IaaS offering of AWS, GCP and Azure.","AWS EC2, Google Compute Engine and Azure Virtual Machines."
+"Name the PaaS offering of AWS, GCP and Azure.","AWS Elastic Beanstalk (web apps), Google App Engine (web and mobile) and Azure App Service (web)."
+Give examples of SaaS from Google and Microsoft.,"Google Workspace (Gmail, Docs, Drive), Google Maps, Google Analytics; Microsoft 365 and Microsoft Teams."
+"Is every cloud service cleanly IaaS, PaaS or SaaS?","No; sometimes it is not clear whether a service is purely IaaS, PaaS or SaaS."
+Why is AWS EC2 an IaaS example?,"You rent a virtual machine, access it through the command line (`ssh`) and install the software stack yourself."
+Why is Google Colab a PaaS example?,It provides the Python notebook environment; you can install your own packages but have no control of the backend software.
+"Why is Power BI (web) a SaaS example, and what is a drawback of SaaS?",You use the dashboard/visualization application directly; work done on one cloud application usually cannot be used in a similar service from another provider.
+"Name four further ""as-a-Service"" categories beyond IaaS/PaaS/SaaS.","Database-as-a-Service (DBaaS), Backend-as-a-Service, Function-as-a-Service and Containers-as-a-Service."
+List the reasons for using cloud computing.,"Lower entry cost, potentially lower cost from economies of scale, rapid provisioning, elasticity and scalability, robust security and durability, and global reach."
+"Which common cloud services are used in data science, by purpose?",Development: Google Colab; VM: AWS EC2; serverless computing: AWS Lambda; container management: AWS ECS; ML platform: AWS SageMaker.
+What is AWS SageMaker?,"A single machine-learning platform for managing all ML-related tasks (e.g. model storage), with Jupyter notebooks for developers and low/no-code tools for less technical users."
+What is SageMaker Ground Truth?,A labelling service that sends labelling jobs to Internet crowds using Amazon Mechanical Turk.
+What is Amazon Mechanical Turk?,"A crowdsourcing marketplace for outsourcing tasks to other people — an ""artificial AI"" where humans pretend to be a machine answering automatically."
+Name three common virtualization software products.,"VMware, Oracle VirtualBox and Docker."
+Contrast the traditional stack with the virtualized stack.,"Traditional: hardware → one OS → apps. Virtualized: hardware → hypervisor → several guest OSs, each with its own apps."
+What is virtualization?,"Creating multiple simulated (virtual) environments or resources from a single physical machine, with flexibility in how much resource each gets."
+"In virtualization, what are the host and the guest?","The host is the physical machine; the guest is the simulated environment, also called a virtual machine (VM)."
+What are the benefits of virtualization?,"Sharing of computing resources (better utilization), separated environments (a virus or failure in one VM cannot affect the host or other VMs), and easier backup (a VM is backed up as one data item)."
+Why can't you simply run Android/iOS apps on a PC in a VM?,"Different platforms (CPU/OS) may have different instruction sets, so an emulator is needed."
+What is the key difference between a VM and an emulator?,The key of a VM is isolation; the key of an emulator is translation.
+What does the hypervisor do?,"It emulates hardware for each VM, keeps VM instances isolated, translates instructions from guest to host, and caters for different file systems."
+Why is a VM often slow?,Insufficient resources (the computer must spare resources for the VM as well as the host) and hypervisor overhead (translation and abstraction).
+"When is a VM faster or slower, by architecture?","Faster when host and guest share an architecture (e.g. both x86); slower when they differ, e.g. a Windows guest on an ARM macOS host."
+How does a Docker container differ from a VM?,It is not a whole VM: there is no hypervisor layer and all containers share the same OS kernel; a container packages the relevant files and settings.
+"How does Docker run on Windows, and what architecture constraint applies?",On a lightweight WSL (Windows Subsystem for Linux) layer; the guest OS architecture must be the host OS architecture.
+Give the lecture's example of a Docker container.,Serving Ollama on your computer as a container to run LLM models locally.
+What are Docker's performance advantages?,"Near-native performance, faster start-up time and smaller container files (more portable)."
+What is the main concern with Docker?,"Less isolation: all containers share the same Docker engine, so if the engine has a problem, all containers stop working."
+"What is Kubernetes (K8s), and what is AWS's managed version?",A common tool for managing Docker containers; AWS offers Elastic Kubernetes Service (EKS).
+Summarize what K8s does.,"Automatically deploys containers on machines (Kubernetes Nodes) to serve users' requests, starting, stopping and scaling them based on demand."
+What is a Pod in K8s?,"The basic unit, containing one or more containers; K8s keeps monitoring the pods' health (workload)."
+List the four advantages of K8s.,"Container orchestration (automated deployment across a cluster), horizontal scaling based on demand, load balancing of incoming traffic, and self-healing."
+What does K8s self-healing do?,"Automatically restarts failed containers, replaces them when necessary, and kills those that do not respond to health checks."
+What is serverless architecture?,"The cloud provider dynamically manages the provisioning, scaling and maintenance of the servers."
+"What characteristics does serverless offer users, and name two example services.","No server management, pay-for-use pricing and automatic scaling; e.g. AWS Lambda and Google Cloud Functions."
+"Compare serverless and dedicated on resources, cost and start latency.",Resources: dynamic vs fixed. Cost: pay-per-use vs flat rate regardless of usage. Latency: cold start vs always ready.
+What is a cold start in serverless computing?,The deployment time/cost incurred when the service execution is assigned to a new node.
+What are the pros of serverless architecture?,"More elastic cost structure, better and faster scaling, and rapid development with less hardware-allocation management."
+What are the cons of serverless architecture?,"Limited control of the infrastructure, potential cold start problems, and harder debugging (the service may run on one, two or more machines)."
+When is serverless more suitable?,"For dynamic, unpredictable workloads and small microservices whose fast deployment makes cold start acceptable."
+Why is running an LLM service on serverless not a good idea?,"The model is usually multiple GB, so the cold start time is long."
+"Compare AWS EKS and Lambda on control, cost model and portability.","EKS: high control, pay for all resources even idle, high portability to other K8s clouds. Lambda: low control, pay per execution, low portability (significant code updates)."
+Compare AWS EKS and Lambda on run time and state.,EKS supports long-running tasks and both stateful and stateless; Lambda runs at most 15 minutes per task and is stateless.
+When is a DBaaS closer to PaaS and when closer to SaaS?,"Closer to PaaS when you plan the cluster (software version, node number/types, instance sizes, capacity); closer to SaaS when configuration is low and productivity immediate."
+Name cloud relational and NoSQL database providers.,"Relational: Amazon RDS, Microsoft Azure Database. NoSQL: MongoDB Atlas, Google Cloud Bigtable, Amazon DynamoDB (key-value and document)."
+What is a data pipeline?,"An automated, sequential set of processes that moves data from one or more sources to a designated destination."
+What do the three ETL steps do?,Extract data from its sources; Transform the raw data into the features needed; Load it into the target database or ML model.
+"In the trading ETL example, what is each step?",E: connect to MySQL and the web API and get only needed data (e.g. not Action ID); T: calculate the portfolio value every time step; L: upload to the warehouse.
+What is the difference between ETL and ELT?,ETL keeps transformed data in the warehouse/lake; ELT keeps the raw data there and transforms it when needed.
+"Compare ETL and ELT on storage, speed and flexibility.","ETL: minimized storage, slower into the warehouse, faster to the application, low flexibility. ELT: larger storage, faster in, slower out, high flexibility."
+What does Informatica provide?,"ETL functions as a cloud service, e.g. constantly extracting from AWS/MongoDB, transforming (count-group by) and loading to a warehouse on Oracle."
+Why use a cloud data warehouse rather than a cloud database?,"A database focuses on daily operational data (OLTP); a warehouse focuses on complex tasks (OLAP, data analytics)."
+Contrast Snowflake and Databricks.,"Snowflake: structured data warehouse, proprietary, aimed at BI/analytics, easy to use. Databricks: lakehouse for structured and unstructured data, open source (Apache Spark, Delta Lake), aimed at ML, supports SQL and Spark."
+What are the concerns with cloud services?,"Quality of the provider (transparency, especially for smaller ones) and security and privacy, e.g. Cambridge Analytica, the 2018 Google+ API breach and the 2022 AWS Pegasus Airlines breach."

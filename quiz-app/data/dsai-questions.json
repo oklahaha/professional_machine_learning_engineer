@@ -13398,6 +13398,1326 @@
     "deck": "COM6002_Lecture_8A"
   },
   {
+    "id": "f2a2796a625f",
+    "question": "A shop's cloud capacity grows for a holiday sale and shrinks again afterwards, so it pays only for what it uses. Which property does the shrinking show?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Scalability",
+        "explanation": "Scalability is only the ability to grow; it says nothing about scaling back down."
+      },
+      {
+        "label": "B",
+        "text": "Elasticity",
+        "explanation": "Elasticity means not only scaling up but also scaling down, which is exactly the post-sale shrink."
+      },
+      {
+        "label": "C",
+        "text": "Virtualization",
+        "explanation": "Virtualization is the enabling technology for sharing a machine, not the property of shrinking capacity."
+      },
+      {
+        "label": "D",
+        "text": "Global reach",
+        "explanation": "Global reach is about serving users in many regions, not about adjusting capacity over time."
+      }
+    ],
+    "answers": [
+      "B"
+    ],
+    "hint": "Focus on the direction of the change.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "91c23fbe6b12",
+    "question": "A team rents a cloud machine, logs in with `ssh`, and installs its own OS packages and runtime. Which service model is this?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Infrastructure-as-a-Service",
+        "explanation": "Renting raw compute and managing the OS and runtime yourself is IaaS, as with AWS EC2."
+      },
+      {
+        "label": "B",
+        "text": "Platform-as-a-Service",
+        "explanation": "PaaS gives a ready-to-use platform, so you would not be installing the runtime yourself."
+      },
+      {
+        "label": "C",
+        "text": "Software-as-a-Service",
+        "explanation": "SaaS means using a finished application over the Internet, with no machine to log into."
+      },
+      {
+        "label": "D",
+        "text": "Function-as-a-Service",
+        "explanation": "FaaS runs individual functions without exposing a machine to `ssh` into."
+      }
+    ],
+    "answers": [
+      "A"
+    ],
+    "hint": "Ask how much of the stack the team manages itself.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "ba31f4164f5a",
+    "question": "Google Colab lets you install your own Python packages but gives you no control over the backend software. How does the lecture classify it?",
+    "options": [
+      {
+        "label": "A",
+        "text": "IaaS",
+        "explanation": "With IaaS you would control the OS and runtime, which Colab does not let you do."
+      },
+      {
+        "label": "B",
+        "text": "SaaS",
+        "explanation": "SaaS is a fixed application; Colab instead gives a notebook platform for your own code and packages."
+      },
+      {
+        "label": "C",
+        "text": "PaaS",
+        "explanation": "Colab provides a ready notebook environment where you focus on your code and data, which is PaaS."
+      },
+      {
+        "label": "D",
+        "text": "DBaaS",
+        "explanation": "Colab is not a managed database service."
+      }
+    ],
+    "answers": [
+      "C"
+    ],
+    "hint": "You bring code; who provides the environment?",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "8a82fb2835f3",
+    "question": "Which is the Google Cloud counterpart of AWS EC2?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Google App Engine",
+        "explanation": "App Engine is Google's PaaS for web and mobile apps, not a VM service."
+      },
+      {
+        "label": "B",
+        "text": "Google Workspace",
+        "explanation": "Workspace is a SaaS suite (Gmail, Docs, Drive)."
+      },
+      {
+        "label": "C",
+        "text": "Google Cloud Functions",
+        "explanation": "Cloud Functions is a serverless offering, comparable to AWS Lambda rather than EC2."
+      },
+      {
+        "label": "D",
+        "text": "Google Compute Engine",
+        "explanation": "Compute Engine is Google's IaaS virtual machine service, the counterpart of EC2."
+      }
+    ],
+    "answers": [
+      "D"
+    ],
+    "hint": "EC2 rents virtual machines.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "8d2c1205f89c",
+    "question": "A company built dashboards in one vendor's web BI tool and now wants to move to a competitor's similar tool. What problem does the lecture warn about?",
+    "options": [
+      {
+        "label": "A",
+        "text": "The dashboards cannot be backed up",
+        "explanation": "Backup is not the issue raised; the issue is moving work between providers."
+      },
+      {
+        "label": "B",
+        "text": "Work on one cloud application usually cannot be reused in a similar service from another provider",
+        "explanation": "The lecture notes this drawback of SaaS: the work is typically locked to that provider's application."
+      },
+      {
+        "label": "C",
+        "text": "The new tool will require an `ssh` login",
+        "explanation": "SaaS tools are used through the browser, not over `ssh`."
+      },
+      {
+        "label": "D",
+        "text": "The dashboards will suffer cold starts",
+        "explanation": "Cold start is a serverless deployment issue, not a SaaS portability issue."
+      }
+    ],
+    "answers": [
+      "B"
+    ],
+    "hint": "Think about switching between SaaS providers.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "86618469516d",
+    "question": "A researcher needs thousands of images labelled by people over the Internet, managed from the AWS ML platform. Which service fits?",
+    "options": [
+      {
+        "label": "A",
+        "text": "AWS Lambda",
+        "explanation": "Lambda runs short serverless functions; it does not recruit human labellers."
+      },
+      {
+        "label": "B",
+        "text": "AWS ECS",
+        "explanation": "ECS manages containers, not human labelling jobs."
+      },
+      {
+        "label": "C",
+        "text": "SageMaker Ground Truth",
+        "explanation": "Ground Truth sends labelling jobs to Internet crowds through Amazon Mechanical Turk."
+      },
+      {
+        "label": "D",
+        "text": "AWS EKS",
+        "explanation": "EKS is managed Kubernetes for containers, unrelated to crowd labelling."
+      }
+    ],
+    "answers": [
+      "C"
+    ],
+    "hint": "Who does the labelling, and through which marketplace?",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "159b8f4260e1",
+    "question": "What is the key purpose that distinguishes a virtual machine from an emulator?",
+    "options": [
+      {
+        "label": "A",
+        "text": "A VM provides translation; an emulator provides isolation",
+        "explanation": "This reverses the two: translation is the emulator's job."
+      },
+      {
+        "label": "B",
+        "text": "Both exist mainly to reduce hardware cost",
+        "explanation": "Cost is not the distinction the lecture draws between them."
+      },
+      {
+        "label": "C",
+        "text": "A VM needs no host operating system",
+        "explanation": "A VM runs on a host machine, managed by a hypervisor."
+      },
+      {
+        "label": "D",
+        "text": "A VM provides isolation; an emulator provides translation",
+        "explanation": "The lecture states the key of a VM is isolation and the key of an emulator is translation between instruction sets."
+      }
+    ],
+    "answers": [
+      "D"
+    ],
+    "hint": "Running Android apps on a PC is the emulator example.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "f66703aa93e7",
+    "question": "Why can't an iOS application run on a PC simply by giving it a VM?",
+    "options": [
+      {
+        "label": "A",
+        "text": "The platforms may have different CPU instruction sets, so translation is required",
+        "explanation": "Different CPUs/OSs may have different instruction sets, which needs an emulator to translate."
+      },
+      {
+        "label": "B",
+        "text": "VMs cannot run graphical applications",
+        "explanation": "Nothing in the lecture limits VMs to non-graphical apps."
+      },
+      {
+        "label": "C",
+        "text": "The PC lacks a network connection",
+        "explanation": "Networking is not the obstacle; the instruction set is."
+      },
+      {
+        "label": "D",
+        "text": "iOS apps must run serverless",
+        "explanation": "iOS apps are not tied to serverless architecture."
+      }
+    ],
+    "answers": [
+      "A"
+    ],
+    "hint": "Think about what the CPU actually executes.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "50da9eda4f37",
+    "question": "Which is NOT a job of the hypervisor?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Emulating hardware for each VM",
+        "explanation": "This is a hypervisor task listed in the lecture."
+      },
+      {
+        "label": "B",
+        "text": "Keeping VM instances isolated",
+        "explanation": "Isolation between VMs is a core hypervisor task."
+      },
+      {
+        "label": "C",
+        "text": "Distributing incoming web traffic across containers",
+        "explanation": "Load balancing across containers is a Kubernetes advantage, not a hypervisor job."
+      },
+      {
+        "label": "D",
+        "text": "Translating instructions from guest to host",
+        "explanation": "The lecture lists this translation as a hypervisor task."
+      }
+    ],
+    "answers": [
+      "C"
+    ],
+    "hint": "One option belongs to container orchestration.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "6c8a256c051b",
+    "question": "Running a Windows guest on an ARM macOS host is slow, while a Windows guest on an x86 host is faster. Why?",
+    "options": [
+      {
+        "label": "A",
+        "text": "ARM hosts cannot share resources",
+        "explanation": "ARM hosts can share resources; architecture mismatch is the issue."
+      },
+      {
+        "label": "B",
+        "text": "Mismatched host and guest architectures add hypervisor translation overhead",
+        "explanation": "A VM is usually faster when host and guest share an architecture; a mismatch needs more translation."
+      },
+      {
+        "label": "C",
+        "text": "macOS does not support virtualization",
+        "explanation": "The slowdown is from architecture mismatch, not lack of support."
+      },
+      {
+        "label": "D",
+        "text": "Windows guests always cold start",
+        "explanation": "Cold start is a serverless concept, not a VM one."
+      }
+    ],
+    "answers": [
+      "B"
+    ],
+    "hint": "Compare the instruction sets on both sides.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "b955a10a259b",
+    "question": "Which statement about Docker containers is correct?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Each container has its own hypervisor",
+        "explanation": "Docker has no hypervisor layer."
+      },
+      {
+        "label": "B",
+        "text": "Each container runs a full guest OS kernel",
+        "explanation": "All containers share the same OS kernel; they are not whole VMs."
+      },
+      {
+        "label": "C",
+        "text": "A container may use a different OS architecture from the host",
+        "explanation": "The guest OS architecture must be the host OS architecture."
+      },
+      {
+        "label": "D",
+        "text": "All containers share the same OS kernel",
+        "explanation": "Docker containers share the host OS kernel, which is why there is no hypervisor layer."
+      }
+    ],
+    "answers": [
+      "D"
+    ],
+    "hint": "Think about what Docker removes compared with a VM.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "1096288f37e5",
+    "question": "A failure in the Docker engine on a server would have what effect?",
+    "options": [
+      {
+        "label": "A",
+        "text": "All containers on it stop working",
+        "explanation": "All containers share the same Docker engine, so an engine problem stops them all: the isolation concern of Docker."
+      },
+      {
+        "label": "B",
+        "text": "Only the container that triggered it stops",
+        "explanation": "Containers are less isolated than VMs because they share the engine."
+      },
+      {
+        "label": "C",
+        "text": "Nothing, because each container has its own engine",
+        "explanation": "There is one shared Docker engine, not one per container."
+      },
+      {
+        "label": "D",
+        "text": "The host automatically converts containers to VMs",
+        "explanation": "No such conversion happens."
+      }
+    ],
+    "answers": [
+      "A"
+    ],
+    "hint": "What do all the containers have in common?",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "0b55a91e1e57",
+    "question": "In Kubernetes, what is the basic unit that holds one or more containers?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Node",
+        "explanation": "A node is a machine that K8s manages, not the unit holding containers."
+      },
+      {
+        "label": "B",
+        "text": "Cluster",
+        "explanation": "A cluster is the set of machines, not the basic container unit."
+      },
+      {
+        "label": "C",
+        "text": "Pod",
+        "explanation": "A pod is the basic unit, containing one or more containers, whose health K8s monitors."
+      },
+      {
+        "label": "D",
+        "text": "Hypervisor",
+        "explanation": "Hypervisors belong to VMs; K8s manages containers."
+      }
+    ],
+    "answers": [
+      "C"
+    ],
+    "hint": "It is smaller than a node.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "552574a68a52",
+    "question": "A container stops answering health checks. Which Kubernetes advantage handles this?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Load balancing",
+        "explanation": "Load balancing spreads traffic; it does not restart or kill unresponsive containers."
+      },
+      {
+        "label": "B",
+        "text": "Self-healing",
+        "explanation": "Self-healing restarts failed containers, replaces them and kills those that do not respond to health checks."
+      },
+      {
+        "label": "C",
+        "text": "Horizontal scaling",
+        "explanation": "Scaling adjusts the number of containers to demand, not their health."
+      },
+      {
+        "label": "D",
+        "text": "Cold start",
+        "explanation": "Cold start is a serverless delay, not a K8s feature."
+      }
+    ],
+    "answers": [
+      "B"
+    ],
+    "hint": "Which feature reacts to failures?",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "c34ebf168481",
+    "question": "A small, infrequently called microservice has unpredictable traffic and deploys quickly. Which architecture does the lecture favour?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Dedicated servers at a flat rate",
+        "explanation": "A flat rate wastes money when traffic is low and unpredictable."
+      },
+      {
+        "label": "B",
+        "text": "A self-managed VM on IaaS",
+        "explanation": "This adds server management for a small, bursty service."
+      },
+      {
+        "label": "C",
+        "text": "A full Kubernetes cluster",
+        "explanation": "K8s pays for all resources even when idle, which suits steady long-running work better."
+      },
+      {
+        "label": "D",
+        "text": "Serverless",
+        "explanation": "Dynamic, unpredictable workloads and small microservices with fast deployment are when serverless is more suitable."
+      }
+    ],
+    "answers": [
+      "D"
+    ],
+    "hint": "Weigh pay-per-use against idle cost.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "27e734d9143e",
+    "question": "Why is hosting a multi-GB LLM on a serverless platform not a good idea?",
+    "options": [
+      {
+        "label": "A",
+        "text": "The model is so large that cold starts take a long time",
+        "explanation": "Each new node must load the multi-GB model, making the cold start long."
+      },
+      {
+        "label": "B",
+        "text": "Serverless platforms cannot run Python",
+        "explanation": "Language support is not the reason given."
+      },
+      {
+        "label": "C",
+        "text": "Serverless is always more expensive than dedicated",
+        "explanation": "Serverless is often cheaper for bursty loads; cost is not the stated problem."
+      },
+      {
+        "label": "D",
+        "text": "LLMs need a hypervisor",
+        "explanation": "The issue is deployment time on a new node, not a hypervisor."
+      }
+    ],
+    "answers": [
+      "A"
+    ],
+    "hint": "What happens when a request lands on a fresh node?",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "9d2a2892d24e",
+    "question": "A job takes 40 minutes and must keep state between steps. Comparing AWS EKS and Lambda, which fits?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Lambda, because it is pay per execution",
+        "explanation": "Lambda runs at most 15 minutes per task and is stateless, so it cannot run this job."
+      },
+      {
+        "label": "B",
+        "text": "EKS, because it supports long-running and stateful tasks",
+        "explanation": "EKS handles long-running tasks and supports both stateful and stateless work."
+      },
+      {
+        "label": "C",
+        "text": "Lambda, because it has higher portability",
+        "explanation": "Lambda has low portability; EKS can be migrated to other K8s clouds."
+      },
+      {
+        "label": "D",
+        "text": "Either, since both are stateless only",
+        "explanation": "EKS supports stateful work; only Lambda is stateless."
+      }
+    ],
+    "answers": [
+      "B"
+    ],
+    "hint": "Check Lambda's time limit.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "7c1317c058a0",
+    "question": "A team using a DBaaS must choose software versions, node types, instance sizes and plan capacity. Which model is this closer to?",
+    "options": [
+      {
+        "label": "A",
+        "text": "SaaS",
+        "explanation": "SaaS-like DBaaS needs low configuration and gives immediate productivity, unlike this."
+      },
+      {
+        "label": "B",
+        "text": "IaaS",
+        "explanation": "The provider still runs the database software, so it is not raw infrastructure."
+      },
+      {
+        "label": "C",
+        "text": "PaaS",
+        "explanation": "Planning the cluster, versions, nodes and capacity makes a DBaaS closer to PaaS."
+      },
+      {
+        "label": "D",
+        "text": "Serverless",
+        "explanation": "Serverless removes server and capacity management, the opposite of this."
+      }
+    ],
+    "answers": [
+      "C"
+    ],
+    "hint": "How much configuration does the team handle?",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "cf0f9c8f4325",
+    "question": "A firm wants to keep raw data in its lake and decide later how to transform it for new analyses. Which approach fits, and what is its trade-off?",
+    "options": [
+      {
+        "label": "A",
+        "text": "ETL; it minimizes storage but is less flexible",
+        "explanation": "ETL stores already-transformed data, so new analyses cannot reuse the raw data."
+      },
+      {
+        "label": "B",
+        "text": "ETL; it loads faster into the lake",
+        "explanation": "ETL is slower from sources to the lake, because it transforms first."
+      },
+      {
+        "label": "C",
+        "text": "ELT; it needs less storage",
+        "explanation": "ELT needs larger storage because it keeps the raw data."
+      },
+      {
+        "label": "D",
+        "text": "ELT; it is more flexible but slower from the lake to the application",
+        "explanation": "ELT keeps raw data and transforms when needed: high flexibility, faster loading, but slower delivery to applications."
+      }
+    ],
+    "answers": [
+      "D"
+    ],
+    "hint": "Where does the transformation happen?",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "4bf7622fed7b",
+    "question": "A company needs a cloud platform for both structured and unstructured data, built on open-source Apache Spark, to support machine learning. Which fits?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Databricks",
+        "explanation": "Databricks is a lakehouse for structured and unstructured data, built on Apache Spark and Delta Lake, aimed at complex tasks like ML."
+      },
+      {
+        "label": "B",
+        "text": "Snowflake",
+        "explanation": "Snowflake is a proprietary warehouse for structured data aimed mainly at BI and analytics."
+      },
+      {
+        "label": "C",
+        "text": "Amazon RDS",
+        "explanation": "RDS is a relational database service for operational (OLTP) data, not a lakehouse."
+      },
+      {
+        "label": "D",
+        "text": "Informatica",
+        "explanation": "Informatica provides ETL as a service, not the analytics platform itself."
+      }
+    ],
+    "answers": [
+      "A"
+    ],
+    "hint": "Which one was founded by Spark's creators?",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "311fe12b0dfa",
+    "question": "A team has petabytes of training data spread over many ordinary networked machines. Pulling it all into one program over the network is too slow. Which principle does Hadoop apply to this?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Normalise the data into tables first",
+        "explanation": "Normalisation organises relational data; it does nothing about the cost of shipping petabytes across the network."
+      },
+      {
+        "label": "B",
+        "text": "Buy one larger server to hold everything",
+        "explanation": "That is vertical scaling, the opposite of Hadoop's design on many commodity machines."
+      },
+      {
+        "label": "C",
+        "text": "Move the computation to the data instead of the data to the computation",
+        "explanation": "Hadoop sends the code to the machines holding the data, so only partial results cross the network."
+      },
+      {
+        "label": "D",
+        "text": "Compress the data before every transfer",
+        "explanation": "Compression shrinks transfers but still moves all the data to the program."
+      }
+    ],
+    "answers": [
+      "C"
+    ],
+    "hint": "Think about what is cheaper to send across the network.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "7cf11d8050e3",
+    "question": "Under 'moving computation', what is sent over the network after each machine has processed its local data?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Only the local partial result",
+        "explanation": "Each machine runs the code locally and sends just its partial result, which keeps network traffic low."
+      },
+      {
+        "label": "B",
+        "text": "The machine's full raw data",
+        "explanation": "Sending the raw data is moving data, which the approach exists to avoid."
+      },
+      {
+        "label": "C",
+        "text": "A copy of the code back to the client",
+        "explanation": "The code travels to the data machines at the start; it is not sent back."
+      },
+      {
+        "label": "D",
+        "text": "The machine's whole block list",
+        "explanation": "Block lists are metadata reported to the NameNode, not the output of a computation."
+      }
+    ],
+    "answers": [
+      "A"
+    ],
+    "hint": "Ask what is small after local processing.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "423ff7b150f6",
+    "question": "A 300MB file is stored in HDFS with a 128MB block size. How many blocks does it occupy, and how large is the last one?",
+    "options": [
+      {
+        "label": "A",
+        "text": "2 blocks, both 150MB",
+        "explanation": "HDFS blocks are fixed at the block size; only the last block may be smaller."
+      },
+      {
+        "label": "B",
+        "text": "3 blocks, each 100MB",
+        "explanation": "Every block except the last must be the full 128MB."
+      },
+      {
+        "label": "C",
+        "text": "3 blocks, each 128MB",
+        "explanation": "The last block holds only the remainder, not a full 128MB."
+      },
+      {
+        "label": "D",
+        "text": "3 blocks: two of 128MB and one of 44MB",
+        "explanation": "128 + 128 = 256MB, leaving 44MB for the last block; all blocks except the last are the same size."
+      }
+    ],
+    "answers": [
+      "D"
+    ],
+    "hint": "All blocks except the last are the same size.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "84dd30ee98c9",
+    "question": "A 1GB (1,024MB) file is stored with the default 128MB block size and the default replication factor. How many block replicas does HDFS store?",
+    "options": [
+      {
+        "label": "A",
+        "text": "8",
+        "explanation": "8 is the number of distinct blocks; each one is also replicated."
+      },
+      {
+        "label": "B",
+        "text": "24",
+        "explanation": "1,024 / 128 = 8 blocks, and the default replication factor of 3 gives 8 × 3 = 24 replicas."
+      },
+      {
+        "label": "C",
+        "text": "16",
+        "explanation": "16 would mean a replication factor of 2, but the default is 3."
+      },
+      {
+        "label": "D",
+        "text": "3",
+        "explanation": "3 is the replication factor alone, not the number of replicas for a multi-block file."
+      }
+    ],
+    "answers": [
+      "B"
+    ],
+    "hint": "Count the blocks first, then apply the default replication factor.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "15efbf387754",
+    "question": "In a letter-frequency MapReduce job, one reducer receives `(a, 2,101,445)` and `(a, 3,120,295)` from different mappers. Why do both reach the same reducer?",
+    "options": [
+      {
+        "label": "A",
+        "text": "The reducer pulls every message from every mapper",
+        "explanation": "Each reducer receives only the keys routed to it, not every message."
+      },
+      {
+        "label": "B",
+        "text": "Both mappers ran on the same node",
+        "explanation": "The messages come from different mappers; their node does not decide the routing."
+      },
+      {
+        "label": "C",
+        "text": "Messages with the same key are always routed to the same reducer",
+        "explanation": "Routing by key guarantees one reducer sees every count for `a` and can add them into the final total."
+      },
+      {
+        "label": "D",
+        "text": "The NameNode merges them first",
+        "explanation": "The NameNode manages file system metadata; it does not combine intermediate results."
+      }
+    ],
+    "answers": [
+      "C"
+    ],
+    "hint": "Look at what the two messages have in common.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "21bbc065d6c2",
+    "question": "Which of these must a programmer write when using MapReduce?",
+    "options": [
+      {
+        "label": "A",
+        "text": "The map and reduce functions",
+        "explanation": "You define map and reduce (and a few other functions); the system handles the rest."
+      },
+      {
+        "label": "B",
+        "text": "The locking for concurrency control",
+        "explanation": "MapReduce handles locking for you; that is one of its advantages."
+      },
+      {
+        "label": "C",
+        "text": "The fault tolerance logic",
+        "explanation": "Fault tolerance is part of the dirty work the framework does for you."
+      },
+      {
+        "label": "D",
+        "text": "The network communication between nodes",
+        "explanation": "The framework handles the communication over the network."
+      }
+    ],
+    "answers": [
+      "A"
+    ],
+    "hint": "The framework takes care of the 'dirty work'.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "1d295d0fd18a",
+    "question": "Which HDFS component holds the actual data blocks?",
+    "options": [
+      {
+        "label": "A",
+        "text": "The NameNode",
+        "explanation": "The NameNode is the master that manages the file system; it does not hold the data."
+      },
+      {
+        "label": "B",
+        "text": "ZooKeeper",
+        "explanation": "ZooKeeper does failover detection and leader election in HDFS HA."
+      },
+      {
+        "label": "C",
+        "text": "The Quorum Journal Manager",
+        "explanation": "The QJM replicates metadata between NameNodes in HDFS HA."
+      },
+      {
+        "label": "D",
+        "text": "The DataNodes",
+        "explanation": "In the client-server architecture, DataNodes hold the data and the single NameNode manages it."
+      }
+    ],
+    "answers": [
+      "D"
+    ],
+    "hint": "Separate the node that manages from the nodes that store.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "c5503a2aa105",
+    "question": "How does the NameNode learn which blocks each DataNode stores?",
+    "options": [
+      {
+        "label": "A",
+        "text": "It scans every DataNode's disk itself",
+        "explanation": "The NameNode does not scan disks; the DataNodes report to it."
+      },
+      {
+        "label": "B",
+        "text": "Each DataNode sends it a BlockReport",
+        "explanation": "A BlockReport lists all the blocks on a DataNode, sent along with the Heartbeat."
+      },
+      {
+        "label": "C",
+        "text": "The client tells it after every upload",
+        "explanation": "The block inventory comes from the DataNodes, not the client."
+      },
+      {
+        "label": "D",
+        "text": "It reads the Delta Lake log",
+        "explanation": "The Delta Lake log is a separate protocol and has nothing to do with HDFS block tracking."
+      }
+    ],
+    "answers": [
+      "B"
+    ],
+    "hint": "The DataNodes send two kinds of message.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "6969091bd26b",
+    "question": "Why does HDFS use a block size of 128MB or more, much larger than a typical file system?",
+    "options": [
+      {
+        "label": "A",
+        "text": "It makes random access to small records faster",
+        "explanation": "Large blocks make random access slower, since the whole block must be read or written."
+      },
+      {
+        "label": "B",
+        "text": "It lets HDFS skip replication",
+        "explanation": "Blocks are still replicated for fault tolerance whatever their size."
+      },
+      {
+        "label": "C",
+        "text": "Fewer blocks mean the block list fits in the NameNode and it processes less metadata",
+        "explanation": "Large blocks give fewer items to manage, improving NameNode performance and simplifying MapReduce."
+      },
+      {
+        "label": "D",
+        "text": "It removes the need for a NameNode",
+        "explanation": "There is still one NameNode; large blocks only reduce its workload."
+      }
+    ],
+    "answers": [
+      "C"
+    ],
+    "hint": "Think about the master node's workload.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "022f5c97f7c3",
+    "question": "An application stores millions of 2KB sensor readings as separate files and updates random records constantly. Should it use HDFS?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Yes, because HDFS is designed for petabyte data",
+        "explanation": "HDFS suits large data, but this access pattern hits both of its large-block overheads."
+      },
+      {
+        "label": "B",
+        "text": "Yes, as long as the replication factor is raised",
+        "explanation": "More replicas multiply the write cost; they do not help small files or random updates."
+      },
+      {
+        "label": "C",
+        "text": "Yes, because HDFS supports low-latency access",
+        "explanation": "Low latency is impossible in HDFS, one of its listed cons."
+      },
+      {
+        "label": "D",
+        "text": "No: many small files burden the NameNode, and each random write rewrites whole blocks",
+        "explanation": "The small files problem and the random-access overhead both apply, and HDFS data is write-once anyway."
+      }
+    ],
+    "answers": [
+      "D"
+    ],
+    "hint": "Consider both overheads of a large block size.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "6d669e280e45",
+    "question": "What is the standard workaround for the small files problem in HDFS?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Combine multiple small files into a single unit for storage",
+        "explanation": "Fewer, larger units cut the metadata burden on the NameNode."
+      },
+      {
+        "label": "B",
+        "text": "Lower the replication factor to 1",
+        "explanation": "Replication does not change the number of files the NameNode tracks, and it sacrifices fault tolerance."
+      },
+      {
+        "label": "C",
+        "text": "Add more DataNodes",
+        "explanation": "More DataNodes add storage but do not reduce the NameNode's metadata load."
+      },
+      {
+        "label": "D",
+        "text": "Switch to a 4KB block size",
+        "explanation": "Smaller blocks create even more blocks for the NameNode to manage."
+      }
+    ],
+    "answers": [
+      "A"
+    ],
+    "hint": "Reduce the number of items the NameNode has to track.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "34c0194dca26",
+    "question": "Why does HDFS's write-once read-many model need no locking?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Only one client may read at a time",
+        "explanation": "There is no limit on reads, so many clients read at once."
+      },
+      {
+        "label": "B",
+        "text": "Data is immutable once written, so concurrent writes cannot conflict",
+        "explanation": "Data cannot be modified or deleted after writing, so there are no write conflicts, locks or deadlocks."
+      },
+      {
+        "label": "C",
+        "text": "The NameNode serialises every read",
+        "explanation": "Reads are not serialised; read operations are unlimited."
+      },
+      {
+        "label": "D",
+        "text": "Each block has only one replica",
+        "explanation": "The default replication factor is 3; replication is unrelated to locking."
+      }
+    ],
+    "answers": [
+      "B"
+    ],
+    "hint": "What can never happen to data after it is written?",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "4c5233c319be",
+    "question": "Classic HDFS has a single NameNode. What problem does HDFS HA address, and at what cost?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Slow reads, at the cost of more DataNodes",
+        "explanation": "HA is about NameNode availability, not read speed."
+      },
+      {
+        "label": "B",
+        "text": "Small files, at the cost of larger blocks",
+        "explanation": "HA does not change how small files are stored."
+      },
+      {
+        "label": "C",
+        "text": "The NameNode as a single point of failure, at the cost of health-check and synchronisation overhead",
+        "explanation": "HA runs two or more NameNodes, which must be health-checked and kept in sync."
+      },
+      {
+        "label": "D",
+        "text": "Data loss in DataNodes, at the cost of a replication factor of 1",
+        "explanation": "DataNode failures are covered by replication; HA protects the NameNode."
+      }
+    ],
+    "answers": [
+      "C"
+    ],
+    "hint": "What happens to the cluster if the NameNode is down?",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "9e78098a9fca",
+    "question": "In an HDFS HA cluster, which component detects failure and elects a new leader?",
+    "options": [
+      {
+        "label": "A",
+        "text": "The Standby NameNode alone",
+        "explanation": "The Standby stays synchronised with the Active, but the election is coordinated elsewhere."
+      },
+      {
+        "label": "B",
+        "text": "The Quorum Journal Manager",
+        "explanation": "The QJM replicates metadata; it does not elect the leader."
+      },
+      {
+        "label": "C",
+        "text": "The DataNodes, by Heartbeat vote",
+        "explanation": "DataNodes send Heartbeats to the NameNode; they do not elect it."
+      },
+      {
+        "label": "D",
+        "text": "Apache ZooKeeper",
+        "explanation": "ZooKeeper handles failover detection and leader election."
+      }
+    ],
+    "answers": [
+      "D"
+    ],
+    "hint": "Separate metadata replication from leader election.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "da2f866d7b0a",
+    "question": "A cluster must grow from 50 to 80 nodes while still serving users. Which HDFS property makes this possible?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Horizontal scaling without downtime: the NameNode is told about the new nodes while it keeps serving",
+        "explanation": "HDFS scales out by informing the NameNode of added or removed nodes, with no outage."
+      },
+      {
+        "label": "B",
+        "text": "Low-latency access",
+        "explanation": "HDFS cannot offer low latency; that is listed as a con."
+      },
+      {
+        "label": "C",
+        "text": "Its implementation in Java",
+        "explanation": "Java is listed as a con, not what enables scaling."
+      },
+      {
+        "label": "D",
+        "text": "Write-once read-many",
+        "explanation": "WORM concerns data consistency, not adding nodes."
+      }
+    ],
+    "answers": [
+      "A"
+    ],
+    "hint": "Think about scaling out and who must be informed.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "938da4b74bda",
+    "question": "A pipeline runs five Map-Reduce jobs in sequence. Why would Spark usually finish it faster?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Spark moves the data to a central server",
+        "explanation": "Spark distributes work across the cluster; it does not centralise the data."
+      },
+      {
+        "label": "B",
+        "text": "Spark keeps intermediate data in memory and pipelines local operations, while each MapReduce job writes to disk and the next reads it back",
+        "explanation": "MapReduce's disk round-trips between jobs are what Spark avoids, making it up to 100 times faster on small in-memory workloads."
+      },
+      {
+        "label": "C",
+        "text": "Spark needs less RAM than MapReduce",
+        "explanation": "Spark needs more RAM, which makes it more expensive."
+      },
+      {
+        "label": "D",
+        "text": "Spark replaces HDFS with its own storage",
+        "explanation": "Spark is a processing framework and can run under Hadoop on HDFS."
+      }
+    ],
+    "answers": [
+      "B"
+    ],
+    "hint": "Where do intermediate results live between steps?",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "c90c842f549b",
+    "question": "Which is the correct order of the word-count stages in Spark's logical execution plan (DAG)?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Map → Read → Reduce → Shuffle",
+        "explanation": "Data must be read before it can be mapped, and shuffled before it is reduced."
+      },
+      {
+        "label": "B",
+        "text": "Read → Shuffle → Map → Reduce",
+        "explanation": "The shuffle sends the mappers' intermediate results, so it must come after the map."
+      },
+      {
+        "label": "C",
+        "text": "Read → Map → Shuffle → Reduce",
+        "explanation": "Read the file, count locally, send the intermediate results, then consolidate them."
+      },
+      {
+        "label": "D",
+        "text": "Read → Reduce → Map → Shuffle",
+        "explanation": "Reducing consolidates the intermediate results, so it comes last."
+      }
+    ],
+    "answers": [
+      "C"
+    ],
+    "hint": "Each stage needs the previous stage's output.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "ad9e1852de48",
+    "question": "Why did the 'moving computation is cheaper' principle weaken, leading to architectures like Databricks on AWS S3 and EC2?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Hadoop was deprecated in 2006",
+        "explanation": "Hadoop was first released in 2006; it was not deprecated then."
+      },
+      {
+        "label": "B",
+        "text": "Cloud storage cannot behave like a file system",
+        "explanation": "Cloud storage does behave like a file system, which is why MapReduce and Spark adapt to it."
+      },
+      {
+        "label": "C",
+        "text": "Spark cannot run on HDFS",
+        "explanation": "Spark can run under Hadoop on HDFS."
+      },
+      {
+        "label": "D",
+        "text": "Network and SSD speeds rose so much that moving data to compute is no longer costly",
+        "explanation": "Faster networks and SSDs (up to 550MB/s) made decoupling compute from storage practical."
+      }
+    ],
+    "answers": [
+      "D"
+    ],
+    "hint": "What changed about the cost of moving data?",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "aaffc7e4f5b2",
+    "question": "Two Delta Lake workers both try to write log file `0005.json`. Worker 2 finds it already exists, and worker 1's actions touch different data items. What does worker 2 do?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Try to create the next log record, `0006.json`",
+        "explanation": "With no conflicting actions, worker 2 simply moves on to the next log number."
+      },
+      {
+        "label": "B",
+        "text": "Overwrite `0005.json` with its own actions",
+        "explanation": "The atomic put-if-absent write refuses to overwrite an existing log."
+      },
+      {
+        "label": "C",
+        "text": "Abort the operation",
+        "explanation": "Aborting is only for conflicting actions; these touch different data items."
+      },
+      {
+        "label": "D",
+        "text": "Delete worker 1's Parquet files",
+        "explanation": "Workers never delete each other's files; Delta Lake files are immutable."
+      }
+    ],
+    "answers": [
+      "A"
+    ],
+    "hint": "Is there a real conflict between the two workers' actions?",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "da03f1a0d839",
+    "question": "A Delta Lake user deletes a table's rows, but storage use does not drop. Why?",
+    "options": [
+      {
+        "label": "A",
+        "text": "The delete was rolled back automatically",
+        "explanation": "The delete succeeded logically; it just does not remove the data files."
+      },
+      {
+        "label": "B",
+        "text": "Delta Lake keeps the Parquet files until `VACUUM` removes them after the retention period",
+        "explanation": "Deletes only add log actions; `VACUUM` is not automatic and keeps files within the retention period, which enables time travel."
+      },
+      {
+        "label": "C",
+        "text": "Parquet files are row-oriented and cannot be deleted",
+        "explanation": "Parquet is column-oriented, and its files can be removed by `VACUUM`."
+      },
+      {
+        "label": "D",
+        "text": "HDFS write-once rules block the delete",
+        "explanation": "This is Delta Lake's own design: it keeps data files for time travel until vacuumed."
+      }
+    ],
+    "answers": [
+      "B"
+    ],
+    "hint": "Does a delete touch the data files or only the log?",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
     "id": "6cc82ee6420a",
     "question": "Data mining is an interdisciplinary field drawing from multiple domains. Which of the following is NOT explicitly identified in the source text as one of its foundational disciplines?",
     "options": [

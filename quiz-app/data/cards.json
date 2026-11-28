@@ -8910,6 +8910,1276 @@
     "deck": "COM6002_Lecture_8A"
   },
   {
+    "id": "d86761d463f7",
+    "front": "What is cloud computing, according to the ISO definition?",
+    "back": "A paradigm for enabling network access to a scalable and elastic pool of shareable physical or virtual resources, with self-service provisioning and administration on demand.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "87a3e13a8f32",
+    "front": "What is the difference between scalable and elastic?",
+    "back": "Scalable means the ability to grow; elastic means not only scaling up but also scaling down.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "505763166a67",
+    "front": "What does Infrastructure-as-a-Service (IaaS) provide, and what must you still manage?",
+    "back": "Access to computing resources such as processing, storage and networking; you still manage the operating system and the runtime environment.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "b625498d8c27",
+    "front": "What does Platform-as-a-Service (PaaS) provide?",
+    "back": "A pre-set, ready-to-use platform, so you focus on your application code and data.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "db69fe644038",
+    "front": "What does Software-as-a-Service (SaaS) provide?",
+    "back": "Use of a specific application through the Internet.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "da99fdda3db7",
+    "front": "Name the IaaS offering of AWS, GCP and Azure.",
+    "back": "AWS EC2, Google Compute Engine and Azure Virtual Machines.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "ce02a17b0af8",
+    "front": "Name the PaaS offering of AWS, GCP and Azure.",
+    "back": "AWS Elastic Beanstalk (web apps), Google App Engine (web and mobile) and Azure App Service (web).",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "909fa86d191a",
+    "front": "Give examples of SaaS from Google and Microsoft.",
+    "back": "Google Workspace (Gmail, Docs, Drive), Google Maps, Google Analytics; Microsoft 365 and Microsoft Teams.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "e55a845c920d",
+    "front": "Is every cloud service cleanly IaaS, PaaS or SaaS?",
+    "back": "No; sometimes it is not clear whether a service is purely IaaS, PaaS or SaaS.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "20b0e35de2fb",
+    "front": "Why is AWS EC2 an IaaS example?",
+    "back": "You rent a virtual machine, access it through the command line (`ssh`) and install the software stack yourself.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "3a9da565b766",
+    "front": "Why is Google Colab a PaaS example?",
+    "back": "It provides the Python notebook environment; you can install your own packages but have no control of the backend software.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "7a6f1dc77e3d",
+    "front": "Why is Power BI (web) a SaaS example, and what is a drawback of SaaS?",
+    "back": "You use the dashboard/visualization application directly; work done on one cloud application usually cannot be used in a similar service from another provider.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "9cdceebb7dca",
+    "front": "Name four further \"as-a-Service\" categories beyond IaaS/PaaS/SaaS.",
+    "back": "Database-as-a-Service (DBaaS), Backend-as-a-Service, Function-as-a-Service and Containers-as-a-Service.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "432ad71c137e",
+    "front": "List the reasons for using cloud computing.",
+    "back": "Lower entry cost, potentially lower cost from economies of scale, rapid provisioning, elasticity and scalability, robust security and durability, and global reach.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "05783c4dabd8",
+    "front": "Which common cloud services are used in data science, by purpose?",
+    "back": "Development: Google Colab; VM: AWS EC2; serverless computing: AWS Lambda; container management: AWS ECS; ML platform: AWS SageMaker.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "4f3b5e6069be",
+    "front": "What is AWS SageMaker?",
+    "back": "A single machine-learning platform for managing all ML-related tasks (e.g. model storage), with Jupyter notebooks for developers and low/no-code tools for less technical users.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "458597f1da85",
+    "front": "What is SageMaker Ground Truth?",
+    "back": "A labelling service that sends labelling jobs to Internet crowds using Amazon Mechanical Turk.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "0e2434144e40",
+    "front": "What is Amazon Mechanical Turk?",
+    "back": "A crowdsourcing marketplace for outsourcing tasks to other people — an \"artificial AI\" where humans pretend to be a machine answering automatically.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "55bfdfb0a8bb",
+    "front": "Name three common virtualization software products.",
+    "back": "VMware, Oracle VirtualBox and Docker.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "70318c64bb9d",
+    "front": "Contrast the traditional stack with the virtualized stack.",
+    "back": "Traditional: hardware → one OS → apps. Virtualized: hardware → hypervisor → several guest OSs, each with its own apps.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "12bbf7649c68",
+    "front": "What is virtualization?",
+    "back": "Creating multiple simulated (virtual) environments or resources from a single physical machine, with flexibility in how much resource each gets.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "cbaa032a355d",
+    "front": "In virtualization, what are the host and the guest?",
+    "back": "The host is the physical machine; the guest is the simulated environment, also called a virtual machine (VM).",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "835b04681cc8",
+    "front": "What are the benefits of virtualization?",
+    "back": "Sharing of computing resources (better utilization), separated environments (a virus or failure in one VM cannot affect the host or other VMs), and easier backup (a VM is backed up as one data item).",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "5d84cf19783f",
+    "front": "Why can't you simply run Android/iOS apps on a PC in a VM?",
+    "back": "Different platforms (CPU/OS) may have different instruction sets, so an emulator is needed.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "a46730d1a4af",
+    "front": "What is the key difference between a VM and an emulator?",
+    "back": "The key of a VM is isolation; the key of an emulator is translation.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "0024c3db9221",
+    "front": "What does the hypervisor do?",
+    "back": "It emulates hardware for each VM, keeps VM instances isolated, translates instructions from guest to host, and caters for different file systems.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "881f346cec9c",
+    "front": "Why is a VM often slow?",
+    "back": "Insufficient resources (the computer must spare resources for the VM as well as the host) and hypervisor overhead (translation and abstraction).",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "ed3db8a9c0e9",
+    "front": "When is a VM faster or slower, by architecture?",
+    "back": "Faster when host and guest share an architecture (e.g. both x86); slower when they differ, e.g. a Windows guest on an ARM macOS host.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "9e09ec5e221c",
+    "front": "How does a Docker container differ from a VM?",
+    "back": "It is not a whole VM: there is no hypervisor layer and all containers share the same OS kernel; a container packages the relevant files and settings.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "f1b4e7c072be",
+    "front": "How does Docker run on Windows, and what architecture constraint applies?",
+    "back": "On a lightweight WSL (Windows Subsystem for Linux) layer; the guest OS architecture must be the host OS architecture.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "1182600536cc",
+    "front": "Give the lecture's example of a Docker container.",
+    "back": "Serving Ollama on your computer as a container to run LLM models locally.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "94e4aae3d3fd",
+    "front": "What are Docker's performance advantages?",
+    "back": "Near-native performance, faster start-up time and smaller container files (more portable).",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "fc6eefcbd7bf",
+    "front": "What is the main concern with Docker?",
+    "back": "Less isolation: all containers share the same Docker engine, so if the engine has a problem, all containers stop working.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "152a061b2576",
+    "front": "What is Kubernetes (K8s), and what is AWS's managed version?",
+    "back": "A common tool for managing Docker containers; AWS offers Elastic Kubernetes Service (EKS).",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "cb3d12a0098e",
+    "front": "Summarize what K8s does.",
+    "back": "Automatically deploys containers on machines (Kubernetes Nodes) to serve users' requests, starting, stopping and scaling them based on demand.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "883893466cd5",
+    "front": "What is a Pod in K8s?",
+    "back": "The basic unit, containing one or more containers; K8s keeps monitoring the pods' health (workload).",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "c6373970af60",
+    "front": "List the four advantages of K8s.",
+    "back": "Container orchestration (automated deployment across a cluster), horizontal scaling based on demand, load balancing of incoming traffic, and self-healing.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "bff0341661b1",
+    "front": "What does K8s self-healing do?",
+    "back": "Automatically restarts failed containers, replaces them when necessary, and kills those that do not respond to health checks.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "3ed3d808245b",
+    "front": "What is serverless architecture?",
+    "back": "The cloud provider dynamically manages the provisioning, scaling and maintenance of the servers.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "6e026e1d240e",
+    "front": "What characteristics does serverless offer users, and name two example services.",
+    "back": "No server management, pay-for-use pricing and automatic scaling; e.g. AWS Lambda and Google Cloud Functions.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "7c92f7838a7e",
+    "front": "Compare serverless and dedicated on resources, cost and start latency.",
+    "back": "Resources: dynamic vs fixed. Cost: pay-per-use vs flat rate regardless of usage. Latency: cold start vs always ready.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "449fddc54fe7",
+    "front": "What is a cold start in serverless computing?",
+    "back": "The deployment time/cost incurred when the service execution is assigned to a new node.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "f9d970701703",
+    "front": "What are the pros of serverless architecture?",
+    "back": "More elastic cost structure, better and faster scaling, and rapid development with less hardware-allocation management.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "3d6cd0115043",
+    "front": "What are the cons of serverless architecture?",
+    "back": "Limited control of the infrastructure, potential cold start problems, and harder debugging (the service may run on one, two or more machines).",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "7b09442959de",
+    "front": "When is serverless more suitable?",
+    "back": "For dynamic, unpredictable workloads and small microservices whose fast deployment makes cold start acceptable.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "dbf052dcafb4",
+    "front": "Why is running an LLM service on serverless not a good idea?",
+    "back": "The model is usually multiple GB, so the cold start time is long.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "bb49b2a5ff9b",
+    "front": "Compare AWS EKS and Lambda on control, cost model and portability.",
+    "back": "EKS: high control, pay for all resources even idle, high portability to other K8s clouds. Lambda: low control, pay per execution, low portability (significant code updates).",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "696fc322c4df",
+    "front": "Compare AWS EKS and Lambda on run time and state.",
+    "back": "EKS supports long-running tasks and both stateful and stateless; Lambda runs at most 15 minutes per task and is stateless.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "abc76401cd48",
+    "front": "When is a DBaaS closer to PaaS and when closer to SaaS?",
+    "back": "Closer to PaaS when you plan the cluster (software version, node number/types, instance sizes, capacity); closer to SaaS when configuration is low and productivity immediate.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "498cd964d941",
+    "front": "Name cloud relational and NoSQL database providers.",
+    "back": "Relational: Amazon RDS, Microsoft Azure Database. NoSQL: MongoDB Atlas, Google Cloud Bigtable, Amazon DynamoDB (key-value and document).",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "04a8635cf36e",
+    "front": "What is a data pipeline?",
+    "back": "An automated, sequential set of processes that moves data from one or more sources to a designated destination.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "db6f77b6101b",
+    "front": "What do the three ETL steps do?",
+    "back": "Extract data from its sources; Transform the raw data into the features needed; Load it into the target database or ML model.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "f193c2dc6372",
+    "front": "In the trading ETL example, what is each step?",
+    "back": "E: connect to MySQL and the web API and get only needed data (e.g. not Action ID); T: calculate the portfolio value every time step; L: upload to the warehouse.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "678f89f606e6",
+    "front": "What is the difference between ETL and ELT?",
+    "back": "ETL keeps transformed data in the warehouse/lake; ELT keeps the raw data there and transforms it when needed.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "617690bf4a9a",
+    "front": "Compare ETL and ELT on storage, speed and flexibility.",
+    "back": "ETL: minimized storage, slower into the warehouse, faster to the application, low flexibility. ELT: larger storage, faster in, slower out, high flexibility.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "570eace61905",
+    "front": "What does Informatica provide?",
+    "back": "ETL functions as a cloud service, e.g. constantly extracting from AWS/MongoDB, transforming (count-group by) and loading to a warehouse on Oracle.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "98658ccb6063",
+    "front": "Why use a cloud data warehouse rather than a cloud database?",
+    "back": "A database focuses on daily operational data (OLTP); a warehouse focuses on complex tasks (OLAP, data analytics).",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "c79f0cd32501",
+    "front": "Contrast Snowflake and Databricks.",
+    "back": "Snowflake: structured data warehouse, proprietary, aimed at BI/analytics, easy to use. Databricks: lakehouse for structured and unstructured data, open source (Apache Spark, Delta Lake), aimed at ML, supports SQL and Spark.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "c68e037c9e39",
+    "front": "What are the concerns with cloud services?",
+    "back": "Quality of the provider (transparency, especially for smaller ones) and security and privacy, e.g. Cambridge Analytica, the 2018 Google+ API breach and the 2022 AWS Pegasus Airlines breach.",
+    "course": "COM6002",
+    "unit": "Lecture_9",
+    "topic": "",
+    "tag": "COM6002::Lecture_9",
+    "deck": "COM6002_Lecture_9"
+  },
+  {
+    "id": "660264107867",
+    "front": "Why is a centralised ETL approach slow for machine learning on very large data held in a database?",
+    "back": "All the data must be transferred from the database to your program before it can run, and that transfer is very slow.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "7c7b3f293274",
+    "front": "What is Hadoop's core principle?",
+    "back": "Moving computation is cheaper than moving data.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "596ebfece8d8",
+    "front": "When was Apache Hadoop first released?",
+    "back": "It was first released in 2006.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "7164d7721c6a",
+    "front": "Do the database approaches (SQL, MongoDB) move data or computation?",
+    "back": "They move data to the program, instead of moving computation to the data.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "61848cbfafa3",
+    "front": "What are the three steps of moving computation?",
+    "back": "Send the code to all machines hosting the data; each machine runs it on its local data; only the local partial result is sent over the network.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "914a52f6d6e4",
+    "front": "What is HDFS?",
+    "back": "The Hadoop Distributed File System: the underlying data management system behind Hadoop, basically a distributed file system.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "d064288272ba",
+    "front": "Why does HDFS store the same data on more than one node?",
+    "back": "Data is replicated for availability (fault tolerance).",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "ea22a16b8ead",
+    "front": "What is MapReduce?",
+    "back": "The programming model of Hadoop: copy the program to the data, not the data to the program.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "7d91e17f336e",
+    "front": "What is the goal of the MapReduce framework?",
+    "back": "Compute the result distributedly while minimising network traffic.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "62a3c49bdab8",
+    "front": "In the letter-count example, what does the mapper do?",
+    "back": "It counts the frequency of each letter in its local text records and emits the counts as key-value pairs, e.g. `(a, 2,101,445)`.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "8f83ebd2886b",
+    "front": "What form do MapReduce intermediate messages take?",
+    "back": "Key-value pairs: they are the mapper results and the reducer inputs.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "7fe19f8d44d2",
+    "front": "How are intermediate messages routed to reducers?",
+    "back": "So that all messages with the same key always go to the same reducer.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "2339402a24ca",
+    "front": "What does the reducer do in the letter-count example?",
+    "back": "Combines all intermediate messages for a key into the final count, e.g. summing every `(a, …)` count.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "1eeb3fcd395e",
+    "front": "Name four hard parts of distributed programming that MapReduce handles for you.",
+    "back": "Locking for concurrency control, multiprocessing, communication over the network, and fault tolerance.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "48b32ae6fdbe",
+    "front": "What must the programmer define when using MapReduce?",
+    "back": "Only the map and reduce functions (plus a few other functions); the system does the distributed dirty work.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "63c777efe376",
+    "front": "What architecture does HDFS use?",
+    "back": "Client-server, with a single master node (the NameNode) that manages the file system, and DataNodes that hold the data.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "21bd0f9f57a2",
+    "front": "What is the role of the NameNode?",
+    "back": "It is the single master node that manages the file system (its metadata and the list of blocks).",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "6faefac6bd9c",
+    "front": "What is the role of a DataNode?",
+    "back": "It holds the actual data blocks.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "d830032744d7",
+    "front": "How does HDFS store a file?",
+    "back": "As a sequence of blocks; all blocks except the last are the same size.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "5ac0b850d452",
+    "front": "What is the typical default HDFS block size?",
+    "back": "128MB (large block sizes of 128MB to 256MB are used).",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "9b243aa97103",
+    "front": "Can block size and replication be configured?",
+    "back": "Yes, both are configurable per file.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "983bd26b037a",
+    "front": "What two messages does each DataNode send the NameNode?",
+    "back": "A Heartbeat and a BlockReport.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "ede60c348548",
+    "front": "What does a BlockReport contain?",
+    "back": "All the blocks stored on that DataNode.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "afd6beb271e7",
+    "front": "Why is a large block size necessary in HDFS?",
+    "back": "Fewer blocks to manage, so the block list fits in the NameNode, there is less metadata and faster NameNode processing, and MapReduce has fewer items to manage.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "3d1ade91a7da",
+    "front": "What is the small files problem in HDFS?",
+    "back": "Many small files each need their own metadata, increasing the burden on the NameNode.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "63cafaa16efc",
+    "front": "What is the workaround for the small files problem?",
+    "back": "Combine multiple small files into a single unit for storage.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "2abfe1396f8f",
+    "front": "Why do large blocks hurt frequent random access?",
+    "back": "Even to access a small portion you must read the entire block from disk to memory, or write the entire block to multiple machines.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "3dc592d2bef7",
+    "front": "What does write-once read-many mean in HDFS?",
+    "back": "Data is written only once; after that it is immutable (cannot be modified or deleted), and there is no limit on reads.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "062c2c4170e5",
+    "front": "What problem does write-once read-many avoid?",
+    "back": "Consistency and integrity issues from concurrent writes, so there is no locking and no deadlock.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "620e83b1fd62",
+    "front": "What is the default HDFS replication factor?",
+    "back": "3: each block is stored on three nodes.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "6e8eced33e2f",
+    "front": "Why is the NameNode a weakness of classic HDFS?",
+    "back": "There is only one, so it is a single point of failure.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "e31ff1a1bbb4",
+    "front": "What is HDFS HA and what does it cost?",
+    "back": "High Availability: use two or more NameNodes, at the price of extra health-check and synchronisation overhead.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "d1783e08393c",
+    "front": "In HDFS HA, what does the Active NameNode do?",
+    "back": "It handles all client operations.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "e103068768d3",
+    "front": "In HDFS HA, what does the Standby NameNode do?",
+    "back": "It stays synchronised with the Active NameNode's state, following leader/follower logic like the Raft algorithm.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "8ec6e92b9532",
+    "front": "What do ZooKeeper and the Quorum Journal Manager do in HDFS HA?",
+    "back": "ZooKeeper handles failover detection and leader election; the QJM replicates the metadata.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "9e6d072bd634",
+    "front": "List the pros of HDFS/Hadoop.",
+    "back": "Built on commodity hardware; highly scalable, with horizontal scaling without downtime; good for petabyte-level data.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "538bab0dfbdd",
+    "front": "How does HDFS add or remove nodes without downtime?",
+    "back": "The NameNode is informed about the new or removed nodes while it continues to serve.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "95d49aa68e0e",
+    "front": "List the cons of HDFS/Hadoop.",
+    "back": "Low latency is impossible, and Hadoop is implemented in Java.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "05e41c6b2da0",
+    "front": "What is the status of MapReduce in MongoDB, and why?",
+    "back": "It existed in earlier versions but is deprecated; MongoDB Aggregation integrates distributed processing better because MongoDB can optimise those queries.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "22c252ceb2ee",
+    "front": "Is Spark a platform like Hadoop?",
+    "back": "No. Spark is a processing framework comparable to MapReduce, and it can run under Hadoop.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "0cfdaaa1c95a",
+    "front": "How do MapReduce and Spark differ in handling intermediate results?",
+    "back": "MapReduce reads from and writes intermediate results to disk at every step; Spark retains data in memory for subsequent steps.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "f9882a4727e3",
+    "front": "What is the impact of Spark keeping data in memory?",
+    "back": "It is faster (up to 100 times for small in-memory workloads) but needs more RAM, so it costs more.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "329ad111a8ef",
+    "front": "What is a Directed Acyclic Graph (DAG)?",
+    "back": "A graph with directed edges and no cycles: following the edges always reaches a dead end.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "66f951b540bb",
+    "front": "What are the stages of the word count logical execution plan as a DAG?",
+    "back": "Read, Map (count locally), Shuffle (send intermediate results), Reduce (consolidate results).",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "e0fe23fbb35b",
+    "front": "Why is Spark more flexible than MapReduce?",
+    "back": "It allows arbitrary combinations of operations and automatically groups multiple local operations into one continuous pipeline.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "7eef39d18866",
+    "front": "Why is a chain of MapReduce jobs slow?",
+    "back": "Each Map-Reduce job writes its result to disk, and the next job must read it back from disk.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "4446061584ca",
+    "front": "What are PySpark, `pyspark.pandas` and MLlib?",
+    "back": "PySpark is the Python package for Spark; `pyspark.pandas` is the Spark version of pandas; MLlib is Spark's machine learning library.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "e5505fe1367c",
+    "front": "Does every machine learning algorithm have a distributed version in Spark?",
+    "back": "No; some neural network components, such as CNN and RNN, do not.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "1eae1dee1feb",
+    "front": "Why is moving computation not always cheaper than moving data today?",
+    "back": "Network speeds have skyrocketed and SSDs read up to 550MB/s, so moving data to the program no longer looks bad and may even be better.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "efc8534c2150",
+    "front": "What is the modern cloud architecture for big data?",
+    "back": "Decouple compute from storage: HDFS is replaced by cloud storage, e.g. data on AWS S3 pulled by AWS EC2 compute (as in Databricks).",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "7d506ec39d32",
+    "front": "Why can MapReduce and Spark adapt to cloud storage easily?",
+    "back": "Both HDFS and cloud storage behave like a file system.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "fc259539d4f3",
+    "front": "What must hold to decouple compute from storage on an on-premise server?",
+    "back": "The intranet must be fast enough.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "e76c3ac45770",
+    "front": "What is Delta Lake?",
+    "back": "An open-source protocol, not a database system nor a storage system.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "b49af8952809",
+    "front": "What is the key concept of Delta Lake?",
+    "back": "Separating the metadata (JSON logs in a folder) from the data (multiple Parquet files), which achieves ACID transactions.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "0381a26ecdbd",
+    "front": "What does a 'transaction' mean in Delta Lake?",
+    "back": "One single operation (such as a batch write or updating multiple values), not exactly the same as a database transaction.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "74ef238ded8b",
+    "front": "What kind of file format is Parquet?",
+    "back": "A column-oriented format that also supports semi-structured data such as JSON.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "5a684f82cf76",
+    "front": "How does Parquet store nested JSON?",
+    "back": "It converts every leaf into a column, e.g. `student`, `profile.major`, `profile.year` (Dremel record shredding).",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "e636520ec344",
+    "front": "How are Delta Lake log files named, and what else do they serve as?",
+    "back": "In natural number order (`0005.json`, `0006.json`); they also serve as recovery logs.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "86aff3942a8a",
+    "front": "Why add checkpoints to the Delta Lake log?",
+    "back": "To avoid recovering from the beginning of the log.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "370909518c32",
+    "front": "How does Delta Lake update `part-001.parquet`?",
+    "back": "Files are immutable, so it creates `part-002.parquet` and adds a log action: remove `part-001.parquet`, insert `part-002.parquet`.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "b5a9a95299be",
+    "front": "What storage-layer operation resolves Delta Lake log conflicts?",
+    "back": "An atomic put-if-absent operation (e.g. conditional writes on AWS S3).",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "bf5462eb010f",
+    "front": "What happens if the next log file (e.g. `0005.json`) already exists?",
+    "back": "Another worker wrote an update: if its actions do not conflict with ours, try the next log (`0006.json`); if they conflict, abort and optionally retry.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "25504ddf24ff",
+    "front": "Does a Delta Lake delete remove the Parquet files?",
+    "back": "No; data files are not deleted even for a delete command.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "3f9193333c2e",
+    "front": "What does `VACUUM` clean up?",
+    "back": "Parquet files never registered in the logs (e.g. from a failed worker) and files logically removed beyond the retention period (e.g. 7 days).",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "f0f1f85fdd5d",
+    "front": "What does the retention period allow?",
+    "back": "Time travel: querying or rolling back to previous versions of the data.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "c9c938e3f994",
+    "front": "Is `VACUUM` automatic?",
+    "back": "No; Databricks offers scheduling and predictive optimisation to run it automatically.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "51c88a790dec",
+    "front": "What is Databricks?",
+    "back": "A cloud platform, from the inventors of Spark and Delta Lake, that uses Spark and Delta Lake, is relatively easy to use and supports SQL.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
+    "id": "a7ee04fd4c68",
+    "front": "What do Delta Lake, Iceberg and Hudi have in common, and how do they differ?",
+    "back": "All store the actual data in Parquet; they differ in metadata format.",
+    "course": "COM6002",
+    "unit": "Lecture_10",
+    "topic": "",
+    "tag": "COM6002::Lecture_10",
+    "deck": "COM6002_Lecture_10"
+  },
+  {
     "id": "770efabd252e",
     "front": "Concept: Classification",
     "back": "Definition: A predictive task that learns a model to map input attributes to a categorical class attribute. Example: Classifying credit card transactions as either legitimate or fraudulent.",

@@ -14718,6 +14718,666 @@
     "deck": "COM6002_Lecture_10"
   },
   {
+    "id": "d7c8eb3ece81",
+    "question": "A provider's price feed has gaps, and you want each gap filled with the last valid price recorded before it. Which filling strategy is this?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Forward fill",
+        "explanation": "Forward fill carries the last valid value forward into the gap."
+      },
+      {
+        "label": "B",
+        "text": "Back fill",
+        "explanation": "Back fill uses the next valid value after the gap, not the one before it."
+      },
+      {
+        "label": "C",
+        "text": "Interpolation",
+        "explanation": "Interpolation estimates a value from the points on both sides rather than copying the previous one."
+      },
+      {
+        "label": "D",
+        "text": "Fill with a constant value",
+        "explanation": "A constant ignores the surrounding data and writes the same value into every gap."
+      }
+    ],
+    "answers": [
+      "A"
+    ],
+    "hint": "Think about which direction the known value travels.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "bb7bede546a4",
+    "question": "A dataset shows a trading volume of 0 for several days where the provider simply had no data. What is the main risk of analysing it as-is?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Zeros violate k-anonymity",
+        "explanation": "k-anonymity concerns quasi-identifiers and re-identification, not placeholder values."
+      },
+      {
+        "label": "B",
+        "text": "The zeros are not real zeros, so they are missing data that will distort the analysis",
+        "explanation": "The lecture flags exactly this: a stored 0 can mean 'no data', which is a data quality problem."
+      },
+      {
+        "label": "C",
+        "text": "Zeros make the dataset differentially private",
+        "explanation": "Differential privacy comes from adding calibrated noise to query results, not from zero values."
+      },
+      {
+        "label": "D",
+        "text": "Zeros cannot be stored in a `DataFrame`",
+        "explanation": "A `DataFrame` stores zeros without any problem; the issue is what they mean."
+      }
+    ],
+    "answers": [
+      "B"
+    ],
+    "hint": "Ask whether a 0 always means the quantity was zero.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "e0e493573138",
+    "question": "To confirm cryptocurrency prices, an analyst collects the same prices from Binance, CoinMarketCap and Coinbase and compares them. What is this an example of?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Differential privacy",
+        "explanation": "Differential privacy protects individuals by adding noise; it does not verify values."
+      },
+      {
+        "label": "B",
+        "text": "Generalisation",
+        "explanation": "Generalisation coarsens quasi-identifiers to achieve k-anonymity."
+      },
+      {
+        "label": "C",
+        "text": "Data cleaning",
+        "explanation": "Comparing several sources to confirm values is the lecture's example technique for identifying and fixing inconsistent data."
+      },
+      {
+        "label": "D",
+        "text": "Possible world semantics",
+        "explanation": "Possible world semantics evaluates queries over uncertain data; it does not confirm values against other sources."
+      }
+    ],
+    "answers": [
+      "C"
+    ],
+    "hint": "The goal is to find and fix inconsistent values.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "d53237080c7d",
+    "question": "Which statement about data cleaning matches the lecture?",
+    "options": [
+      {
+        "label": "A",
+        "text": "It removes all uncertainty if enough sources are compared",
+        "explanation": "The lecture explicitly notes that not all uncertainty can be removed."
+      },
+      {
+        "label": "B",
+        "text": "It is free when done on cloud services",
+        "explanation": "Services like Mechanical Turk and SageMaker Ground Truth still cost money; cleaning incurs a cost."
+      },
+      {
+        "label": "C",
+        "text": "It only applies to privacy-sensitive data",
+        "explanation": "Data cleaning addresses inconsistent and missing data of any kind."
+      },
+      {
+        "label": "D",
+        "text": "It incurs a cost and cannot remove all uncertainty",
+        "explanation": "The lecture stresses both points: cleaning is not free, and some uncertainty always remains."
+      }
+    ],
+    "answers": [
+      "D"
+    ],
+    "hint": "Consider whether cleaning is perfect and whether it is free.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "c4af0790a7ee",
+    "question": "A released medical table has no names, but a record can still be linked to a person through Date of Birth, Gender and Zip Code. What are these attributes called?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Primary keys",
+        "explanation": "A primary key identifies rows inside the database; these attributes identify people from outside knowledge."
+      },
+      {
+        "label": "B",
+        "text": "x-tuples",
+        "explanation": "An x-tuple is a probabilistic database record with alternative values."
+      },
+      {
+        "label": "C",
+        "text": "Quasi-identifiers",
+        "explanation": "Attributes that together may identify a person are quasi-identifiers, the attributes k-anonymity protects."
+      },
+      {
+        "label": "D",
+        "text": "Sensitive attributes",
+        "explanation": "The sensitive value is the thing being protected (such as a diagnosis), not the linking attributes."
+      }
+    ],
+    "answers": [
+      "C"
+    ],
+    "hint": "They are not explicit identifiers like a name, yet they can still point to a person.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "ecf458f1c996",
+    "question": "A table satisfies 3-anonymity. What must be true of every record?",
+    "options": [
+      {
+        "label": "A",
+        "text": "At least 3 other records share its quasi-identifier values",
+        "explanation": "That would be 4-anonymity; the requirement is $k-1$ others, not $k$."
+      },
+      {
+        "label": "B",
+        "text": "Its sensitive value appears at least 3 times",
+        "explanation": "k-anonymity is defined on the quasi-identifier, not on the sensitive value."
+      },
+      {
+        "label": "C",
+        "text": "Noise has been added to 3 of its attributes",
+        "explanation": "Adding noise is the differential privacy technique; k-anonymity uses generalisation."
+      },
+      {
+        "label": "D",
+        "text": "At least 2 other records share its quasi-identifier values",
+        "explanation": "k-anonymity requires each record to be indistinguishable from at least $k-1$ others, so 2 for $k=3$."
+      }
+    ],
+    "answers": [
+      "D"
+    ],
+    "hint": "Count the record itself as one of the k.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "d8cec95cb73a",
+    "question": "A hospital replaces exact ages with ranges such as 20–30 and truncates zip codes so that records cannot be told apart. Which technique is this?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Generalisation for k-anonymity",
+        "explanation": "Replacing values with less specific ones is generalisation, the technique for achieving k-anonymity."
+      },
+      {
+        "label": "B",
+        "text": "Adding noise for differential privacy",
+        "explanation": "Differential privacy perturbs query results with random noise; it does not coarsen stored values."
+      },
+      {
+        "label": "C",
+        "text": "Interpolation",
+        "explanation": "Interpolation estimates missing values; it does not hide identities."
+      },
+      {
+        "label": "D",
+        "text": "Forward fill",
+        "explanation": "Forward fill copies values into gaps; it has nothing to do with privacy."
+      }
+    ],
+    "answers": [
+      "A"
+    ],
+    "hint": "The values become less specific, not random.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "e371c00c169e",
+    "question": "In the lecture's example, a database deliberately adds random noise, drawn from a calibrated distribution, to every query result, so 'how many patients have diabetes?' may return 2 when the true count is 3. Which privacy principle is this mechanism designed to provide?",
+    "options": [
+      {
+        "label": "A",
+        "text": "k-anonymity",
+        "explanation": "k-anonymity generalises stored quasi-identifiers; it does not perturb query answers."
+      },
+      {
+        "label": "B",
+        "text": "Differential privacy",
+        "explanation": "Calibrated random noise makes the probability distribution of answers barely depend on any single individual; one reply of 2 is not the guarantee itself, the noise mechanism is."
+      },
+      {
+        "label": "C",
+        "text": "Data cleaning",
+        "explanation": "Cleaning tries to make values more accurate, not deliberately less."
+      },
+      {
+        "label": "D",
+        "text": "Possible world semantics",
+        "explanation": "Possible world semantics evaluates queries on uncertain data; it is not a privacy technique."
+      }
+    ],
+    "answers": [
+      "B"
+    ],
+    "hint": "The answer was changed on purpose.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "0d3a2e062da6",
+    "question": "What does differential privacy guarantee?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Every record is indistinguishable from at least $k-1$ others",
+        "explanation": "That is the k-anonymity principle."
+      },
+      {
+        "label": "B",
+        "text": "The probability distribution of a query's output barely changes when any single individual's data is added or removed",
+        "explanation": "The guarantee is about the distribution of the output, not any single answer; the lecture's mechanism achieves it by adding noise drawn from a suitably calibrated distribution."
+      },
+      {
+        "label": "C",
+        "text": "Query answers are always exact",
+        "explanation": "In the lecture's noisy-count mechanism, random noise is added to every answer, so answers are not guaranteed to be exact (a single noisy answer can still happen to equal the true count). Noise is one way to meet the guarantee, not part of its definition."
+      },
+      {
+        "label": "D",
+        "text": "All missing values are filled before release",
+        "explanation": "Filling missing values is data cleaning, unrelated to privacy."
+      }
+    ],
+    "answers": [
+      "B"
+    ],
+    "hint": "Think about one person joining or leaving the database.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "946680d8c55c",
+    "question": "A GPS reports a user's position at 8:00 and 8:01. An app predicts a single exact position for 8:02. What is the lecture's criticism?",
+    "options": [
+      {
+        "label": "A",
+        "text": "GPS data is perfectly accurate since 2000, so no prediction is needed",
+        "explanation": "Removing deliberate error did not make GPS readings exact; sensor data remains uncertain."
+      },
+      {
+        "label": "B",
+        "text": "The prediction violates differential privacy",
+        "explanation": "Privacy is not the issue here; the issue is uncertainty in the readings."
+      },
+      {
+        "label": "C",
+        "text": "GPS readings carry error, so one exact answer hides the uncertainty; several potential answers are better",
+        "explanation": "The lecture calls a single prediction inappropriate and suggests giving different potential answers."
+      },
+      {
+        "label": "D",
+        "text": "Two readings are too few to fill with `fillna()`",
+        "explanation": "The problem is not a missing value but how uncertain data is processed."
+      }
+    ],
+    "answers": [
+      "C"
+    ],
+    "hint": "Ask how exact the 8:00 and 8:01 readings really are.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "c4e7b1ef4528",
+    "question": "x-tuples: t1 is 20 (0.6) or 19 (0.4); t2 is 17 (0.5) or 18 (0.5). Assuming independence, what is the probability of the possible world {t1 = 19, t2 = 18}?",
+    "options": [
+      {
+        "label": "A",
+        "text": "0.9",
+        "explanation": "Adding the probabilities ($0.4 + 0.5$) is wrong; independent events multiply."
+      },
+      {
+        "label": "B",
+        "text": "0.3",
+        "explanation": "That is the probability of a world where t1 is 20, not 19."
+      },
+      {
+        "label": "C",
+        "text": "0.45",
+        "explanation": "This averages the two probabilities rather than multiplying them."
+      },
+      {
+        "label": "D",
+        "text": "0.2",
+        "explanation": "$Pr(t1=19) \\times Pr(t2=18) = 0.4 \\times 0.5 = 0.2$."
+      }
+    ],
+    "answers": [
+      "D"
+    ],
+    "hint": "Independent choices combine by multiplication.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "fe44516aeade",
+    "question": "x-tuples: t1 is 20 (0.6) or 19 (0.4); t2 is 17 (0.5) or 18 (0.5), independently. What is the probability that the maximum temperature is 20?",
+    "options": [
+      {
+        "label": "A",
+        "text": "0.6",
+        "explanation": "t2 never exceeds 19, so the maximum is 20 in every world where t1 is 20: $0.3 + 0.3 = 0.6$."
+      },
+      {
+        "label": "B",
+        "text": "0.3",
+        "explanation": "That counts only one of the two possible worlds in which the maximum is 20."
+      },
+      {
+        "label": "C",
+        "text": "0.5",
+        "explanation": "This is t2's probability; t2 cannot affect a maximum of 20 here."
+      },
+      {
+        "label": "D",
+        "text": "1.0",
+        "explanation": "The maximum is 19 in the worlds where t1 is 19, which have total probability 0.4."
+      }
+    ],
+    "answers": [
+      "A"
+    ],
+    "hint": "Sum every possible world whose maximum is 20.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "7e9ec8a990d4",
+    "question": "x-tuples: t1 is 20 (0.6) or 19 (0.4); t2 is 21 (0.7) or 18 (0.3), independently. What is the probability that the maximum is 20?",
+    "options": [
+      {
+        "label": "A",
+        "text": "0.6",
+        "explanation": "That ignores t2: whenever t2 is 21 the maximum is 21, not 20."
+      },
+      {
+        "label": "B",
+        "text": "0.42",
+        "explanation": "$0.6 \\times 0.7$ is the world with t1 = 20 and t2 = 21, whose maximum is 21."
+      },
+      {
+        "label": "C",
+        "text": "0.12",
+        "explanation": "That is the probability that the maximum is 19."
+      },
+      {
+        "label": "D",
+        "text": "0.18",
+        "explanation": "The maximum is 20 only when t1 = 20 and t2 = 18: $0.6 \\times 0.3 = 0.18$."
+      }
+    ],
+    "answers": [
+      "D"
+    ],
+    "hint": "In which worlds does nothing beat 20?",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "1a7f467ae536",
+    "question": "In a ranking with no ties, why does the lecture say a possible world in which Alice and Bob are both ranked 1 does not make sense?",
+    "options": [
+      {
+        "label": "A",
+        "text": "The records are dependent, but the x-tuple model assumes independence",
+        "explanation": "Ranks constrain each other, so treating the tuples as independent produces impossible worlds."
+      },
+      {
+        "label": "B",
+        "text": "The probabilities of each x-tuple do not sum to 1",
+        "explanation": "Each player's rank probabilities sum to 1; that is not the problem."
+      },
+      {
+        "label": "C",
+        "text": "Rank is a quasi-identifier",
+        "explanation": "Privacy is not the issue; the issue is the independence assumption."
+      },
+      {
+        "label": "D",
+        "text": "There are too many possible worlds to list",
+        "explanation": "There are only four worlds here; the problem is that some are impossible."
+      }
+    ],
+    "answers": [
+      "A"
+    ],
+    "hint": "Can two players hold the same rank at once?",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "c6001d13ed62",
+    "question": "An uncertain table has 20 tuples. Each tuple always exists and takes one of 3 possible values, independently of the others, so every combination is possible. How many possible worlds are there?",
+    "options": [
+      {
+        "label": "A",
+        "text": "$20^3$",
+        "explanation": "This swaps base and exponent; the count is $m^n$, not $n^m$."
+      },
+      {
+        "label": "B",
+        "text": "60",
+        "explanation": "$3 \\times 20$ counts tuple values, not combinations of them."
+      },
+      {
+        "label": "C",
+        "text": "$3^{20}$",
+        "explanation": "Each of the $n$ tuples independently takes one of $m$ values, giving $m^n = 3^{20}$ worlds."
+      },
+      {
+        "label": "D",
+        "text": "$2^{20}$",
+        "explanation": "That is the count when each tuple has only two options, such as exist or not exist."
+      }
+    ],
+    "answers": [
+      "C"
+    ],
+    "hint": "Every tuple's choice multiplies the number of worlds.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "32c892cd9f72",
+    "question": "When finding the maximum on uncertain data sorted in descending order, t2 exists in every possible world (its probabilities sum to 1) and its lowest possible value is 19. What can be concluded?",
+    "options": [
+      {
+        "label": "A",
+        "text": "The maximum is always 19",
+        "explanation": "19 is a lower bound for the maximum, not its value; higher values are possible."
+      },
+      {
+        "label": "B",
+        "text": "Values below 19 can never be the maximum, so they can be pruned as candidate maxima",
+        "explanation": "t2 is present in every world and always at least 19, so any smaller value is beaten in every possible world; only candidates are pruned, since a world with t2 = 19 and another tuple at 18 still counts toward $Pr(MAX = 19)$."
+      },
+      {
+        "label": "C",
+        "text": "All possible worlds must still be enumerated",
+        "explanation": "The point of the observation is to prune work instead of enumerating every world."
+      },
+      {
+        "label": "D",
+        "text": "t2 does not exist with probability 0.19",
+        "explanation": "A minimum value says nothing about the tuple's existence probability."
+      }
+    ],
+    "answers": [
+      "B"
+    ],
+    "hint": "Think about what always beats a value below 19.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "ed9e2ae950a7",
+    "question": "An x-tuple for a car has speed 57 with probability 0.6 and 56 with probability 0.3. What does the missing 0.1 represent?",
+    "options": [
+      {
+        "label": "A",
+        "text": "The probability that the record does not exist",
+        "explanation": "Probabilities summing to less than 1 mean the tuple may be absent, e.g. a false overspeed detection."
+      },
+      {
+        "label": "B",
+        "text": "A data entry error that should be cleaned",
+        "explanation": "The remainder is part of the model: it is the chance the event never happened."
+      },
+      {
+        "label": "C",
+        "text": "The noise added for differential privacy",
+        "explanation": "Noise is added to query answers, not encoded as a leftover probability."
+      },
+      {
+        "label": "D",
+        "text": "The probability of a third, unknown speed",
+        "explanation": "The lecture interprets the leftover probability as the record not existing."
+      }
+    ],
+    "answers": [
+      "A"
+    ],
+    "hint": "What if the camera's detection was wrong?",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "97c9e7e9bcd5",
+    "question": "Transactions: T1 {A, B, C}, T2 {B, C, D, E}, T3 {B, C, D}, T4 {A, B, F}, T5 {C, D, F}. What is the confidence of $BC \\Rightarrow D$?",
+    "options": [
+      {
+        "label": "A",
+        "text": "40%",
+        "explanation": "That is the support of BCD, not the confidence of the rule."
+      },
+      {
+        "label": "B",
+        "text": "60%",
+        "explanation": "That is the support of BC, the rule's antecedent."
+      },
+      {
+        "label": "C",
+        "text": "50%",
+        "explanation": "That divides by the support of B alone (4 transactions); the rule's left-hand side is BC."
+      },
+      {
+        "label": "D",
+        "text": "66.67%",
+        "explanation": "$support(BCD) / support(BC) = 40\\% / 60\\% = 2/3$."
+      }
+    ],
+    "answers": [
+      "D"
+    ],
+    "hint": "Divide by the support of the left-hand side.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "b520ce57ba2a",
+    "question": "Item 'a' appears in T1, T2 and T3 with independent existence probabilities 0.6, 0.5 and 0.7, and not in T4. What is $Pr(COUNT(a) = 3)$?",
+    "options": [
+      {
+        "label": "A",
+        "text": "0.06",
+        "explanation": "That is $Pr(COUNT = 0)$: $0.4 \\times 0.5 \\times 0.3$."
+      },
+      {
+        "label": "B",
+        "text": "0.21",
+        "explanation": "All three records must exist: $0.6 \\times 0.5 \\times 0.7 = 0.21$."
+      },
+      {
+        "label": "C",
+        "text": "1.8",
+        "explanation": "Summing the probabilities gives the expected count, not a probability, and it exceeds 1."
+      },
+      {
+        "label": "D",
+        "text": "0.29",
+        "explanation": "That is $Pr(COUNT = 1)$ from the lecture."
+      }
+    ],
+    "answers": [
+      "B"
+    ],
+    "hint": "Every record containing 'a' has to exist.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "1e116bf2f682",
+    "question": "Why is computing the support of an itemset by enumeration infeasible on large uncertain databases?",
+    "options": [
+      {
+        "label": "A",
+        "text": "Support cannot be defined on uncertain data",
+        "explanation": "Support still exists; it becomes a probability distribution over counts."
+      },
+      {
+        "label": "B",
+        "text": "Confidence must be computed before support",
+        "explanation": "Confidence is built from support, not the other way round."
+      },
+      {
+        "label": "C",
+        "text": "Each record may or may not exist, so there are $O(2^n)$ cases for $n$ records",
+        "explanation": "Every independently optional record doubles the number of existence combinations (a record that always exists adds no choice), so the count explodes when thousands of records are uncertain."
+      },
+      {
+        "label": "D",
+        "text": "Uncertain values must first be converted to PDFs",
+        "explanation": "PDFs are for continuous values; this data model is exist or not exist."
+      }
+    ],
+    "answers": [
+      "C"
+    ],
+    "hint": "Count the existence combinations for $n$ records.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
     "id": "6cc82ee6420a",
     "question": "Data mining is an interdisciplinary field drawing from multiple domains. Which of the following is NOT explicitly identified in the source text as one of its foundational disciplines?",
     "options": [

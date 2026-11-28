@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COM6002 · Week 11 Uncertain Data Management</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<link rel="stylesheet" href="../assets/style.css">
+<script defer src="../assets/app.js"></script>
+</head>
+<body data-page="COM6002-w11">
+<header class="topbar">
+  <a class="home" href="../index.html">📚 DSAI Revision</a>
+  <span class="crumb">COM6002 Big Data Management › Week 11</span>
+  <span class="spacer"></span>
+  <button id="examToggle" aria-pressed="false" title="只顯示考試重點">⭐ Exam-only</button>
+  <button id="doneToggle" aria-pressed="false">標記為已溫習</button>
+  <button id="themeToggle" title="深色/淺色">◐</button>
+</header>
+<div class="layout">
+<nav class="toc"><h4>目錄</h4><ol></ol></nav>
+<main>
+<p class="meta">COM6002 · Week 11 · Source: 11-Uncertain.pptx（31 slides）</p>
+<h1>Uncertain Data Management: Data Quality, Privacy &amp; Probabilistic Databases</h1>
+
+<div class="overview">
+  <h3>🎯 本講重點 (Learning outcomes)</h3>
+  <ul>
+    <li>Uncertainty 嘅三個來源：<mark class="k">data quality problem</mark>、<mark class="k">privacy concern</mark>、<mark class="k">natural uncertain data</mark>（sensor / GPS）。</li>
+    <li>Missing data 處理：<code>fillna(value)</code>（constant）、<code>ffill()</code>（forward fill）、<code>bfill()</code>（back fill）同 <code>interpolate()</code>；data cleaning 有成本，唔係所有 uncertainty 都清得走。</li>
+    <li>Privacy：<mark class="k">quasi-identifier</mark>、<mark class="k">k-anonymity</mark>（generalization）、<mark class="k">differential privacy</mark>（random noise）。</li>
+    <li>Probabilistic database：<mark class="k">x-tuple</mark> data model、<mark class="k">possible world semantics</mark>、用 independence 計 possible world probability、計 MAX query 嘅 probabilistic result。</li>
+    <li>限制：要 independence、冇商用系統、possible worlds 數目 \(m^n\) 爆炸 → 需要 customized algorithms。</li>
+    <li>Uncertain frequent itemset mining：support 變成 probability distribution，naive 計法 \(O(2^n)\)；continuous uncertainty 用 PDF + integration。</li>
+  </ul>
+  <h3>⭐ 本課重點 Top-5</h3>
+  <p>注意：exam-info 嘅 Section A 筆試只列 Distributed DBMS、NoSQL 同 MongoDB/Cloud，本課唔喺已公佈嘅筆試範圍。</p>
+  <ol>
+    <li><b>Possible world 計算</b>：x-tuple → 列出所有 possible worlds → 每個 world probability ＝ 各 tuple 取值 probability 相乘 → 按 query result group 埋相加。</li>
+    <li><b>MAX temperature 例題</b>（slides 13–18）：識計 \(\{20{:}\ 0.6,\ 19{:}\ 0.4\}\) 同 \(\{21{:}\ 0.7,\ 20{:}\ 0.18,\ 19{:}\ 0.12\}\)。</li>
+    <li><b>k-anonymity vs differential privacy</b>：principle 同 technique（generalization vs random noise）。</li>
+    <li><b>x-tuple model 嘅弱點</b>：records 要 independent（Alice / Bob 都 rank 1 嘅例子）；possible worlds 數目 \(m^n\)。</li>
+    <li><b>Uncertain support counting</b>（slide 29）：\(\Pr(\text{COUNT}=0)=0.06\)、\(\Pr(\text{COUNT}=1)=0.29\)；naive 方法 \(O(2^n)\)。</li>
+  </ol>
+</div>
+
+<h2>1. Uncertainty 從邊度嚟？（slides 2, 9）</h2>
+<p>Slide 2 列出 <b>source of uncertainty</b>，slide 9 再補第三類：</p>
+<table>
+<tr><th>Source</th><th>意思</th><th>例子（slides）</th></tr>
+<tr><td><b>Data quality problem</b></td><td>Data 本身有錯 / 缺</td><td>Paid data provider 畀嘅 data 有假 0 同空格（slide 3）</td></tr>
+<tr><td><b>Privacy concern</b></td><td>為保護私隱，<i>故意</i>令 data 變模糊或加 noise</td><td>k-anonymity、differential privacy（slides 6–8）</td></tr>
+<tr><td><b>Natural uncertain data</b></td><td>量度本身就有誤差，<b>the exact value cannot be confirmed</b></td><td>Sensor（temperature、humidity、wind speed）、GPS location（slide 9）</td></tr>
+</table>
+<div class="box tip"><span class="label">💡 直覺</span><p>前兩類係「data 本來有真值，但我哋攞唔到 / 唔畀攞」；第三類係「連真值都冇辦法確認」。後半課嘅 probabilistic database 就係為咗第三類（同埋清唔走嘅第一類）而設：唔扮 data 準確，而係直接儲存「可能值 + probability」。</p></div>
+
+<h2>2. Data quality problem：missing data（slides 3–5）</h2>
+<p>Slide 3 係一段由 <b>data provider（paid service）</b>買返嚟嘅 time series（每日 08:00 一行）。圖上標咗兩種問題：</p>
+<ul>
+<li><b>"This is not a real 0"</b>：某啲欄填咗 0，但其實唔係真嘅 0，而係 provider 冇 data 時填嘅 default。呢種最危險，因為佢睇落係合法數值。</li>
+<li><b>"Data is empty"</b>：某段日期（2021-08 初）成欄係空白。</li>
+</ul>
+<div class="box warn"><span class="label">⚠️ 常見錯誤</span><p>俾錢買嘅 data 都可以有 missing / 假值。分析前要分清「真 0」同「用 0 代表 missing」：後者要先轉做 NaN 再處理，否則 mean 會被拉向 0（pandas 計 sum 本身會跳過 NaN，所以 sum 唔變；mean 嘅分母就多咗啲假 0）。</p></div>
+
+<h3>Dealing with missing data（slide 4）</h3>
+<p>做法：<b>fill empty data with some default values</b>，用 pandas <code>DataFrame.fillna</code> / <code>DataFrame.interpolate</code>。Filling strategies：</p>
+<div class="box exam"><span class="label">⭐ Filling strategies</span>
+<ul>
+<li><b>Fill with constant values</b>：全部填同一個值（例如 0、mean）。</li>
+<li><b>Back fill</b>：用<b>下一個</b>有效值向後填返去（next observation carried backward）。</li>
+<li><b>Forward fill</b>：用<b>上一個</b>有效值向前填（last observation carried forward），time series 最常用。</li>
+<li><b>Interpolations</b>：用前後兩點估中間值（例如 linear：兩點之間畫直線）。</li>
+</ul>
+</div>
+<p>例子：序列 <code>[10, NaN, NaN, 16]</code></p>
+<table>
+<tr><th>Strategy</th><th>結果</th></tr>
+<tr><td>Constant 0</td><td>[10, 0, 0, 16]</td></tr>
+<tr><td>Forward fill</td><td>[10, 10, 10, 16]</td></tr>
+<tr><td>Back fill</td><td>[10, 16, 16, 16]</td></tr>
+<tr><td>Linear interpolation</td><td>[10, 12, 14, 16]</td></tr>
+</table>
+<pre><code>import numpy as np
+import pandas as pd
+
+s = pd.Series([10, np.nan, np.nan, 16])
+s.fillna(0)          # constant
+s.ffill()            # forward fill（舊寫法 fillna(method='ffill') 喺 pandas 2.1 deprecated、3.0 已移除）
+s.bfill()            # back fill
+s.interpolate()      # linear interpolation → 10, 12, 14, 16
+
+# slide 3 嘅「假 0」：只將已確認係 placeholder 嘅 0 轉返 NaN，再填
+df = pd.DataFrame({"price": [100.0, 0.0, 0.0, 103.0]})
+is_placeholder = pd.Series([False, True, False, False])   # 你核實過：第 2 行係 placeholder，第 3 行係真 0
+df["price"] = df["price"].mask(is_placeholder).ffill()   # → 100, 100, 0, 103（真 0 保持不變）
+# 只有當成個 column 嘅 0 都一定係 placeholder，先可以直接 .replace(0, np.nan)</code></pre>
+<div class="box link"><span class="label">🔗 跨科連繫</span><p>COM6001 <a href="COM6001-w6.html">Week 6 Missing Values</a> 有詳細嘅 imputation（mean / median / <code>IterativeImputer</code>）；COM6004 <a href="COM6004-ch2.html">Chapter 2 Data Quality</a> 講 missing values 同 noise。今課只要求識呢四種 filling strategy 嘅意思。</p></div>
+
+<h3>Data cleaning（slide 5）</h3>
+<ul>
+<li>Sometimes referred as <b>data cleansing</b>：<b>the process of identifying and fixing inconsistent and missing data</b>。</li>
+<li>Example technique：<b>collect and compare data from various sources to confirm the values</b>，例如 cryptocurrency data 同時由 Binance、CoinMarketCap、Coinbase 攞，互相對比。</li>
+<li>Cloud resource（人手標註 / 核對）：<b>Amazon Mechanical Turk / SageMaker Ground Truth</b>。</li>
+</ul>
+<div class="box exam"><span class="label">⭐ 記住兩句</span>
+<ul>
+<li><b>Data cleaning incurs a cost</b>：多個 source 要俾錢、人手核對要俾錢。</li>
+<li><b>Not all uncertainty can be removed!</b> → 所以需要識直接處理 uncertain data（第 5 節起）。</li>
+</ul>
+</div>
+
+<h2>3. Data privacy：k-anonymity（slides 6–7）</h2>
+<p>Paper：Latanya Sweeney, <i>k-Anonymity: A Model for Protecting Privacy</i>（2002）。</p>
+<p><b>Quasi-identifier</b>（like Date of Birth, Gender, and Zip Code）：唔係 name / SSN 呢類明確 identifier，但<b>單獨或者組合起嚟 may identify a person</b>：通常要組合先認到人，但視乎人口同外部 data，一個欄都可能夠（例如某個 Date of Birth 喺公開名冊入面係獨一無二）。Slide 6 截圖嘅 paper 例子：一份已刪走 name 同 SSN 嘅 medical data，用 {ZIP, Date of Birth, Sex} 同公開嘅 voter list join，就認到「female, born on 9/15/61, living in 02142」係 <i>Sue J. Carlson</i>，連佢嘅病（shortness of breath）都知道。</p>
+<div class="box warn"><span class="label">⚠️ 易混淆</span><p>刪走 name / ID 唔等於 anonymous。Quasi-identifiers 可以同外部 data join 返出身份（linking attack）。</p></div>
+
+<div class="box exam"><span class="label">⭐ k-anonymity principle</span>
+<ul>
+<li><b>Principle</b>：Each record is <b>indistinguishable from at least \(k-1\) other records</b> with respect to quasi-identifier。即係每個 quasi-identifier 組合最少有 \(k\) 筆 record 共用。</li>
+<li><b>Technique</b>：<b>Generalization</b>（將精確值變成範圍 / 遮走部分）。</li>
+</ul>
+</div>
+<p>Slide 7 例子（\(k=2\)），quasi-identifier ＝ Age、Gender、Zip：</p>
+<table>
+<tr><th>Original (Age, Gender, Zip)</th><th>Generalized</th></tr>
+<tr><td>30, f, 34667</td><td rowspan="2">&lt; 50, *, 346**</td></tr>
+<tr><td>42, m, 34675</td></tr>
+<tr><td>32, m, 34931</td><td rowspan="2">&lt; 50, *, 349**</td></tr>
+<tr><td>44, f, 34925</td></tr>
+<tr><td>68, f, 34931</td><td rowspan="2">\(\ge\) 50, *, 349**</td></tr>
+<tr><td>72, m, 34931</td></tr>
+<tr><td>61, f, 34931</td><td>（suppressed：唔會 release）</td></tr>
+</table>
+<p>做法：Age 變做 &lt; 50 / \(\ge\) 50、Gender 全部 *、Zip 遮後兩位。最後一行喺圖中成行變 *（suppression）：即係呢筆 record 唔會出現喺 release 嘅 table。如果保留一行 literal 嘅 *, *, *，佢自己一組得 1 筆，就唔符合 2-anonymity。Release 出嚟嘅每組都最少有 2 筆一模一樣，所以單靠呢幾個 quasi-identifier 欄位去 match，攻擊者最多只能收窄到最少 2 筆 record 之中嘅一筆。呢個 guarantee 只係針對呢啲欄位：如果攻擊者有額外資料（例如知道某人嘅 sensitive value 或者其他屬性），仍然可能分得開同組嘅 records。</p>
+<div class="box tip"><span class="label">💡 代價</span><p>Generalization 越多，privacy 越高，但 data 越模糊（uncertain），分析準確度下降。即係「privacy concern 製造 uncertainty」。</p></div>
+
+<h2>4. Data privacy：Differential privacy（slide 8）</h2>
+<p>Paper：Cynthia Dwork, <i>Differential Privacy</i>, ICALP 2006。</p>
+<div class="box exam"><span class="label">⭐ Differential privacy</span>
+<ul>
+<li><b>Principle</b>：The output of a database query <b>does not significantly change when any single individual's data is added or removed</b>。</li>
+<li><b>Technique</b>：<b>Random noise to query results</b>（the noise follows certain distribution）。</li>
+<li>準確啲講：noise 令 query output 變成 random，guarantee 係講 output 嘅 <b>probability distribution</b> 喺加減一個人之後只係輕微改變；單次答案可以差好遠。Noise 亦要按 distribution 刻意 calibrate，唔係隨便加啲 noise 就算。</li>
+</ul>
+</div>
+<p>Slide 8 例子：</p>
+<table>
+<tr><th>Name</th><th>Age</th><th>Has Diabetes</th></tr>
+<tr><td>Alice</td><td>30</td><td>Yes</td></tr>
+<tr><td>Bob</td><td>25</td><td>No</td></tr>
+<tr><td>Charlie</td><td>35</td><td>Yes</td></tr>
+<tr><td>David</td><td>40</td><td>No</td></tr>
+<tr><td>Eve</td><td>29</td><td>Yes</td></tr>
+</table>
+<ul>
+<li>Q: With Diabetes? → 系統答 <b>2</b>（真答案 3：Alice、Charlie、Eve）。</li>
+<li>Q: With Diabetes and age &gt; 30? → 系統答 <b>2</b>（真答案 1：只有 Charlie 35 歲）。</li>
+</ul>
+<div class="box tip"><span class="label">💡 點解要加 noise？</span><p>如果答案準確，攻擊者可以做 differencing attack：問「有幾多人有 diabetes」（3），再問「除咗 Charlie 之外有幾多人有 diabetes」（2），相減就知 Charlie 有病。加 noise 之後，單一個人喺唔喺 database 對答案嘅影響被 noise 掩蓋。代價係答案唔準確，即係人為嘅 uncertainty。</p></div>
+<div class="box note"><span class="label">📎 補充（slide 以外）</span><p>正式定義（pure \(\varepsilon\)-differential privacy）：對任何只差一個人嘅 databases \(D, D'\)，同埋<b>每一個</b>（measurable）output event \(S\)，mechanism \(M\) 都要滿足 \(\Pr[M(D) \in S] \le e^{\varepsilon} \Pr[M(D') \in S]\)。一定要對所有 \(S\) 成立：淨係揀一個 \(S\) 檢查唔夠，例如 \(S\) ＝ 成個 output space 嗰陣兩邊 probability 都係 1，連直接洩露 input 嘅 mechanism 都會「通過」。常用 Laplace noise。Slide 冇要求呢條式，知道有就夠。</p></div>
+<table>
+<tr><th></th><th>k-anonymity</th><th>Differential privacy</th></tr>
+<tr><td>保護乜</td><td>Released table 入面每筆 record</td><td>Query 嘅 output</td></tr>
+<tr><td>Principle</td><td>每筆同最少 \(k-1\) 筆 indistinguishable（按 quasi-identifier）</td><td>加 / 減一個人，output 唔會 significantly change</td></tr>
+<tr><td>Technique</td><td>Generalization（範圍、*）</td><td>Random noise（follow 某個 distribution）</td></tr>
+<tr><td>Uncertainty 形式</td><td>值變模糊（&lt; 50、346**）</td><td>數值有隨機誤差</td></tr>
+</table>
+
+<h2>5. Natural uncertain data：sensor 同 GPS（slides 9–12）</h2>
+<ul>
+<li><b>Sensor data</b>：temperature、humidity、wind speed 等，量度一定有誤差。</li>
+<li><b>Location data from GPS</b>。Interesting fact：<b>before 2000</b> 美國因 national security 故意令民用 GPS 有誤差（Selective Availability，2000 年 5 月關閉）。</li>
+<li><b>The exact value cannot be confirmed</b>。Challenge：<b>how do we process uncertain data?</b></li>
+</ul>
+<p>Slides 10–12 用 HSUHK 附近地圖做例子：架車 8:00 am 同 8:01 am 各有一個 GPS 點，問 <b>"Where is the user at 8:02am?"</b></p>
+<ul>
+<li>Slide 10–11（<b>inappropriate application</b>）：GPS 本身有 error，再用一個 prediction 畀<b>單一個答案</b>，好可能錯（例如路口分叉，車可以去兩條唔同嘅路）。</li>
+<li>Slide 12（<b>another processing idea</b>）：<b>give different potential answers</b>：Prediction 1 同 Prediction 2 兩個可能位置（應該連埋各自 probability）。</li>
+</ul>
+<div class="box exam"><span class="label">⭐ 核心想法</span><p>與其扮 data 準確、只畀一個答案，不如<b>保留所有可能答案同佢哋嘅 probability</b>。呢個就係 probabilistic database 嘅出發點。</p></div>
+<div class="box note"><span class="label">🖼️ 圖片內容</span><p class="missing">Slides 10–11 係地圖截圖（車、8:00 / 8:01 標籤、"Error in GPS…"、"Prediction?"）；以上描述只按 slide 文字同 slide 12 嘅圖，冇更多數字資料。</p></div>
+
+<h2>6. Probabilistic database：x-tuple（slide 13）</h2>
+<p><b>Assumption</b>：The possible values and their probabilities of an uncertain data item are <b>known</b>。</p>
+<p><b>x-tuple data model</b>：同一個 Tuple ID 可以有幾行，每行係一個可能值同佢嘅 probability。同一個 x-tuple 嘅值係<b>互斥</b>（真實世界只會係其中一個）。</p>
+<table>
+<tr><th>Tuple ID</th><th>Temperature</th><th>Probability</th></tr>
+<tr><td>t1</td><td>20</td><td>0.6</td></tr>
+<tr><td>t1</td><td>19</td><td>0.4</td></tr>
+<tr><td>t2</td><td>17</td><td>0.5</td></tr>
+<tr><td>t2</td><td>18</td><td>0.5</td></tr>
+</table>
+<p>Q: What is the maximum temperature? 答案唔再係一個數，而係：</p>
+<table>
+<tr><th>Maximum Temperature</th><th>Probability</th></tr>
+<tr><td>20</td><td>0.6</td></tr>
+<tr><td>19</td><td>0.4</td></tr>
+</table>
+<div class="box exam"><span class="label">⭐ The result is also probabilistic</span><p>Input 係 probabilistic，query result 亦都係 probabilistic（一組「答案 + probability」）。</p></div>
+
+<h2>7. Possible World Semantics（slides 14–18）</h2>
+<p><b>Possible world</b>：A possible instance of the uncertain data，即係「每個 x-tuple 揀定一個值」之後得出嘅一個普通（確定）database。如果某個 x-tuple 嘅 probabilities 加埋少過 1，佢亦可以「唔存在」（見 slide 23：speed 例子有 \(3 \times 2 = 6\) 個 worlds，唔係 4 個）。</p>
+<table>
+<tr><th>Possible World</th><th>t1</th><th>t2</th></tr>
+<tr><td>1</td><td>20</td><td>17</td></tr>
+<tr><td>2</td><td>19</td><td>17</td></tr>
+<tr><td>3</td><td>20</td><td>18</td></tr>
+<tr><td>4</td><td>19</td><td>18</td></tr>
+</table>
+<div class="box exam"><span class="label">⭐ Possible world probability（slide 15）</span>
+<p><b>Assumption</b>：The tuple values of different records are <b>independent events</b>，所以可以相乘：</p>
+<div class="formula">$$\Pr(\text{PW}_1) = \Pr(t_1 = 20) \times \Pr(t_2 = 17) = 0.6 \times 0.5 = 0.3$$</div>
+<p>喺 Possible World 1，the maximum is 20。</p>
+</div>
+<p><b>計算步驟</b>（slide 16）：喺每個 possible world 行一次普通 query，再將相同結果嘅 probability 加埋：</p>
+<table>
+<tr><th>Possible World</th><th>Probability</th><th>Maximum</th></tr>
+<tr><td>1 (20, 17)</td><td>\(0.6 \times 0.5 = 0.3\)</td><td>20</td></tr>
+<tr><td>2 (19, 17)</td><td>\(0.4 \times 0.5 = 0.2\)</td><td>19</td></tr>
+<tr><td>3 (20, 18)</td><td>\(0.6 \times 0.5 = 0.3\)</td><td>20</td></tr>
+<tr><td>4 (19, 18)</td><td>\(0.4 \times 0.5 = 0.2\)</td><td>19</td></tr>
+</table>
+<p>Final result：\(\Pr(\max = 20) = 0.3 + 0.3 = 0.6\)，\(\Pr(\max = 19) = 0.2 + 0.2 = 0.4\)。所有 possible worlds 嘅 probability 加埋一定 ＝ 1，可以用嚟 check。</p>
+
+<h3>課堂練習（slides 17–18）</h3>
+<table>
+<tr><th>Tuple ID</th><th>Temperature</th><th>Probability</th></tr>
+<tr><td>t1</td><td>20</td><td>0.6</td></tr>
+<tr><td>t1</td><td>19</td><td>0.4</td></tr>
+<tr><td>t2</td><td>21</td><td>0.7</td></tr>
+<tr><td>t2</td><td>18</td><td>0.3</td></tr>
+</table>
+<div class="box exam"><span class="label">⭐ 答案（slide 18）</span>
+<table>
+<tr><th>Possible World</th><th>Probability</th><th>Maximum</th></tr>
+<tr><td>(20, 21)</td><td>\(0.6 \times 0.7 = 0.42\)</td><td>21</td></tr>
+<tr><td>(19, 21)</td><td>\(0.4 \times 0.7 = 0.28\)</td><td>21</td></tr>
+<tr><td>(20, 18)</td><td>\(0.6 \times 0.3 = 0.18\)</td><td>20</td></tr>
+<tr><td>(19, 18)</td><td>\(0.4 \times 0.3 = 0.12\)</td><td>19</td></tr>
+</table>
+<p>Maximum：<b>21 → 0.7</b>（0.42 + 0.28）、<b>20 → 0.18</b>、<b>19 → 0.12</b>。合計 1。</p>
+</div>
+<div class="box tip"><span class="label">💡 快捷睇法</span><p>t2 = 21 嗰陣，無論 t1 係乜，max 都係 21，所以 \(\Pr(\max = 21) = \Pr(t_2 = 21) = 0.7\)，唔使逐個 world 計。呢個就係第 9 節「group possible worlds with the same result efficiently」嘅雛形。</p></div>
+
+<h2>8. 對 uncertain data management 嘅 concerns（slides 19–20）</h2>
+<ul>
+<li><b>Implement the theory yourself</b>：<b>No existing commercial system is available</b>（冇現成 DBMS 支援，要自己寫）。</li>
+<li><b>Data model weakness</b>：different records have to be <b>independent</b> so that the possible world semantics make sense（slide 原文）。準確講：independence 係「將每個 tuple 嘅 marginal probabilities 相乘」嗰個計法需要嘅；如果知道 dependent records 嘅 joint distribution，一樣可以用 possible worlds 計（見下面 Alice / Bob 例子）。</li>
+</ul>
+<p>Slide 19 例子：</p>
+<table>
+<tr><th>Tuple ID</th><th>Player</th><th>Rank</th><th>Probability</th></tr>
+<tr><td>t1</td><td>Alice</td><td>1</td><td>0.6</td></tr>
+<tr><td>t1</td><td>Alice</td><td>2</td><td>0.4</td></tr>
+<tr><td>t2</td><td>Bob</td><td>1</td><td>0.4</td></tr>
+<tr><td>t2</td><td>Bob</td><td>2</td><td>0.6</td></tr>
+</table>
+<div class="box exam"><span class="label">⭐ Does this possible world make sense?</span><p>Possible world「Alice: rank 1, Bob: rank 1」唔合理：排名唔容許並列（no ties，slide 隱含嘅假設），所以兩個人唔可以同時第一。但 x-tuple model 假設 independent，會畀佢 probability \(0.6 \times 0.4 = 0.24\)。Rank 之間本身有 dependency（一個係 1，另一個就一定係 2），所以呢類 data 唔適合用 <b>independent x-tuple</b> 表示。問題出喺 independence 假設，唔係 possible world semantics 本身：如果直接畀 joint probability，例如 (Alice 1, Bob 2) 0.6、(Alice 2, Bob 1) 0.4，一樣可以喺呢兩個 worlds 上面計 query。</p></div>
+
+<h3>Processing strategy（slide 20）</h3>
+<ul>
+<li>Processing query on uncertain data is <b>not straight-forward</b>。</li>
+<li><b>Enumerating all the possible worlds is not an efficient option</b>；exhaustive search is not possible：</li>
+</ul>
+<div class="box exam"><span class="label">⭐ Possible worlds 數目</span>
+<p>\(n\) 個 tuples，每個 tuple 一定存在、independently 取 \(m\) 個 possible values 之一（所有組合都可能）：</p>
+<div class="formula">$$\text{Number of possible worlds} = m^n$$</div>
+<p>例如 \(m = 2, n = 100\)：\(2^{100} \approx 1.27 \times 10^{30}\) 個 worlds，計唔完。（如果 tuple 有機會唔存在，每個 tuple 就多一個「不存在」選擇：例如 slide 23 兩個 tuple 各列 2 個值，但有 \(3 \times 2 = 6\) 個 worlds，唔係 \(2^2 = 4\)。）所以 <b>require customized algorithms to "smartly" save computation efforts</b>。</p>
+</div>
+<p>Self-study：Cheng et al. 關於 uncertain data range search 嘅 paper（TODS 2007，連結見 slide 20）。</p>
+
+<h2>9. Example query：揾 maximum（slides 21–22）</h2>
+<p>Query：find the (possible) maximum value(s) on uncertain data (with their associated probabilities)。</p>
+<p><b>The key is to group possible worlds with the same result efficiently</b>：唔逐個 world 計，而係直接計「max ＝ \(v\)」嗰組 worlds 嘅總 probability。</p>
+<p>Slide 22 嘅做法：先 <b>order by temperature in descending order</b>：</p>
+<table>
+<tr><th>Tuple ID</th><th>Temperature</th><th>Probability</th></tr>
+<tr><td>t2</td><td>21</td><td>0.7</td></tr>
+<tr><td>t1</td><td>20</td><td>0.4</td></tr>
+<tr><td>t4</td><td>20</td><td>0.5</td></tr>
+<tr><td>t2</td><td>19</td><td>0.3</td></tr>
+<tr><td>…</td><td>…</td><td>…</td></tr>
+</table>
+<div class="box exam"><span class="label">⭐ Pruning</span><p><b>The minimum of t2 is 19. So, values below 19 can never be the maximum.</b> t2 嘅 probabilities 加埋係 1（即係 t2 喺每個 world 都存在），而佢最細都有 19，所以任何 world 嘅 max 都 \(\ge 19\)；如果 t2 有機會唔存在，就唔可以咁 prune。排序後，<b>strictly 低過 19</b> 嘅值唔使再當做 candidate max；但其他同樣係 19 嘅 entries 仍然屬於「max ＝ 19」呢組，而低過 19 嘅值嘅 probability 仍然要計入（例如 t2 ＝ 19、另一個 tuple ＝ 18 嗰個 world，max 係 19）。即係 prune 嘅係 candidates，唔係 probability mass。</p></div>
+<div class="box tip"><span class="label">💡 點樣 group（補充，slide 以外）</span><p>喺 independence 假設下，可以用：</p>
+<div class="formula">$$\Pr(\max = v) = \prod_{i} \Pr(t_i \text{ absent or } t_i \le v) - \prod_{i} \Pr(t_i \text{ absent or } t_i &lt; v)$$</div>
+<p>每個 factor 要包埋 tuple 唔存在嘅 probability（唔存在嘅 tuple 唔會贏 \(v\)）。只加 table 上列出嘅值，就會漏咗 absent 嘅 worlds：下一節 speed 例子用錯法會得 \(\Pr(\max = 61) = 0.9 - 0.9 \times 0.5 = 0.45\)，正確係 \((0.1 + 0.9) \times 1 - 1 \times 0.5 = 0.5\)。</p>
+<p><b>Empty world</b>：如果每個 tuple 都可能唔存在，就會有一個「冇 rows」嘅 world，佢嘅 probability ＝ \(\prod_i \Pr(t_i \text{ absent})\)，MAX 喺嗰度冇數值（SQL <code>MAX</code> 會返 <code>NULL</code>）。所以所有數值 max 嘅 probabilities 加埋只係 \(1 - \prod_i \Pr(t_i \text{ absent})\)，要另外列一個「NULL / 冇結果」outcome 先夠 1。上面幾個例子避開咗呢個情況：slide 18 同 slide 22 嘅 t2、speed 例子嘅 t2 都一定存在，所以唔會有 empty world。</p>
+<p>「全部 \(\le v\)」減「全部 \(&lt; v\)」＝「全部 \(\le v\) 而且最少一個 ＝ \(v\)」，連 tie（例如 t1、t4 都係 20）都處理到。用 slide 18 驗證：\(\Pr(\max = 20) = (1 \times 0.3) - (0.4 \times 0.3) = 0.18\) ✓。因為 slide 22 個 table 未列晒（"…"），呢度唔計佢嘅最終答案。</p></div>
+
+<h2>10. x-tuple 嘅 non-existence（slide 23）</h2>
+<p><b>Sometimes, the uncertain data may mean the record may not exist.</b> 例子：Car overspeed records</p>
+<table>
+<tr><th>Tuple ID</th><th>Speed</th><th>Probability</th></tr>
+<tr><td>t1</td><td>57</td><td>0.6</td></tr>
+<tr><td>t1</td><td>56</td><td>0.3</td></tr>
+<tr><td>t2</td><td>61</td><td>0.5</td></tr>
+<tr><td>t2</td><td>60</td><td>0.5</td></tr>
+</table>
+<p>t1 嘅 probabilities 加埋得 0.9，所以有 <b>probability of 0.1 that t1 does not exist</b>。即係 a possible world may contain only {t2}。</p>
+<ul>
+<li>Possible worlds：t1 有 3 種（57 / 56 / 不存在）× t2 有 2 種 ＝ 6 個。例如 \(\Pr(\{t_2 = 61\}) = 0.1 \times 0.5 = 0.05\)。</li>
+<li>Q: why does it happen in real-life? 例如 speed camera 誤讀（車牌錯、雷達反射錯），呢筆 overspeed record 可能根本唔應該存在。</li>
+</ul>
+<div class="box warn"><span class="label">⚠️ 留意</span><p>計 possible worlds 時唔好漏「不存在」呢個選項：一個 x-tuple 嘅 probability 加埋 \(&lt; 1\)，差額就係 non-existence probability。</p></div>
+
+<h2>11. Data analytics on uncertain data：frequent itemset mining（slides 24–28）</h2>
+<p>用 association rule mining / frequent itemset mining 做例子，示範 processing 會變得幾難。Self-study：KDD 2010 paper（連結見 slide 24）。</p>
+<h3>Data model（slides 25–26）</h3>
+<p><b>A tuple either exists or does not exist</b>（already simplify the problem a lot：每筆 record 只有「存在 / 唔存在」，唔係多個值揀一個）。Figure 1：A probabilistic database example：</p>
+<table>
+<tr><th>ID</th><th>location</th><th>time</th><th>speed</th><th>traffic</th><th>weather</th><th>prob.</th></tr>
+<tr><td>\(t_1\)</td><td>x</td><td>8-9pm</td><td>30-40</td><td>high</td><td>Rain</td><td>0.1</td></tr>
+<tr><td>\(t_2\)</td><td>x</td><td>7-8am</td><td>80-90</td><td>low</td><td>null</td><td>1.0</td></tr>
+<tr><td>\(t_3\)</td><td>x</td><td>8-9pm</td><td>80-90</td><td>low</td><td>Foggy</td><td>0.5</td></tr>
+<tr><td>\(t_4\)</td><td>x</td><td>8-9pm</td><td>30-40</td><td>high</td><td>Rain</td><td>0.2</td></tr>
+<tr><td>\(t_5\)</td><td>y</td><td>2-3pm</td><td>50-60</td><td>low</td><td>Sunny</td><td>1.0</td></tr>
+</table>
+<p>Slide 26：<b>As a researcher, you need to think about whether their setting makes sense and is applicable to your use case.</b>（開放題：自己諗呢個 model 啱唔啱你嘅應用。）</p>
+
+<h3>Sample application（slide 27）</h3>
+<ul>
+<li>Automatic traffic camera that captures traffic violation events, e.g., red-light running。</li>
+<li>Due to the nature of the sensors, weather condition etc., <b>the readings may be wrong</b>。</li>
+<li>The system has a <b>confidence (probability) that the record is correct</b> → 就係上面嘅 prob. 欄。</li>
+<li>Association rule 例如 <b>location x, Rain \(\Rightarrow\) 8-9pm</b>。In layman's terms：When it is raining at location x, there are more drivers (also in terms of percentage) violating traffic rules（喺 8-9pm）。</li>
+<li>嚴格嚟講，呢條 rule 量度嘅係：喺 location x 落雨時記錄到嘅 violation 之中，有幾大比例發生喺 8-9pm（即 confidence）。Data 只有 violation records，冇守規矩嘅司機，亦冇其他時段做比較，所以佢本身證明唔到「多咗司機犯規」。</li>
+</ul>
+
+<h3>Association rule definition（no uncertainty version，slide 28）</h3>
+<div class="box exam"><span class="label">⭐ Support 同 Confidence</span>
+<ul>
+<li><b>Support</b> (of an itemset)：how often the itemset appears in the database (in percentage)。</li>
+<li><b>Confidence</b> (of an association rule \(X \Rightarrow Y\))：how likely \(Y\) is in the record when \(X\) is in the record。</li>
+</ul>
+<div class="formula">$$\text{Confidence}(X \Rightarrow Y) = \frac{\text{Support}(X \cup Y)}{\text{Support}(X)}$$</div>
+</div>
+<table>
+<tr><th>Transaction ID</th><th>Items</th></tr>
+<tr><td>T1</td><td>A, B, C</td></tr>
+<tr><td>T2</td><td>B, C, D, E</td></tr>
+<tr><td>T3</td><td>B, C, D</td></tr>
+<tr><td>T4</td><td>A, B, F</td></tr>
+<tr><td>T5</td><td>C, D, F</td></tr>
+</table>
+<ul>
+<li>Support of BC：T1、T2、T3 → 3 / 5 = 60%。</li>
+<li>Support of BCD：T2、T3 → 2 / 5 = 40%。</li>
+<li>Confidence of BC \(\Rightarrow\) D ＝ Support of BCD / Support of BC ＝ 2 / 3（或 40% / 60%）＝ 66.67%。</li>
+</ul>
+<div class="box link"><span class="label">🔗 跨科連繫</span><p>Support、confidence、frequent itemset 同 Apriori 喺 COM6004 <a href="COM6004-ch6.html">Chapter 6 Association Analysis</a> 有詳細講解（嗰邊係考試範圍）。今課重點係：加入 uncertainty 之後，support 唔再係一個數。</p></div>
+
+<h2>12. Challenge：uncertain data 上數 support（slides 29–30）</h2>
+<p>Slide 29 嘅 database（每筆 transaction 有 existence probability）：</p>
+<table>
+<tr><th>ID</th><th>set of items</th><th>prob.</th></tr>
+<tr><td>\(T_1\)</td><td>{a, c, e, g, i}</td><td>0.6</td></tr>
+<tr><td>\(T_2\)</td><td>{a, c, f, h}</td><td>0.5</td></tr>
+<tr><td>\(T_3\)</td><td>{a, d, e, g, j}</td><td>0.7</td></tr>
+<tr><td>\(T_4\)</td><td>{b, d, f, h, i}</td><td>1.0</td></tr>
+</table>
+<p>假設：各 transaction 存唔存在係 <b>independent events</b>（所以可以將 probabilities 相乘；如果 transactions 之間有 dependency，單靠呢啲 marginal probabilities 計唔到 count distribution）。Item "a" 出現喺 \(T_1, T_2, T_3\)；\(T_4\) 冇 a。所以 COUNT("a") 係一個 random variable，值可以係 0、1、2、3：</p>
+<div class="box exam"><span class="label">⭐ Count of item "a"（slide 29）</span>
+<div class="formula">$$\Pr(\text{COUNT}(a)=0) = 0.4 \times 0.5 \times 0.3 \times 1 = 0.06$$</div>
+<p>（slide 將 \(T_4\) 寫成 \(\times 1\)：\(T_4\) 冇 a，存唔存在都唔影響 count。）</p>
+<div class="formula">$$\begin{aligned}\Pr(\text{COUNT}(a)=1) &amp;= \Pr(T_1 \text{ only}) + \Pr(T_2 \text{ only}) + \Pr(T_3 \text{ only})\\ &amp;= 0.6 \times 0.5 \times 0.3 + 0.5 \times 0.4 \times 0.3 + 0.7 \times 0.4 \times 0.5\\ &amp;= 0.09 + 0.06 + 0.14 = 0.29\end{aligned}$$</div>
+<p>Slide 個 bar chart：COUNT ＝ 0 → <b>0.06</b>、1 → <b>0.29</b>、2 → <b>0.44</b>、3 → <b>0.21</b>。</p>
+</div>
+<p>自己驗證 2 同 3：</p>
+<ul>
+<li>\(\Pr(\text{COUNT}=3) = 0.6 \times 0.5 \times 0.7 = 0.21\)</li>
+<li>\(\Pr(\text{COUNT}=2) = \underbrace{0.6 \times 0.5 \times 0.3}_{T_1T_2} + \underbrace{0.6 \times 0.7 \times 0.5}_{T_1T_3} + \underbrace{0.5 \times 0.7 \times 0.4}_{T_2T_3} = 0.09 + 0.21 + 0.14 = 0.44\)</li>
+<li>Check：0.06 + 0.29 + 0.44 + 0.21 = 1 ✓</li>
+</ul>
+<div class="box tip"><span class="label">💡 直覺</span><p>Expected count ＝ 0.6 + 0.5 + 0.7 = 1.8（亦 ＝ \(0 \times 0.06 + 1 \times 0.29 + 2 \times 0.44 + 3 \times 0.21\)）。但「frequent」要知道 \(\Pr(\text{COUNT} \ge \text{minsup})\)，單靠 expected value 唔夠。要判斷一個固定 cutoff，其實只需要 tail probability \(\Pr(\text{COUNT} \ge \text{minsup})\)：dynamic programming 可以將 \(\ge \text{minsup}\) 嘅 counts 併做一格，唔使知每個 count 各自嘅 probability；想知成個 distribution（例如上面 slide 29 嘅 bar chart）先要逐個 count 計。</p><p>用 <b>probabilistic frequent itemset</b> 呢個定義（即係用 count distribution 嘅 tail probability）去判斷一個 itemset 係咪 frequent，需要兩個 threshold：(1) <b>minsup</b>，要由百分比換成 count。呢度用嘅係<b>固定 count threshold</b>：以 input 嘅 4 筆 records 計，minsup 50% → COUNT \(\ge 2\)；(2) 一個 <b>minimum probability</b>（例如 0.6）。呢度 \(\Pr(\text{COUNT} \ge 2) = 0.44 + 0.21 = 0.65 \ge 0.6\)，所以 "a" 算 frequent；如果 minimum probability 定 0.7，就唔算。（兩個 threshold 嘅數值只係示意，slide 冇畀。）另一個常見定義係 <b>expected support</b>：只用一個 threshold，比較 expected count，唔使 minimum probability。兩個定義可以有唔同答案：同一個 "a"，expected count ＝ 1.8，用 expected-count cutoff 2 就<b>唔算</b> frequent，但用上面嘅 probabilistic 定義就算。所以要講清楚用緊邊個定義。注意：如果改為用每個 possible world 入面實際存在嘅 transactions 做分母，結果會唔同：T4 一定存在，只要 T1–T3 有 1 筆存在，support 已經係 \(1/2\)，所以 \(\Pr(\text{support} \ge 50\%) = 1 - 0.06 = 0.94\)，唔係 0.65。用邊個定義要講清楚。</p></div>
+
+<div class="box exam"><span class="label">⭐ Q: What is the complexity?（slide 30）</span>
+<div class="formula">$$O(2^n)$$</div>
+<p>\(n\) ＝ number of records in the database：最壞情況下（全部 \(n\) 筆都 independently 可能唔存在），每筆 record 都有「存在 / 唔存在」兩種可能，brute force 要逐個組合列出，即 \(2^n\) 個 worlds。一定存在嘅 record 冇得揀，唔會令數目加倍（例如上面 \(T_4\)：4 筆 records 只有 \(2^3 = 8\) 個 worlds）。Hint：試 \(n = 100\)：\(2^{100} \approx 1.27 \times 10^{30}\)；\(n = 10{,}000\) 或 1,000,000 計數機都 overflow。<b>This is not going to work.</b></p>
+</div>
+<div class="box note"><span class="label">📎 補充（slide 以外）</span><p>實際上可以用 dynamic programming 逐筆 record 更新 count distribution（加一筆 record：\(\Pr_{new}(c) = p \cdot \Pr_{old}(c-1) + (1-p) \cdot \Pr_{old}(c)\)），複雜度降到 \(O(n^2)\)。呢個就係 slide 20 所講「customized algorithms」嘅一個例子；細節屬 self-study paper 內容。</p></div>
+<pre><code># 驗證 slide 29（純 Python，可直接執行）
+from itertools import product
+p = [0.6, 0.5, 0.7]          # T1, T2, T3 含 "a"；T4 冇 a
+dist = [0.0] * 4
+for world in product([0, 1], repeat=len(p)):        # 2^n 個 possible worlds（每個再行 n 步 → runtime Θ(n·2^n)）
+    pr = 1.0
+    for exists, pi in zip(world, p):
+        pr *= pi if exists else 1 - pi
+    dist[sum(world)] += pr
+print([round(x, 2) for x in dist])   # [0.06, 0.29, 0.44, 0.21]</code></pre>
+<p>Slide 嘅 \(O(2^n)\) 講嘅係 possible worlds 數目；上面呢段 code 每個 world 仲要逐筆 record 計 probability 同 <code>sum(world)</code>，所以實際 runtime 係 \(\Theta(n \cdot 2^n)\)。兩者都係 exponential。</p>
+
+<h2>13. Continuous uncertain data（slide 31）</h2>
+<ul>
+<li>The values of the tuple may be a <b>continuous region</b>, e.g., GPS locations。</li>
+<li>The values and probabilities are represented as <b>probability density functions (PDF)</b>。</li>
+<li>The concept of <b>possible world semantics still applies</b>。</li>
+<li>Use <b>integration instead of simple summing</b>。</li>
+</ul>
+<p>例如一個 sensor 讀數 \(X\) 喺 [18, 22] uniform，PDF \(f(x) = 1/4\)，咁 \(\Pr(X &gt; 21) = \int_{21}^{22} \tfrac{1}{4}\,dx = 0.25\)。Discrete 版嘅 \(\sum\) 換成 \(\int\)。</p>
+<div class="box link"><span class="label">🔗 跨科連繫</span><p>Continuous random variable 嘅 PDF 同用 integration 求 probability 喺 COM6005 <a href="COM6005-m2a.html">Module 2A</a> 有講。</p></div>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 列出 uncertainty 嘅三個來源，各舉一個例子。</summary><p>(1) Data quality problem：data provider 畀嘅 data 有假 0 / 空格；(2) Privacy concern：k-anonymity 將 age 變 &lt; 50、differential privacy 加 noise；(3) Natural uncertain data：sensor（temperature、wind speed）同 GPS location，exact value cannot be confirmed。</p></details>
+<details class="q"><summary>Q2. 序列 [5, NaN, NaN, 11]：分別用 forward fill、back fill、linear interpolation 填。</summary><p>Forward fill：[5, 5, 5, 11]；Back fill：[5, 11, 11, 11]；Linear interpolation：每步加 (11 − 5) / 3 = 2 → [5, 7, 9, 11]。</p></details>
+<details class="q"><summary>Q3. 咩係 quasi-identifier？k-anonymity 嘅 principle 同 technique 係乜？</summary><p>Quasi-identifier：唔係明確 identifier，但單獨或者組合起嚟（通常係組合，例如 Date of Birth + Gender + Zip Code）may identify a person，可以同外部 data（voter list）join 返出身份。k-anonymity principle：each record is indistinguishable from at least \(k-1\) other records with respect to quasi-identifier。Technique：generalization（例如 age → &lt; 50、zip → 346**）。</p></details>
+<details class="q"><summary>Q4. Differential privacy 嘅 principle 係乜？點解系統答「有 diabetes 嘅人數」時要加 noise？</summary><p>Principle：the output of a database query does not significantly change when any single individual's data is added or removed。準確講係 noisy output 嘅 <b>probability distribution</b> 只係輕微改變：單次答案可以啱好等於真數，亦可以差好遠，系統唔係「故意答錯」，而係每次都加 random noise。Technique：add random noise (following certain distribution) to query results。如果答案準確，攻擊者可以問兩條只差一個人嘅 query 再相減，得出嗰個人有冇病；noise 掩蓋咗單一個人嘅影響。呢個係<b>單次 release</b> 嘅 guarantee。（補充，slide 以外）如果系統重複回答，每次加新 noise，攻擊者可以問同一條 query 好多次再取平均，noise 會慢慢抵銷：privacy loss 會隨住 releases <b>累積</b>（composition）。所以實際系統要為所有 queries 設一個共用嘅 <b>privacy budget</b>，用完就唔再答，而唔係逐條 query 各自 calibrate。</p></details>
+<details class="q"><summary>Q5. x-tuple：t1 = {30: 0.5, 28: 0.5}，t2 = {29: 0.8, 31: 0.2}，兩個 tuple independent。列出所有 possible worlds 同 probability，求 MAX 嘅 probabilistic result。</summary><p>(30, 29)：0.4，max 30；(28, 29)：0.4，max 29；(30, 31)：0.1，max 31；(28, 31)：0.1，max 31。結果：31 → 0.2、30 → 0.4、29 → 0.4（合計 1）。快捷：\(\Pr(\max = 31) = \Pr(t_2 = 31) = 0.2\)。</p></details>
+<details class="q"><summary>Q6. 點解 possible world probability 可以直接相乘？舉一個呢個假設唔成立嘅例子。</summary><p>因為 x-tuple model 假設 tuple values of different records are independent events。唔成立例子（slide 19）：Alice 同 Bob 嘅 rank：Alice rank 1 (0.6) / 2 (0.4)，Bob rank 1 (0.4) / 2 (0.6)。相乘會畀「兩人都 rank 1」\(0.6 \times 0.4 = 0.24\)，但排名冇並列（no ties）嘅話現實不可能，因為 rank 之間有 dependency。</p></details>
+<details class="q"><summary>Q7. 一個 probabilistic table 有 50 個 tuples，每個 tuple 一定存在、independently 取 3 個 possible values 之一（所有組合都可能），有幾多個 possible worlds？點解唔用 enumeration？</summary><p>\(m^n = 3^{50} \approx 7.2 \times 10^{23}\)。數目隨 \(n\) 指數增長，exhaustive search is not possible，要用 customized algorithms（例如 group 相同結果嘅 worlds、sort + pruning）去 smartly save computation。</p></details>
+<details class="q"><summary>Q8. Slide 23：t1 = {57: 0.6, 56: 0.3}，t2 = {61: 0.5, 60: 0.5}，兩個 tuple independent。t1 唔存在嘅 probability？有幾多個 possible worlds？Possible world {t2 = 60} 嘅 probability？</summary><p>t1 不存在 ＝ 1 − 0.6 − 0.3 = 0.1。Possible worlds：3 × 2 = 6。\(\Pr(\{t_2 = 60\}) = 0.1 \times 0.5 = 0.05\)。現實例子：speed camera 誤讀，呢筆 overspeed record 可能根本唔存在。</p></details>
+<details class="q"><summary>Q9. 用 slide 29 嘅 database（\(T_1\) 0.6、\(T_2\) 0.5、\(T_3\) 0.7 含 a；\(T_4\) 1.0 冇 a；各 transaction independent），計 \(\Pr(\text{COUNT}(a) \ge 2)\)。Naive 方法要列出幾多個 possible worlds？上面嗰段 code 嘅 runtime 係乜？</summary><p>\(\Pr(\text{COUNT}=2) = 0.09 + 0.21 + 0.14 = 0.44\)；\(\Pr(\text{COUNT}=3) = 0.6 \times 0.5 \times 0.7 = 0.21\)；所以 \(\Pr(\ge 2) = 0.65\)（亦 ＝ 1 − 0.06 − 0.29）。Naive：列出每筆 record 存在 / 唔存在嘅所有組合，最壞情況（全部 \(n\) 筆都可能唔存在）係 \(2^n\) 個 possible worlds（slide 嘅 \(O(2^n)\)）。呢個例子 \(T_4\) 一定存在，只有 \(T_1\)–\(T_3\) 有兩種狀態，所以實際係 \(2^3 = 8\) 個 worlds，唔係 16；上面段 code 每個 world 再掃 \(n\) 筆 records，所以 runtime 係 \(\Theta(n \cdot 2^n)\)。</p></details>
+<details class="q"><summary>Q10. Certain database：T1 {A, B, C}、T2 {B, C, D, E}、T3 {B, C, D}、T4 {A, B, F}、T5 {C, D, F}。求 Support(CD) 同 Confidence(C \(\Rightarrow\) D)。</summary><p>CD 出現喺 T2、T3、T5 → 3 / 5 = 60%。C 出現喺 T1、T2、T3、T5 → 4 / 5 = 80%。Confidence ＝ 60% / 80% = 75%。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ Week 11 一頁總結</span><ul>
+<li><b>Sources of uncertainty</b>：data quality problem、privacy concern、natural uncertain data（sensor、GPS；SA before 2000）。</li>
+<li><b>Missing data</b>：假 0 / 空格；<code>fillna</code>（constant）、<code>ffill()</code>（forward fill）、<code>bfill()</code>（back fill）、<code>interpolate()</code>。</li>
+<li><b>Data cleaning / cleansing</b>：identify + fix inconsistent / missing data；多 source 對比（Binance / CoinMarketCap / Coinbase）、Mechanical Turk / SageMaker Ground Truth；<b>incurs a cost</b>；<b>not all uncertainty can be removed</b>。</li>
+<li><b>Quasi-identifier</b>：DOB + Gender + Zip 組合可認人（Sweeney）。</li>
+<li><b>k-anonymity</b>：每筆同最少 \(k-1\) 筆 indistinguishable（按 quasi-identifier）；technique ＝ generalization。</li>
+<li><b>Differential privacy</b>（Dwork）：加 / 減一個人，noisy output 嘅 <b>probability distribution</b> 唔會 significantly change（單次答案可以差好遠）；technique ＝ random noise（follow 某 distribution）。</li>
+<li><b>GPS 例子</b>：唔好畀單一 prediction，要 give different potential answers（+ probability）。</li>
+<li><b>x-tuple</b>：同一 Tuple ID 多個互斥值 + probability（假設已知）；probability 加埋 &lt; 1 ＝ 可能不存在。</li>
+<li><b>Possible world</b> ＝ 每個 tuple 揀定一個值，或者（probabilities 加埋 &lt; 1 嗰陣）唔存在；\(\Pr(\text{PW}) = \prod_i (\text{tuple } i \text{ 喺呢個 world 嘅 outcome 嘅 probability})\)，即存在取 \(\Pr(t_i = v_i)\)、唔存在取 \(1 - \sum_v \Pr(t_i = v)\)（假設 independent；例：speed 例子 \(\Pr(\{t_2 = 61\}) = 0.1 \times 0.5\)）；query 喺每個 world 行，相同結果嘅 probability 相加。Result is also probabilistic。</li>
+<li>例題：{20: 0.6, 19: 0.4} + {17: 0.5, 18: 0.5} → max 20: 0.6、19: 0.4；{20: 0.6, 19: 0.4} + {21: 0.7, 18: 0.3} → 21: 0.7、20: 0.18、19: 0.12。</li>
+<li><b>Concerns</b>：冇 commercial system、要 independence（Alice / Bob 同時 rank 1 唔合理）、\(m^n\) possible worlds → customized algorithms。</li>
+<li><b>MAX query</b>：group 相同結果嘅 worlds；descending sort；如果某 tuple 喺每個 world 都存在（probabilities 加埋 ＝ 1），低過佢最細值嘅值永遠唔會係 max（pruning）。</li>
+<li><b>Uncertain FIM</b>：tuple exists or not（traffic camera, prob. ＝ confidence record 正確）；support 變 distribution：COUNT(a) ＝ 0: 0.06、1: 0.29、2: 0.44、3: 0.21；naive \(O(2^n)\)。</li>
+<li>Support ＝ itemset 出現比例；Confidence(\(X \Rightarrow Y\)) ＝ Support(\(X \cup Y\)) / Support(\(X\))，例如 BC \(\Rightarrow\) D ＝ 2/3。</li>
+<li><b>Continuous</b>：PDF；possible world semantics 照用；integration 代替 summing。</li>
+</ul></div>
+
+<nav class="pager">
+  <a href="COM6002-w10.html">← Week 10 Distributed Storage</a>
+  <a href="COM6002-exam.html">Exam Revision →</a>
+</nav>
+</main>
+</div>
+</body>
+</html>

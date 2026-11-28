@@ -10180,6 +10180,506 @@
     "deck": "COM6002_Lecture_10"
   },
   {
+    "id": "a8b03b8df28a",
+    "front": "What are the three sources of uncertain data covered in the lecture?",
+    "back": "Data quality problems, privacy concerns, and naturally uncertain data such as sensor readings and GPS locations.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "e95707c9ea11",
+    "front": "In data bought from a provider, why can a value of 0 be a data quality problem?",
+    "back": "It may not be a real 0: a missing value can be stored as 0, or the field can simply be empty.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "2f531f312bd6",
+    "front": "Which pandas method fills empty values with default values?",
+    "back": "`DataFrame.fillna()`.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "9d2f35dedeb8",
+    "front": "What are the four filling strategies for missing data?",
+    "back": "Fill with constant values, back fill, forward fill and interpolation.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "2c4d2d66289c",
+    "front": "What does forward fill do?",
+    "back": "It fills a missing value with the last valid value before it.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "caac16883f53",
+    "front": "What does back fill do?",
+    "back": "It fills a missing value with the next valid value after it.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "06a296e8c6e8",
+    "front": "Which pandas method estimates missing values from the values around them?",
+    "back": "`DataFrame.interpolate()`.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "2ba945bae4f3",
+    "front": "What is data cleaning (data cleansing)?",
+    "back": "The process of identifying and fixing inconsistent and missing data.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "2df973283afb",
+    "front": "What example data cleaning technique does the lecture give?",
+    "back": "Collect and compare data from various sources to confirm the values, e.g. cryptocurrency prices from Binance, CoinMarketCap and Coinbase.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "ed22afa169f2",
+    "front": "Which cloud resources can be used for data cleaning?",
+    "back": "Amazon Mechanical Turk and SageMaker Ground Truth.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "0383c1534d9d",
+    "front": "What are two caveats of data cleaning?",
+    "back": "It incurs a cost, and not all uncertainty can be removed.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "31addd4c0bc4",
+    "front": "What is a quasi-identifier?",
+    "back": "An attribute such as Date of Birth, Gender or Zip Code that is not an explicit identifier but may identify a person even without a name, usually in combination with others, sometimes on its own.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "ceba1e624707",
+    "front": "Who proposed k-anonymity?",
+    "back": "Latanya Sweeney (2002).",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "ee48f3adfb64",
+    "front": "What is the k-anonymity principle?",
+    "back": "Each record is indistinguishable from at least $k-1$ other records with respect to the quasi-identifier.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "b200ac485710",
+    "front": "Which technique is used to achieve k-anonymity?",
+    "back": "Generalisation: replacing quasi-identifier values with less specific ones.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "81305f8fe32f",
+    "front": "Under 2-anonymity, how many other records must share each record's quasi-identifier values?",
+    "back": "At least one ($k-1 = 1$).",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "172c68e78df2",
+    "front": "Who proposed differential privacy?",
+    "back": "Cynthia Dwork (2006).",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "787d4c7704b1",
+    "front": "What is the principle of differential privacy?",
+    "back": "The probability distribution of a query's (noisy) output does not significantly change when any single individual's data is added or removed.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "eed51026f916",
+    "front": "What technique does the lecture use to achieve differential privacy?",
+    "back": "It adds random noise, following a certain distribution, to query results. Noise is one way to meet the guarantee, not part of its definition.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "88c1780ebb8e",
+    "front": "In the diabetes example, why does the query 'With diabetes?' answer 2 when the true count is 3?",
+    "back": "Random noise was added to the result to protect individuals' privacy.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "fc25159fca89",
+    "front": "What is naturally uncertain data?",
+    "back": "Data whose exact value cannot be confirmed, such as sensor readings (temperature, humidity, wind speed) and GPS locations.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "283477cd4f5c",
+    "front": "Why was GPS deliberately inaccurate before 2000?",
+    "back": "Error was added for national security reasons.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "0cb0a419009f",
+    "front": "Given GPS readings at 8:00 and 8:01, why is reporting one predicted position for 8:02 inappropriate?",
+    "back": "The readings themselves carry error, so a single prediction presents an uncertain answer as if it were exact.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "44d72ec09ae0",
+    "front": "What alternative is suggested to giving one predicted location?",
+    "back": "Give different potential answers (several predictions).",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "688c448c669b",
+    "front": "What assumption does a probabilistic database (x-tuple model) make?",
+    "back": "The possible values of an uncertain data item and their probabilities are known.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "b9a8f4c88b4d",
+    "front": "What does an x-tuple store?",
+    "back": "Several alternative values for one tuple ID, each with a probability.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "f60fddb4466d",
+    "front": "What does a query on a probabilistic database return?",
+    "back": "A probabilistic result: possible answers, each with a probability.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "17264e9caf88",
+    "front": "What is a possible world?",
+    "back": "A possible instance of the uncertain data: one choice of value for every tuple, where a tuple whose probabilities sum to less than 1 may also be absent.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "4828831dc575",
+    "front": "What semantics are used to compute a query on uncertain data?",
+    "back": "Possible world semantics: evaluate the query in each possible world, then combine the worlds' probabilities.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "af674283a184",
+    "front": "What assumption lets you compute a possible world's probability by multiplying the tuple probabilities?",
+    "back": "The tuple values of different records are independent events; with dependent records you need their joint distribution instead.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "32e8b9a95c3c",
+    "front": "How is a possible world's probability computed when tuples are independent?",
+    "back": "Multiply one outcome probability per tuple: the chosen value's probability, or the absence probability if the tuple is missing from that world, e.g. $Pr(t1=20) \\times Pr(t2=17) = 0.6 \\times 0.5 = 0.3$; in the speed example $Pr(\\{t2=61\\}) = 0.1 \\times 0.5 = 0.05$.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "2ab3883649fd",
+    "front": "How is the probability of a query answer obtained from possible worlds?",
+    "back": "Sum the probabilities of all possible worlds that give that answer.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "6aaf1f0626c5",
+    "front": "t1 is 20 (0.6) or 19 (0.4); t2 is 21 (0.7) or 18 (0.3), independently. What is the distribution of the maximum?",
+    "back": "21 with 0.7, 20 with 0.18, 19 with 0.12.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "7e83c8c49f65",
+    "front": "Why must uncertain data management usually be implemented yourself?",
+    "back": "No existing commercial system is available.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "cf2486fb7158",
+    "front": "What is the main weakness of the x-tuple data model?",
+    "back": "It assumes different records are independent, which real data may violate; possible world semantics itself could still work given a joint distribution.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "14c23a13690d",
+    "front": "In a ranking with no ties, why is a possible world where Alice and Bob both have rank 1 a problem?",
+    "back": "Ranks are dependent, but the model treats the records as independent, so it generates worlds that cannot happen.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "9e8a502d9f53",
+    "front": "With $n$ tuples that always exist and each independently take one of $m$ values (every combination possible), how many possible worlds are there?",
+    "back": "$m^n$.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "537f30d717ca",
+    "front": "Why can't queries on uncertain data simply enumerate every possible world?",
+    "back": "The number of worlds grows exponentially, so exhaustive search is not possible; customised algorithms are needed.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "7ea7c2a206da",
+    "front": "What is the key to computing a maximum query efficiently on uncertain data?",
+    "back": "Group possible worlds that give the same result efficiently.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "0d2422932d2a",
+    "front": "When finding the maximum, why sort values in descending order?",
+    "back": "Once the minimum value of a tuple that exists in every world is reached, lower values can never be the maximum, so they are skipped as candidates (their probability still counts toward the result).",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "046487498d9f",
+    "front": "What does it mean when an x-tuple's probabilities sum to less than 1?",
+    "back": "The record may not exist; e.g. probabilities 0.6 and 0.3 leave 0.1 that the tuple is absent.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "34efe4c93fc4",
+    "front": "What real-life example illustrates a record that may not exist?",
+    "back": "Car overspeed records: the detected event may not have happened.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "98a44d600cac",
+    "front": "What data model does the uncertain frequent itemset mining paper use?",
+    "back": "Each tuple either exists or does not exist with some probability.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "ea70155d149e",
+    "front": "What is the sample application in the uncertain association rule paper?",
+    "back": "Automatic traffic cameras capturing violations such as red-light running, where each record has a confidence (probability) of being correct.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "897a887b2ec2",
+    "front": "What is the support of an itemset?",
+    "back": "How often the itemset appears in the database (as a percentage).",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "945e32c46b03",
+    "front": "What is the confidence of an association rule $X \\Rightarrow Y$?",
+    "back": "How likely Y is in a record when X is in it: $\\frac{support(X \\cup Y)}{support(X)}$.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "c1393695e1ce",
+    "front": "Why is counting support hard on uncertain data?",
+    "back": "The count is itself a random variable, so support becomes a probability distribution (or, for one cutoff, a tail probability) rather than one number. Brute force sums over every combination of which records exist, which is exponential; smarter algorithms such as dynamic programming avoid that.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "d942f8754266",
+    "front": "What is the complexity of computing support counts by enumeration on uncertain data?",
+    "back": "Each independently optional record doubles the number of possible worlds, so $n$ optional records give $2^n$ worlds in the worst case, the slide's $O(2^n)$ (records that always exist add no choice); a simple implementation that scans all $n$ records in each world takes $\\Theta(n \\cdot 2^n)$. Either way it is exponential and infeasible.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "792ed2efa5b0",
+    "front": "How are continuous uncertain values (such as GPS locations) represented?",
+    "back": "As probability density functions (PDFs) over a region.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
+    "id": "6934c394a82d",
+    "front": "How does possible world semantics change for continuous uncertain values?",
+    "back": "The concept still applies but uses integration instead of simple summing.",
+    "course": "COM6002",
+    "unit": "Lecture_11",
+    "topic": "",
+    "tag": "COM6002::Lecture_11",
+    "deck": "COM6002_Lecture_11"
+  },
+  {
     "id": "770efabd252e",
     "front": "Concept: Classification",
     "back": "Definition: A predictive task that learns a model to map input attributes to a categorical class attribute. Example: Classifying credit card transactions as either legitimate or fraudulent.",

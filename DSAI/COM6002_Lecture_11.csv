@@ -1,0 +1,50 @@
+What are the three sources of uncertain data covered in the lecture?,"Data quality problems, privacy concerns, and naturally uncertain data such as sensor readings and GPS locations."
+"In data bought from a provider, why can a value of 0 be a data quality problem?","It may not be a real 0: a missing value can be stored as 0, or the field can simply be empty."
+Which pandas method fills empty values with default values?,`DataFrame.fillna()`.
+What are the four filling strategies for missing data?,"Fill with constant values, back fill, forward fill and interpolation."
+What does forward fill do?,It fills a missing value with the last valid value before it.
+What does back fill do?,It fills a missing value with the next valid value after it.
+Which pandas method estimates missing values from the values around them?,`DataFrame.interpolate()`.
+What is data cleaning (data cleansing)?,The process of identifying and fixing inconsistent and missing data.
+What example data cleaning technique does the lecture give?,"Collect and compare data from various sources to confirm the values, e.g. cryptocurrency prices from Binance, CoinMarketCap and Coinbase."
+Which cloud resources can be used for data cleaning?,Amazon Mechanical Turk and SageMaker Ground Truth.
+What are two caveats of data cleaning?,"It incurs a cost, and not all uncertainty can be removed."
+What is a quasi-identifier?,"An attribute such as Date of Birth, Gender or Zip Code that is not an explicit identifier but may identify a person even without a name, usually in combination with others, sometimes on its own."
+Who proposed k-anonymity?,Latanya Sweeney (2002).
+What is the k-anonymity principle?,Each record is indistinguishable from at least $k-1$ other records with respect to the quasi-identifier.
+Which technique is used to achieve k-anonymity?,Generalisation: replacing quasi-identifier values with less specific ones.
+"Under 2-anonymity, how many other records must share each record's quasi-identifier values?",At least one ($k-1 = 1$).
+Who proposed differential privacy?,Cynthia Dwork (2006).
+What is the principle of differential privacy?,"The probability distribution of a query's (noisy) output does not significantly change when any single individual's data is added or removed."
+What technique does the lecture use to achieve differential privacy?,"It adds random noise, following a certain distribution, to query results. Noise is one way to meet the guarantee, not part of its definition."
+"In the diabetes example, why does the query 'With diabetes?' answer 2 when the true count is 3?",Random noise was added to the result to protect individuals' privacy.
+What is naturally uncertain data?,"Data whose exact value cannot be confirmed, such as sensor readings (temperature, humidity, wind speed) and GPS locations."
+Why was GPS deliberately inaccurate before 2000?,Error was added for national security reasons.
+"Given GPS readings at 8:00 and 8:01, why is reporting one predicted position for 8:02 inappropriate?","The readings themselves carry error, so a single prediction presents an uncertain answer as if it were exact."
+What alternative is suggested to giving one predicted location?,Give different potential answers (several predictions).
+What assumption does a probabilistic database (x-tuple model) make?,The possible values of an uncertain data item and their probabilities are known.
+What does an x-tuple store?,"Several alternative values for one tuple ID, each with a probability."
+What does a query on a probabilistic database return?,"A probabilistic result: possible answers, each with a probability."
+What is a possible world?,"A possible instance of the uncertain data: one choice of value for every tuple, where a tuple whose probabilities sum to less than 1 may also be absent."
+What semantics are used to compute a query on uncertain data?,"Possible world semantics: evaluate the query in each possible world, then combine the worlds' probabilities."
+What assumption lets you compute a possible world's probability by multiplying the tuple probabilities?,"The tuple values of different records are independent events; with dependent records you need their joint distribution instead."
+How is a possible world's probability computed when tuples are independent?,"Multiply one outcome probability per tuple: the chosen value's probability, or the absence probability if the tuple is missing from that world, e.g. $Pr(t1=20) \times Pr(t2=17) = 0.6 \times 0.5 = 0.3$; in the speed example $Pr(\{t2=61\}) = 0.1 \times 0.5 = 0.05$."
+How is the probability of a query answer obtained from possible worlds?,Sum the probabilities of all possible worlds that give that answer.
+"t1 is 20 (0.6) or 19 (0.4); t2 is 21 (0.7) or 18 (0.3), independently. What is the distribution of the maximum?","21 with 0.7, 20 with 0.18, 19 with 0.12."
+Why must uncertain data management usually be implemented yourself?,No existing commercial system is available.
+What is the main weakness of the x-tuple data model?,"It assumes different records are independent, which real data may violate; possible world semantics itself could still work given a joint distribution."
+"In a ranking with no ties, why is a possible world where Alice and Bob both have rank 1 a problem?","Ranks are dependent, but the model treats the records as independent, so it generates worlds that cannot happen."
+"With $n$ tuples that always exist and each independently take one of $m$ values (every combination possible), how many possible worlds are there?",$m^n$.
+Why can't queries on uncertain data simply enumerate every possible world?,"The number of worlds grows exponentially, so exhaustive search is not possible; customised algorithms are needed."
+What is the key to computing a maximum query efficiently on uncertain data?,Group possible worlds that give the same result efficiently.
+"When finding the maximum, why sort values in descending order?","Once the minimum value of a tuple that exists in every world is reached, lower values can never be the maximum, so they are skipped as candidates (their probability still counts toward the result)."
+What does it mean when an x-tuple's probabilities sum to less than 1?,"The record may not exist; e.g. probabilities 0.6 and 0.3 leave 0.1 that the tuple is absent."
+What real-life example illustrates a record that may not exist?,Car overspeed records: the detected event may not have happened.
+What data model does the uncertain frequent itemset mining paper use?,Each tuple either exists or does not exist with some probability.
+What is the sample application in the uncertain association rule paper?,"Automatic traffic cameras capturing violations such as red-light running, where each record has a confidence (probability) of being correct."
+What is the support of an itemset?,How often the itemset appears in the database (as a percentage).
+What is the confidence of an association rule $X \Rightarrow Y$?,"How likely Y is in a record when X is in it: $\frac{support(X \cup Y)}{support(X)}$."
+Why is counting support hard on uncertain data?,"The count is itself a random variable, so support becomes a probability distribution (or, for one cutoff, a tail probability) rather than one number. Brute force sums over every combination of which records exist, which is exponential; smarter algorithms such as dynamic programming avoid that."
+What is the complexity of computing support counts by enumeration on uncertain data?,"Each independently optional record doubles the number of possible worlds, so $n$ optional records give $2^n$ worlds in the worst case, the slide's $O(2^n)$ (records that always exist add no choice); a simple implementation that scans all $n$ records in each world takes $\Theta(n \cdot 2^n)$. Either way it is exponential and infeasible."
+How are continuous uncertain values (such as GPS locations) represented?,"As probability density functions (PDFs) over a region."
+How does possible world semantics change for continuous uncertain values?,The concept still applies but uses integration instead of simple summing.

@@ -1,6 +1,6 @@
 # Study Console
 
-Two question sources in one app. The home page (`/`) lets you pick one:
+Four study sources in one app. The home page (`/`) lets you pick one:
 
 - **AIF-C01** (`/aif`) — the same quiz for the AWS Certified AI Practitioner exam
   (`data/aif-questions.json`, extracted from `../AIF-C01/`).
@@ -9,8 +9,10 @@ Two question sources in one app. The home page (`/`) lets you pick one:
 - **DSAI** (`/dsai`) — an MSc in Data Science and Artificial Intelligence, from `../DSAI/`, with two
   modes: **spaced-repetition flashcards** (`/dsai/flashcards`, from the `*.csv` files) and a
   **multiple-choice quiz** (`/dsai/quiz`, from the `*.json` files).
+- **CCNA** (`/ccna`) — the Cisco CCNA 200-301 exam, version 2.0, from `../Cisco-CCNA-200-301/`:
+  **flashcards** (`/ccna/flashcards`) and **revision notes** (`/ccna/notes`), on the DSAI screens.
 
-The two sources share a build, a theme and a Docker image, and nothing else — separate data,
+The sources share a build, a theme and a Docker image, and nothing else — separate data,
 separate save files. (The old `/flashcards` URL redirects to `/dsai/flashcards`.)
 
 ## PMLE quiz (`/pmle`)
@@ -106,6 +108,25 @@ hint can be revealed before answering. Filter by course or individual lecture, s
 shuffled order. Ids are content hashes, like the cards. Keyboard: **A–D / 1–4** pick, **Enter**
 checks, **h** hint, **← →** move.
 
+## CCNA (`/ccna`)
+
+**899 flashcards** and **38 pages of revision notes** — an exam guide and one page per course section —
+filed under the five domains of the v2.0 exam (from 3 February 2027). Cards are scheduled exactly like the
+DSAI ones, with their own progress and daily limits. The 130 cards on topics v2.0 leaves out sit in a group
+of their own, off until you pick it.
+
+- `npm run cards:ccna` builds `data/ccna-cards.json` and the pictures in `public/ccna-cards/` from the Anki
+  package (814 cards) and `../Cisco-CCNA-200-301/v2-cards.json` (85 cards written here for topics new in
+  v2.0). Ids do not depend on a card's section or domain, so a rebuild keeps review history.
+- `npm run notes:ccna` builds `data/ccna-notes.json` from `../Cisco-CCNA-200-301/revision-notes/*.html`.
+
+The course's slides and Anki deck are not in the repo, and neither are the card pictures, which are slides
+too. The built JSON is, so the app builds without them and shows a description in place of each picture. To
+have the pictures there as well, copy `public/ccna-cards/` over, or run `npm run cards:ccna` next to the Anki
+package.
+
+There is no CCNA quiz yet.
+
 ## Develop
 
 ```bash
@@ -118,6 +139,8 @@ npm run validate        # integrity check of data/questions.json
 npm run cards           # rebuild data/cards.json from ../DSAI/*.csv
 npm run validate:cards  # integrity check of data/cards.json
 npm run mcq             # rebuild data/dsai-questions.json from ../DSAI/*.json (validates as it goes)
+npm run cards:ccna      # rebuild data/ccna-cards.json and its pictures from the Anki package and v2-cards.json
+npm run notes:ccna      # rebuild data/ccna-notes.json from the CCNA revision pages
 ```
 
 ## Run with Docker
@@ -138,12 +161,14 @@ JSON is already compiled into the bundle, so the PDF is not needed at runtime.
 scripts/extract-questions.mjs   PDF -> data/questions.json (zero-dep, built-in zlib)
 scripts/build-cards.mjs         DSAI CSVs -> data/cards.json (zero-dep)
 scripts/build-mcq.mjs           DSAI JSON -> data/dsai-questions.json (zero-dep)
+scripts/build-notes.mjs         revision pages (DSAI, or CCNA with `ccna`) -> data/*notes.json
+scripts/extract-ccna-cards.mjs  Anki .apkg + v2-cards.json -> data/ccna-cards.json + public/ccna-cards/
 scripts/dsai-common.mjs         shared: DSAI dir, file name -> course/unit, content-hash ids
 data/questions.json             PMLE question bank       (baked into the bundle)
 data/cards.json                 DSAI flashcard deck      (baked into the bundle)
 data/dsai-questions.json        DSAI multiple choice     (baked into the bundle)
 lib/questions.ts                typed loader + Question type
-lib/cards.ts                    typed loader + Card type, courses/units derived from the data
+lib/cards.ts                    Card and CardBank types, courses/units derived from the data
 lib/mcq.ts                      typed loader + Mcq type for the DSAI quiz
 lib/dsai.ts                     what the DSAI modes share: unit derivation, course labels
 lib/deck.ts                     course/unit filter — pure, used by both DSAI modes
@@ -151,17 +176,20 @@ lib/rich.ts                     splits `code` and $math$ runs out of DSAI text
 lib/srs.ts                      SM-2 scheduler — pure functions, no storage, no React
 components/PracticeApp.tsx      quiz controller (nav, shuffle, localStorage)
 components/QuestionCard.tsx     one question: options, check/reveal, explanation
-components/FlashcardApp.tsx     flashcard controller (due queue, grading, localStorage)
+components/FlashcardApp.tsx     flashcard controller (due queue, grading, localStorage); takes a deck
+components/{Dsai,Ccna}CardsApp.tsx  one deck each: its JSON, names and storage key
 components/Flashcard.tsx        one card: front, reveal, grade buttons
 components/DsaiQuizApp.tsx      DSAI quiz controller (filter, order, localStorage)
 components/McqCard.tsx          one DSAI question: hint, options, per-option explanations
 components/RichText.tsx         renders `code` and KaTeX math inline
-components/Tile.tsx             the big pickable cards on / and /dsai
+components/Notes*.tsx, NotePage.tsx  revision notes: index, page, contents list
+components/Tile.tsx             the big pickable cards on /, /dsai and /ccna
 components/ModeSwitch.tsx       home link, plus the cards <-> quiz switch inside DSAI
-app/                            / (source picker), /pmle, /dsai, /dsai/flashcards, /dsai/quiz
+app/                            / (source picker), /pmle, /aif, /dsai/…, /ccna/…
 ```
 
 Nothing leaves the browser and there are no accounts. Each mode has its own save file in
 `localStorage`: the quiz stores position, answers and mode under `pmle-practice-v3`; the flashcards
-store per-card scheduling, daily counts and limits under `msc-cards-srs-v1`; the DSAI quiz stores
+store per-card scheduling, daily counts and limits under `msc-cards-srs-v1` (DSAI) and
+`ccna-cards-srs-v1` (CCNA); the DSAI quiz stores
 answers, order and filter under `dsai-mcq-v1`.

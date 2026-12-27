@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 27</title></head>
+<body>
+<span class="crumb">4.0 Network Services and Security › Section 27</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 27 · Topic 4.7 · Source: 27-02 至 27-07 (40 slides) ＋ Cisco 文件</p>
+<h1>Switch Security：DHCP Snooping、DAI、802.1X、Port Security</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>解釋 rogue DHCP server 同 ARP spoofing 點樣攻擊，用咩功能擋</li>
+    <li>設定 DHCP snooping 同 DAI，揀啱邊個 port 做 trusted</li>
+    <li>講出 802.1X 三個角色</li>
+    <li>設定 port security：maximum、static、sticky、violation mode</li>
+    <li>恢復 err-disabled port</li>
+    <li>用 storm control 限制 broadcast，用 RA guard 擋假 IPv6 router</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li>DHCP snooping 要打<b>兩個</b>指令：<code>ip dhcp snooping</code> <b>同</b> <code>ip dhcp snooping vlan x</code></li>
+    <li><b>Trusted port</b> = 向住真 DHCP server 或 uplink；接 end host 的一律 <b>untrusted</b>（default）</li>
+    <li>DAI <b>依賴 DHCP snooping</b> 的 binding table（IP ↔ MAC ↔ port）</li>
+    <li>Port security default：maximum <b>1</b>、violation <b>shutdown</b>（err-disabled）</li>
+    <li>Violation：<b>protect</b> 丟、<b>restrict</b> 丟 + log + counter、<b>shutdown</b> 關 port</li>
+  </ol>
+</div>
+
+<h2>1. 攻擊同防禦對照</h2>
+<div class="box exam"><span class="label">⭐ 考試重點</span>
+<table>
+<tr><th>攻擊</th><th>防禦</th></tr>
+<tr><td>Rogue DHCP server 派假 gateway</td><td><b>DHCP snooping</b></td></tr>
+<tr><td>ARP spoofing（man in the middle）</td><td><b>DAI</b></td></tr>
+<tr><td>未授權的人插線入 network</td><td><b>802.1X</b>、shutdown 冇用的 port</td></tr>
+<tr><td>用戶私自加 switch 或 AP；MAC flooding</td><td><b>Port security</b></td></tr>
+</table>
+</div>
+
+<h2>2. DHCP snooping</h2>
+<p>有人私自插入一部 DHCP server（可能只係屋企 router），佢搶先回覆 client，派錯 gateway。無心的話用戶上唔到網；有心的話，所有流量會先經攻擊者。</p>
+<p>Switch 檢查 DHCP traffic：<b>server 發出的訊息</b>（Offer、Ack）如果由 <b>untrusted port</b> 入嚟，就丟棄。</p>
+<pre class="plain"><code>real DHCP server ---- F0/1 [ SW1 ] F0/5 ---- PC1
+                     trusted   |  untrusted
+                              F0/9 untrusted
+                               |
+                        rogue DHCP server   Offer is dropped
+
+SW1(config)#<b>ip dhcp snooping</b>
+SW1(config)#<b>ip dhcp snooping vlan 10</b>
+SW1(config)#<b>interface f0/1</b>
+SW1(config-if)#<b>ip dhcp snooping trust</b>
+
+SW1#<b>show ip dhcp snooping</b>
+SW1#<b>show ip dhcp snooping binding</b></code></pre>
+<p>同時佢會建立 <b>binding table</b>，記住每個 client 的 MAC、IP、VLAN、port，之後俾 DAI 用。</p>
+<div class="box warn"><span class="label">⚠️ 常見錯誤</span><p>(1) 漏咗其中一個指令，功能冇生效。(2) 開咗但<b>冇設 trusted port</b>，連真 server 的回覆都丟，全部人攞唔到 IP。通往 server 沿途每部 switch 的 <b>uplink / trunk</b> 都要 trust。(3) Trust 咗接用戶的 port，等於冇做。</p></div>
+
+<h2>3. Dynamic ARP Inspection (DAI)</h2>
+<h3>ARP spoofing 點運作</h3>
+<p>ARP 冇驗證，任何人都可以主動送 <b>gratuitous ARP</b>（冇人問都自己講）：</p>
+<pre class="plain"><code>PC1 10.10.10.10 (1.1.1)          R1 10.10.10.1 (2.2.2)
+            \                        /
+             \                      /
+              Attacker 10.10.10.100 (3.3.3)
+
+to PC1:  "I am 10.10.10.1,  my MAC is 3.3.3"
+to R1:   "I am 10.10.10.10, my MAC is 3.3.3"</code></pre>
+<p>兩邊的 ARP cache 都改成攻擊者的 MAC，之後 PC1 同 R1 之間的 traffic 全部經 3.3.3。攻擊者偷睇完再轉發，雙方完全冇感覺。</p>
+<h3>DAI 點擋</h3>
+<p><b>DHCP snooping binding table</b> 寫住 3.3.3 攞到的係 10.10.10.100。佢聲稱自己係 10.10.10.1，table 冇呢個配對，switch 就丟棄個 ARP。R1 係 static IP，唔喺 table 入面，所以佢嗰個 port 要 trust，或者寫 ARP ACL。</p>
+<pre class="plain"><code>SW1(config)#<b>ip arp inspection vlan 10</b>
+SW1(config)#<b>interface f0/1</b>
+SW1(config-if)#<b>ip arp inspection trust</b>
+
+SW1#<b>show ip arp inspection</b></code></pre>
+<ul>
+<li><b>Trusted port 完全唔檢查</b>，所以只留俾去其他 switch 的 <b>uplink</b> 同 router</li>
+<li><b>Static IP 設備</b>（例如 server、printer）冇經 DHCP，binding table 冇佢哋。最好寫 <b>ARP ACL</b> 話俾 DAI 知邊個 IP 對邊個 MAC，port 繼續 untrusted。直接 trust 嗰個 port 都會通，但等於唔再檢查佢</li>
+<li>用 binding table 就要<b>先</b>開 DHCP snooping，否則 table 係空，所有 ARP 都會被丟</li>
+</ul>
+<pre class="plain"><code>SW1(config)#<b>arp access-list STATIC-HOSTS</b>
+SW1(config-arp-nacl)#<b>permit ip host 10.10.10.50 mac host 0050.7966.6801</b>
+SW1(config)#<b>ip arp inspection filter STATIC-HOSTS vlan 10</b></code></pre>
+<div class="box note"><span class="label">📝 Slide 更正</span><p>Slide 話接 static IP 設備的 port 要 trust。咁樣嗰部機可以隨便做 ARP spoofing。ARP ACL 先係兩全其美。</p></div>
+
+<h2>4. 802.1X Identity-Based Networking</h2>
+<p>開咗 802.1X，port <b>只容許 authentication traffic</b>，直到用戶成功登入先變成正常 access port，仲可以按用戶放入指定 VLAN。</p>
+<pre class="plain"><code>[ PC ] ------------- [ Access switch ] ------------- [ AAA server ]
+Supplicant            Authenticator                   Authentication
+                                                      server (RADIUS)</code></pre>
+<div class="box exam"><span class="label">⭐ 考試重點：三個角色</span>
+<table>
+<tr><th>角色</th><th>邊個</th><th>做乜</th></tr>
+<tr><td><b>Supplicant</b></td><td>用戶部機（上面的 802.1X 軟件）</td><td>提供 username、password 或 certificate</td></tr>
+<tr><td><b>Authenticator</b></td><td>Switch 或 AP</td><td>中間人，轉交資料，按結果開關 port</td></tr>
+<tr><td><b>Authentication server</b></td><td>RADIUS server，例如 Cisco ISE</td><td>核對身份，決定准唔准</td></tr>
+</table>
+</div>
+
+<h2>5. Port security</h2>
+<p>控制一個 switch port 容許<b>邊個</b>同<b>幾多個</b> source MAC address。最基本嘅第一步仲係：<b>冇用的 port 全部 shutdown</b>。</p>
+<pre class="plain"><code>SW1(config)#<b>interface f0/2</b>
+SW1(config-if)#<b>switchport mode access</b>
+SW1(config-if)#<b>switchport port-security</b>
+SW1(config-if)#<b>switchport port-security maximum 2</b>
+SW1(config-if)#<b>switchport port-security mac-address sticky</b>
+SW1(config-if)#<b>switchport port-security violation restrict</b></code></pre>
+<div class="box warn"><span class="label">⚠️ 兩個陷阱</span><p>(1) Port 要先設成 <code>switchport mode access</code>（或 trunk）。如果係 dynamic，會出 <code>Command rejected: … is a dynamic port</code>。(2) 一定要打<b>冇參數</b>的 <code>switchport port-security</code> 先<b>真正啟用</b>。只打 <code>maximum</code>、<code>violation</code> 係冇效果的。</p></div>
+<h3>Default 行為</h3>
+<p>只打 <code>switchport port-security</code>：最多 <b>1</b> 個 MAC、violation 係 <b>shutdown</b>、MAC 係 dynamic 學（拔走換另一部機可以，但唔可以<b>同時</b>有兩個）。</p>
+<h3>三種指定 MAC 的方法</h3>
+<table>
+<tr><th>方法</th><th>指令</th><th>Reload 後</th></tr>
+<tr><td>Dynamic（default）</td><td>—</td><td>冇咗</td></tr>
+<tr><td>Static</td><td><code>switchport port-security mac-address 0011.2222.3333</code></td><td>有 save 就保留</td></tr>
+<tr><td><b>Sticky</b></td><td><code>switchport port-security mac-address sticky</code></td><td>自動學並寫入 <b>running-config</b>，要 <b>copy run start</b> 先保留</td></tr>
+</table>
+<p>1,000 部機要鎖定，冇可能逐個打 MAC，<b>sticky</b> 就係為咗咁。</p>
+<h3>Violation modes</h3>
+<div class="box exam"><span class="label">⭐ 考試重點</span>
+<table>
+<tr><th></th><th>Protect</th><th>Restrict</th><th>Shutdown（default）</th></tr>
+<tr><td>丟棄違規 traffic</td><td>會</td><td>會</td><td>會</td></tr>
+<tr><td>合法 MAC 繼續用</td><td>可以</td><td>可以</td><td><b>唔可以，成個 port 關咗</b></td></tr>
+<tr><td>Log / SNMP</td><td><b>冇</b></td><td>有</td><td>有</td></tr>
+<tr><td>Violation counter 增加</td><td><b>唔會</b></td><td>會</td><td>會</td></tr>
+</table>
+</div>
+<h3>驗證同恢復</h3>
+<pre class="plain"><code>SW1#<b>show port-security interface f0/2</b>
+Port Security              : Enabled
+Port Status                : Secure-up
+Violation Mode             : Restrict
+Maximum MAC Addresses      : 2
+Total MAC Addresses        : 1
+Sticky MAC Addresses       : 1
+Last Source Address:Vlan   : 0000.0CA0.A359:1
+Security Violation Count   : 0
+
+SW1#<b>show port-security address</b></code></pre>
+<p>上面用 restrict，port 唔會關。如果用 default 的 <b>shutdown</b> mode，違規之後 port 會 err-disabled，<code>Port Status</code> 變 <b>Secure-shutdown</b>。恢復：先拔走違規設備，再 <code>shutdown</code>、<code>no shutdown</code>。或者設定自動恢復：</p>
+<pre class="plain"><code>SW1(config)#<b>errdisable recovery cause psecure-violation</b>
+SW1(config)#<b>errdisable recovery interval 600</b></code></pre>
+<div class="box tip"><span class="label">💡 Port security 真正的用途</span><p>MAC address 好易假冒，所以佢唔係可靠的「認人」工具，認人應該用 802.1X。佢最有用係<b>限制數量</b>：防止用戶私自加 switch 或 AP，亦防止攻擊者用大量假 MAC 塞爆 MAC table（令 switch 好似 hub 咁 flood 所有 traffic）。</p></div>
+
+<h2>6. Storm control</h2>
+<p>一塊壞 NIC 或者一個 loop，已經可以令 broadcast 淹晒個 VLAN。Storm control 量度入嚟的 <b>broadcast、multicast、unicast</b>，超過設定比例就擋。</p>
+<pre class="plain"><code>SW1(config)#<b>interface g1/0/5</b>
+SW1(config-if)#<b>storm-control broadcast level 5.00</b>
+SW1(config-if)#<b>storm-control action shutdown</b>
+
+SW1#<b>show storm-control broadcast</b>
+Interface   Filter State   Upper    Lower    Current
+Gi1/0/5     Forwarding     5.00%    5.00%    0.12%</code></pre>
+<ul>
+<li>冇設 action（default）：broadcast 升過 5%，就將個 port 的 broadcast <b>全部擋住</b>，跌返落去先放行。Port 一直 up，其他 traffic 照行</li>
+<li><code>action shutdown</code>：個 port 變 <b>err-disabled</b>，流量跌返都<b>唔會</b>自己恢復。要 <code>shutdown</code>、<code>no shutdown</code>，或者設 <code>errdisable recovery cause storm-control</code></li>
+<li><code>action trap</code>：發 SNMP trap</li>
+<li>有啲 switch 可以加第二個數字，例如 <code>level 5.00 3.00</code>：跌到 3% 先放行。Catalyst 9000 <b>唔支援</b></li>
+<li>唔好喺 uplink 隨便用 <code>shutdown</code>，一次風暴就斷晒成層樓</li>
+</ul>
+
+<h2>7. RA guard</h2>
+<p>IPv6 hosts 靠 router 的 <b>Router Advertisement (RA)</b> 知道 gateway。有人喺用戶 port 發假 RA，全部人就會經佢出街。角色同 IPv4 的 <b>rogue DHCP server</b> 一樣，所以都係喺 switch 擋。</p>
+<pre class="plain"><code>SW1(config)#<b>ipv6 nd raguard policy HOSTS</b>
+SW1(config-nd-raguard)#<b>device-role host</b>
+SW1(config)#<b>ipv6 nd raguard policy ROUTER</b>
+SW1(config-nd-raguard)#<b>device-role router</b>
+
+SW1(config)#<b>interface range g1/0/1 - 20</b>
+SW1(config-if-range)#<b>ipv6 nd raguard attach-policy HOSTS</b>
+SW1(config)#<b>interface g1/0/24</b>
+SW1(config-if)#<b>ipv6 nd raguard attach-policy ROUTER</b>
+
+SW1#<b>show ipv6 nd raguard policy</b></code></pre>
+<div class="box exam"><span class="label">⭐ 考試重點：RA guard 的 device role</span>
+<table>
+<tr><th>Role</th><th>效果</th><th>用喺</th></tr>
+<tr><td><b>host</b></td><td>丟<b>所有</b> RA 同 redirect</td><td>接用戶的 port</td></tr>
+<tr><td><b>router</b></td><td>准 RA</td><td>接真 router 的 port</td></tr>
+</table>
+</div>
+<table>
+<tr><th>假扮乜</th><th>IPv4 用咩擋</th><th>IPv6 用咩擋</th></tr>
+<tr><td>Gateway</td><td>DHCP snooping、DAI</td><td><b>RA guard</b></td></tr>
+<tr><td>DHCP server</td><td>DHCP snooping</td><td>DHCPv6 guard（CCNA 以外）</td></tr>
+<tr><td>鄰居（ARP / ND）</td><td>DAI</td><td>ND inspection（CCNA 以外）</td></tr>
+</table>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 開咗 <code>ip dhcp snooping</code> 同 <code>ip dhcp snooping vlan 10</code> 之後，VLAN 10 全部人攞唔到 IP。最可能漏咗乜？</summary><p>冇將通往 DHCP server 的 port 設成 <code>ip dhcp snooping trust</code>。</p></details>
+<details class="q"><summary>Q2. DAI 靠乜判斷一個 ARP 係真定假？</summary><p>DHCP snooping 的 binding table（IP、MAC、VLAN、port）。</p></details>
+<details class="q"><summary>Q3. 一部用 static IP 的 server 接喺開咗 DAI 的 VLAN，連唔到。點解？點解決？</summary><p>佢冇經 DHCP，binding table 冇佢。最好用 <b>ARP ACL</b> 加返佢的 IP 同 MAC；trust 嗰個 port 都得，但之後就唔會再檢查佢。</p></details>
+<details class="q"><summary>Q4. IP phone 後面接 PC，port security 用 default。會點？點改？</summary><p>兩個 MAC 超過 maximum 1，port 會 err-disabled。設 <code>switchport port-security maximum 2</code>。</p></details>
+<details class="q"><summary>Q5. 想違規 traffic 被丟同記錄，但合法用戶唔受影響。用邊個 violation mode？</summary><p>Restrict。</p></details>
+<details class="q"><summary>Q6. 802.1X 入面，access switch 係咩角色？佢會唔會自己核對密碼？</summary><p>Authenticator。唔會，佢轉交俾 authentication server（RADIUS）決定。</p></details>
+<details class="q"><summary>Q7. 設咗 sticky，學到 MAC，但 switch reload 之後全部冇晒。點解？</summary><p>Sticky 只寫入 running-config，要 <code>copy running-config startup-config</code> 先會保留。</p></details>
+<details class="q"><summary>Q8. 打咗 <code>switchport port-security maximum 3</code> 同 <code>violation restrict</code>，但 <code>show port-security interface</code> 寫 Disabled。</summary><p>漏咗冇參數的 <code>switchport port-security</code>。</p></details>
+<details class="q"><summary>Q9. 用戶 port 設咗 <code>storm-control broadcast level 5</code>，冇設 action。Broadcast 升到 8% 會點？</summary><p>個 port 的 broadcast 會被擋住，直到跌返 5% 以下；port 繼續 up，其他 traffic 照行。要設 <code>storm-control action shutdown</code> 先會 err-disabled。</p></details>
+<details class="q"><summary>Q10. Office 的 IPv6 clients 突然全部經一部 laptop 出街。用咩功能防止？設喺邊？</summary><p>RA guard，喺接用戶的 ports 用 <code>device-role host</code>。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li>Snooping：global + vlan + trust uplink；丟 untrusted port 的 server 回覆</li>
+<li>DAI：<code>ip arp inspection vlan x</code>，靠 snooping table；static IP 設備用 ARP ACL</li>
+<li>Gratuitous ARP = 冇人問自己講；用嚟做 MITM</li>
+<li>802.1X：supplicant（PC）→ authenticator（switch）→ authentication server（RADIUS）</li>
+<li>Port security：先 <code>mode access</code>，再 <code>switchport port-security</code></li>
+<li>Default：max 1、shutdown</li>
+<li>Protect 靜靜丟；restrict 丟 + 記錄；shutdown 關 port</li>
+<li>Sticky → running-config → 要 save</li>
+<li>恢復：拔走 → <code>shutdown</code> → <code>no shutdown</code></li>
+<li>冇用的 port 一律 shutdown</li>
+<li>Storm control：<code>storm-control broadcast level 5</code>；action shutdown = err-disabled</li>
+<li>RA guard：用戶 port = host（丟 RA）；真 router = router</li>
+</ul></div>
+</main>
+</body>
+</html>

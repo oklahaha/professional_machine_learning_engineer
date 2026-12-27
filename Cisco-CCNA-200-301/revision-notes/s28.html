@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 28</title></head>
+<body>
+<span class="crumb">4.0 Network Services and Security › Section 28</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 28 · Topic 4.6 · Source: 28-02 至 28-05 (39 slides)</p>
+<h1>ACLs：Access Control Lists</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>分清 standard、extended、numbered、named ACL</li>
+    <li>逐個 field 讀同寫一條 ACE，用 <code>host</code>、<code>any</code>、wildcard mask</li>
+    <li>解釋由上到下、first match、implicit deny</li>
+    <li>揀啱 interface 同方向，用 <code>ip access-group</code> 套用</li>
+    <li>用 sequence number 修改現有 ACL，用 match counter 排錯</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li>Standard（1–99、1300–1999）只睇 <b>source</b>；extended（100–199、2000–2699）睇 <b>protocol、source、destination、port</b></li>
+    <li>由上到下，<b>一符合就停</b>；最尾有隱形的 <b><code>deny any</code></b></li>
+    <li>每個 interface、每個方向、每個 protocol 最多<b>一條</b> ACL</li>
+    <li>Extended 放近 <b>source</b>；standard 放近 <b>destination</b></li>
+    <li>套用喺 interface 的 ACL <b>唔會影響 router 自己發出</b>的 traffic</li>
+  </ol>
+</div>
+
+<h2>1. ACL 係乜</h2>
+<p>ACL 用 packet 的特徵（source IP、destination IP、protocol、port…）去<b>識別 traffic</b>，再決定點處理。最初用嚟做 security：router default 放行所有 traffic，套用 ACL 後就按規則放或者擋。今日其他功能都會借用 ACL 去「揀出」traffic：</p>
+<ul>
+<li><b>NAT</b>：邊啲 IP 要轉（<a href="s29.html">Section 29</a>）</li>
+<li><b>QoS</b>：邊啲 traffic 要優先（<a href="s35.html">Section 35</a>）</li>
+<li><b>VTY</b>：邊個可以 SSH 入設備（<a href="s33.html">Section 33</a>）</li>
+</ul>
+<p>一條 ACL 由多行 <b>ACE（Access Control Entry）</b>組成，每行一條 permit 或 deny。</p>
+
+<h2>2. Standard、extended、named</h2>
+<div class="box exam"><span class="label">⭐ 考試重點</span>
+<table>
+<tr><th></th><th>Standard</th><th>Extended</th></tr>
+<tr><td>檢查</td><td><b>只有 source address</b></td><td>Protocol、source、destination、port</td></tr>
+<tr><td>Number range</td><td><b>1–99</b>、1300–1999</td><td><b>100–199</b>、2000–2699</td></tr>
+<tr><td>冇寫 wildcard</td><td>Default <b>0.0.0.0</b>（單一 host）</td><td>冇 default，<b>一定要寫</b></td></tr>
+<tr><td>放喺</td><td>近 <b>destination</b></td><td>近 <b>source</b></td></tr>
+</table>
+</div>
+<p>點解咁放？Standard 唔識分 destination，放近 source 會連去其他地方的 traffic 都擋埋。Extended 夠精確，放近 source 可以早啲丟棄，唔浪費 bandwidth。</p>
+<h3>Numbered 同 named</h3>
+<pre class="plain"><code>! numbered
+R1(config)#<b>access-list 1 deny host 10.10.10.10</b>
+R1(config)#<b>access-list 1 permit 10.10.10.0 0.0.0.255</b>
+
+! named: starts with "ip access-list"
+R1(config)#<b>ip access-list standard Flackbox-Demo</b>
+R1(config-std-nacl)#<b>deny 10.10.10.10 0.0.0.0</b>
+R1(config-std-nacl)#<b>permit 10.10.10.0 0.0.0.255</b></code></pre>
+<div class="box warn"><span class="label">⚠️ Standard ACL 漏咗 wildcard</span><p><code>access-list 1 deny 10.10.10.0</code> 只擋 <b>10.10.10.0 呢一個 IP</b>，唔係成個 subnet，因為 default wildcard 係 0.0.0.0。要寫 <code>access-list 1 deny 10.10.10.0 0.0.0.255</code>。</p></div>
+
+<h2>3. 拆解一條 extended ACE</h2>
+<pre class="plain"><code>access-list 100 deny tcp 10.10.30.0 0.0.0.255 gt 49151 10.10.20.1 0.0.0.0 eq 23
+            |    |    |  |--- source ---------------|  |--- destination -----|
+          number |  protocol   address  wildcard  port    address wildcard port
+               action</code></pre>
+<p>意思：擋住 10.10.30.0/24 任何機（source port 大過 49151）用 TCP 連去 10.10.20.1 的 port 23（Telnet）。</p>
+<table>
+<tr><th>部分</th><th>選擇</th></tr>
+<tr><td>Action</td><td><code>permit</code>、<code>deny</code>、<code>remark</code>（註解）</td></tr>
+<tr><td>Protocol</td><td><code>tcp</code>、<code>udp</code>：指定 application；<code>icmp</code>：ping；<b><code>ip</code></b>：所有 traffic</td></tr>
+<tr><td>Address</td><td><code>10.10.10.0 0.0.0.255</code>、<code>host 10.10.10.10</code>（= 0.0.0.0）、<code>any</code>（= 0.0.0.0 255.255.255.255）</td></tr>
+<tr><td>Port</td><td><code>eq</code> 等於、<code>gt</code> 大過、<code>lt</code> 細過、<code>neq</code> 唔等於、<code>range</code> 範圍。冇寫 = 任何 port</td></tr>
+<tr><td>結尾選項</td><td><code>log</code>、<code>established</code>、TCP flags</td></tr>
+</table>
+<div class="box warn"><span class="label">⚠️ Port 的位置</span><p>寫喺 <b>source 後面</b>就係 source port；寫喺 <b>destination 後面</b>就係 destination port。擋人<b>去</b> web server，應該係 <code>deny tcp any host 10.1.1.10 <b>eq 80</b></code>。寫成 <code>deny tcp any eq 80 host 10.1.1.10</code> 就變咗 source port 80，擋唔到。</p></div>
+<div class="box tip"><span class="label">💡 要用 port，protocol 一定係 tcp 或 udp</span><p><code>permit ip any any eq 80</code> 係錯語法，因為 IP 本身冇 port。</p></div>
+
+<h2>4. 次序同 implicit deny</h2>
+<div class="box exam"><span class="label">⭐ 考試重點</span><p>Router <b>由上到下</b>逐條比較，<mark class="k">第一條符合就執行，後面唔再睇</mark>。全部唔符合，就中最尾的隱形 <b><code>deny any</code></b>（<code>deny ip any any</code>）。</p></div>
+<table>
+<tr><th>次序 A</th><th>次序 B</th></tr>
+<tr><td><code>access-list 1 deny host 10.10.10.10</code><br><code>access-list 1 permit 10.10.10.0 0.0.0.255</code></td><td><code>access-list 1 permit 10.10.10.0 0.0.0.255</code><br><code>access-list 1 deny host 10.10.10.10</code></td></tr>
+<tr><td>.10 <b>被擋</b>，其他放行</td><td>.10 <b>放行</b>！第二行永遠用唔到</td></tr>
+</table>
+<p>所以<b>越 specific 越放上面</b>。</p>
+<ul>
+<li><b>冇套用 ACL</b> 的 interface：全部放行</li>
+<li><b>套用咗</b>：除咗明確 permit 的，全部擋</li>
+<li>想「只擋某啲，其他放行」：最尾要加 <code>permit any</code>（extended 係 <code>permit ip any any</code>）</li>
+<li>想記錄被擋的 traffic：自己加 <code>deny any log</code>，因為 implicit deny 唔會 log</li>
+</ul>
+<div class="box warn"><span class="label">⚠️ 只有 deny 的 ACL</span><p>一條 ACL 如果只有 deny，冇任何 permit，等於<b>擋晒所有嘢</b>。</p></div>
+
+<h2>5. 套用去 interface</h2>
+<pre class="plain"><code>R1(config)#<b>interface GigabitEthernet0/1</b>
+R1(config-if)#<b>ip access-group 100 out</b>
+R1(config-if)#<b>ip access-group 101 in</b>
+
+R1#<b>show ip interface g0/1 | include access list</b>
+  Outgoing access list is 100
+  Inbound  access list is 101</code></pre>
+<pre class="plain"><code>             in                         out
+  packet ---------&gt; G0/0 [ R1 ] G0/1 ---------&gt; packet
+         checked before           checked after
+         the routing decision     the routing decision</code></pre>
+<ul>
+<li>方向由 <b>router 的角度</b>睇：<code>in</code> = 入緊嚟，<code>out</code> = 出緊去</li>
+<li>每個 interface、每個方向、每個 protocol（IPv4 / IPv6）<b>一條</b>。同方向再套第二條會<b>取代</b>第一條</li>
+<li>Router <b>自己發出</b>的 traffic 唔受 outbound ACL 影響：hosts 被擋 Telnet 去 R2，但管理員喺 R1 仍然可以 Telnet 去 R2</li>
+</ul>
+
+<h2>6. 例題</h2>
+<p>要求：Sales（10.10.30.0/24）唔可以用 Telnet 連 server 10.10.20.1，但主管 10.10.30.10 可以；Sales 其他 traffic 照通。</p>
+<pre class="plain"><code>10.10.30.0/24 --- G0/0 [ R2 ] G0/1 --- 10.10.20.0/24 (server .1)
+
+R2(config)#<b>access-list 100 permit tcp host 10.10.30.10 host 10.10.20.1 eq 23</b>
+R2(config)#<b>access-list 100 deny tcp 10.10.30.0 0.0.0.255 host 10.10.20.1 eq 23</b>
+R2(config)#<b>access-list 100 permit ip any any</b>
+R2(config)#<b>interface G0/0</b>
+R2(config-if)#<b>ip access-group 100 in</b>
+
+R2#<b>show access-lists 100</b>
+Extended IP access list 100
+    10 permit tcp host 10.10.30.10 host 10.10.20.1 eq telnet (13 matches)
+    20 deny tcp 10.10.30.0 0.0.0.255 host 10.10.20.1 eq telnet (4 matches)
+    30 permit ip any any (208 matches)</code></pre>
+<ul>
+<li>Extended，所以放近 source：G0/0 <b>inbound</b></li>
+<li>主管嗰行最 specific，放最上</li>
+<li>最尾 <code>permit ip any any</code>，否則 Sales 乜都用唔到</li>
+<li>括號入面係 <b>match counter</b>，唔使加 <code>log</code> 都有，排錯好有用</li>
+</ul>
+
+<h2>7. 修改現有 ACL</h2>
+<p>ACE 自動編號 10、20、30…，留咗空位俾你插入：</p>
+<pre class="plain"><code>R1(config)#<b>ip access-list extended 110</b>
+R1(config-ext-nacl)#<b>15 deny tcp host 10.10.10.11 host 10.10.50.10 eq telnet</b>
+R1(config-ext-nacl)#<b>no 30</b></code></pre>
+<p>Numbered ACL 都可以用 <code>ip access-list … &lt;number&gt;</code> 咁改。</p>
+<div class="box warn"><span class="label">⚠️ 危險動作</span><p>直接打 <code>access-list 110 …</code> 一定係加喺<b>最尾</b>（implicit deny 之前）。而 <code>no access-list 110 deny …</code> 會刪走<b>成條</b> ACL 110，唔係得嗰一行。</p></div>
+<div class="box note"><span class="label">📝 Slide 筆誤</span><p>28-02 同 28-05 的例子有一行 <code>permit tcp 10.20.10.0 0.0.0.255</code>，但同一段擋緊的 host 係 10.10.20.10。按文意應該係 <code>10.10.20.0 0.0.0.255</code>。</p></div>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. ACL 編號 150 同 1350 各係 standard 定 extended？</summary><p>150 係 extended（100–199）；1350 係 standard（1300–1999）。</p></details>
+<details class="q"><summary>Q2. 寫一條 standard ACL 10，只放行 192.168.10.0/24。其他會點？</summary><p><code>access-list 10 permit 192.168.10.0 0.0.0.255</code>。其他被 implicit deny 擋。</p></details>
+<details class="q"><summary>Q3. <code>access-list 1 permit 192.168.1.0 0.0.0.255</code> 之後加 <code>access-list 1 deny host 192.168.1.1</code>。192.168.1.1 通唔通？</summary><p>通。第一行已經符合，唔會睇第二行。</p></details>
+<details class="q"><summary>Q4. 寫一條 extended ACE：擋 10.1.1.0/26 用 HTTPS 去 172.16.5.5。</summary><p><code>access-list 101 deny tcp 10.1.1.0 0.0.0.63 host 172.16.5.5 eq 443</code>。</p></details>
+<details class="q"><summary>Q5. 套咗 <code>access-list 100 deny tcp any any eq 23</code>，用戶投訴連 web 都上唔到。點解？</summary><p>冇任何 permit，全部被 implicit deny 擋。加 <code>access-list 100 permit ip any any</code>。</p></details>
+<details class="q"><summary>Q6. 想擋 Sales 去 Internet 但唔影響佢去內部 server，只可以用 standard ACL。放喺邊？</summary><p>放喺向住 Internet 的 interface，<b>outbound</b>（近 destination）。放近 source 會連內部都擋埋。</p></details>
+<details class="q"><summary>Q7. G0/1 已經有 <code>ip access-group 100 in</code>。再打 <code>ip access-group 120 in</code> 會點？</summary><p>120 取代 100，同一方向只可以有一條。</p></details>
+<details class="q"><summary>Q8. 點樣喺 ACE 10 同 20 之間加一條？</summary><p><code>ip access-list extended &lt;名或號碼&gt;</code>，再打以 15 開頭的 ACE。</p></details>
+<details class="q"><summary>Q9. 邊個 keyword 匹配一段 port 範圍？邊個會將匹配記錄去 console 或 syslog？</summary><p><code>range</code>；<code>log</code>。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li>Standard 1–99 / 1300–1999：source；extended 100–199 / 2000–2699：全部</li>
+<li>Standard 近 destination；extended 近 source</li>
+<li>由上到下、first match、尾有 implicit deny</li>
+<li><code>host x</code> = 0.0.0.0；<code>any</code> = 0.0.0.0 255.255.255.255</li>
+<li>Source port 跟 source，destination port 跟 destination</li>
+<li><code>ip</code> = 所有；要 port 就用 <code>tcp</code> / <code>udp</code></li>
+<li><code>ip access-group x in|out</code>；每 interface 每方向一條</li>
+<li>Router 自己的 traffic 唔受限</li>
+<li>編號 10、20、30；<code>ip access-list … </code> 入去插 15</li>
+<li><code>show access-lists</code>、<code>show ip interface</code></li>
+</ul></div>
+</main>
+</body>
+</html>

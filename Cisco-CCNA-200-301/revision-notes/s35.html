@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 35</title></head>
+<body>
+<span class="crumb">Extra (not in v2.0) › Section 35</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 35 · v2.0 冇列出 · Source: 35-02 至 35-05 (33 slides)</p>
+<h1>QoS：Quality of Service</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>講出 voice 同 video 對 latency、jitter、loss 的要求</li>
+    <li>解釋 congestion 點嚟，QoS 幫到乜、幫唔到乜</li>
+    <li>比較 CoS 同 DSCP marking，解釋 trust boundary</li>
+    <li>比較 CBWFQ、LLQ，睇懂 MQC 三部分</li>
+    <li>分清 policing 同 shaping，知道邊個用喺邊度</li>
+  </ul>
+  <h3>📘 課程重點 Top-5（v2.0 冇列出）</h3>
+  <ol>
+    <li>Voice 單向：latency ≤ <b>150 ms</b>、jitter ≤ <b>30 ms</b>、loss ≤ <b>1%</b></li>
+    <li>CoS = <b>L2，3 bits</b>（802.1Q tag）；DSCP = <b>L3，6 bits</b>（ToS byte）</li>
+    <li>Voice payload：<b>CoS 5、DSCP EF (46)</b>；call signaling：<b>CoS 3、CS3 (24)</b></li>
+    <li><b>LLQ = CBWFQ + priority queue</b></li>
+    <li><b>Policing 丟</b>（或者 re-mark）；<b>shaping 排隊</b>等陣再送</li>
+  </ol>
+  <p><b>⏭️ v2.0 冇列出：</b>成頁可以跳過。Flashcards 喺 Extra 組。</p>
+</div>
+
+<h2>1. 點解要 QoS</h2>
+<p>以前 voice、video、data 各行各的 network。今日全部行同一個（<b>converged network</b>），慳錢但要爭 bandwidth。Email 遲半秒冇人知，電話遲半秒就傾唔到。</p>
+<div class="box exam"><span class="label">📘 課程重點：Voice 同 SD video 的單向要求</span>
+<table>
+<tr><th>指標</th><th>意思</th><th>上限</th></tr>
+<tr><td><b>Latency</b></td><td>由一邊去到另一邊要幾耐</td><td><b>150 ms</b></td></tr>
+<tr><td><b>Jitter</b></td><td>Latency 的<b>變化</b></td><td><b>30 ms</b></td></tr>
+<tr><td><b>Loss</b></td><td>掉失比例</td><td><b>1%</b></td></tr>
+</table>
+<p>HD video 要求更嚴格。</p>
+</div>
+<h3>Congestion</h3>
+<pre class="plain"><code>LAN 100 Mbps ----&gt; [ router ] ----&gt; WAN 2 Mbps
+                    queue fills up here</code></pre>
+<p>Packet 入得快過出得切，就要排隊。Default 係 <b>FIFO（First In First Out）</b>，唔分重要性：</p>
+<ul>
+<li>排隊 → <b>delay</b></li>
+<li>條隊時長時短 → <b>jitter</b></li>
+<li>條隊滿咗 → <b>loss</b>（tail drop）</li>
+</ul>
+<p>解決方法：加 bandwidth（貴），或者用 QoS 令重要 traffic 先行。</p>
+<div class="box warn"><span class="label">⚠️ QoS 唔係魔法</span><p>同一條線，令某類 traffic 好咗，其他就一定差咗。QoS 只係應付<b>短暫</b>塞車；如果條線長期塞滿，就要加 bandwidth。</p></div>
+
+<h2>2. Classification 同 marking</h2>
+<p>要優待某類 traffic，先要<b>認到</b>佢（classification），再<b>貼標籤</b>（marking），之後沿途設備睇標籤就得。</p>
+<div class="box exam"><span class="label">📘 課程重點：兩種標籤</span>
+<table>
+<tr><th></th><th>CoS</th><th>DSCP</th></tr>
+<tr><td>位置</td><td><b>Layer 2</b>，802.1Q tag</td><td><b>Layer 3</b>，IP header 的 ToS byte</td></tr>
+<tr><td>大細</td><td><b>3 bits</b>（0–7）</td><td><b>6 bits</b>（0–63）</td></tr>
+<tr><td>去到邊</td><td>只喺 trunk 上，過 router 就冇</td><td><b>端到端</b></td></tr>
+<tr><td>Default</td><td>0 = best effort</td><td>0 = best effort</td></tr>
+</table>
+<table>
+<tr><th>Traffic</th><th>CoS</th><th>DSCP</th></tr>
+<tr><td><b>Voice payload</b></td><td><b>5</b></td><td><b>EF = 46</b></td></tr>
+<tr><td>SD video</td><td>4</td><td>AF41 = 34</td></tr>
+<tr><td>Call signaling</td><td>3</td><td>CS3 = 24</td></tr>
+<tr><td>Mission critical data</td><td>—</td><td>AF31 = 26</td></tr>
+<tr><td>Scavenger（垃圾流量）</td><td>1</td><td>CS1 = 8</td></tr>
+<tr><td>Network 控制用</td><td>6、7（預留）</td><td>CS6 = 48</td></tr>
+</table>
+</div>
+<div class="box tip"><span class="label">💡 AF 同 CS 點計</span><p><b>AFxy = 8x + 2y</b>：AF41 = 32 + 2 = 34；AF31 = 24 + 2 = 26。x 係類別（越大越重要），y 係塞車時被丟的機會（越大越先被丟）。<b>CSx = 8x</b>：CS3 = 24、CS1 = 8。</p></div>
+<h3>四種認 traffic 的方法</h3>
+<table>
+<tr><th>方法</th><th>睇到第幾層</th><th>特點</th></tr>
+<tr><td>CoS / DSCP marking</td><td>2 / 3</td><td><b>最快</b>，首選 DSCP</td></tr>
+<tr><td>ACL</td><td>3–4</td><td>例如 TCP 22 = SSH</td></tr>
+<tr><td><b>NBAR</b></td><td>3–<b>7</b></td><td>用 signature 認 application（YouTube、Webex），較食 CPU</td></tr>
+</table>
+<p>原則：用 ACL 或 NBAR 認出之後，<b>盡量近 source</b> 就加上 DSCP，後面的設備只睇 DSCP。</p>
+<h3>Trust boundary</h3>
+<pre class="plain"><code>[ PC ] ---- [ IP phone ] ---- [ switch ]
+PC marks are reset to 0       trusts the phone's marks
+                              CoS 5 / EF kept</code></pre>
+<p>IP phone 的 marking 可以信；PC 的唔信，統一改返 0，否則用戶可以將自己的下載標成 EF。信任由邊度開始，就係 <b>trust boundary</b>。</p>
+
+<h2>3. Congestion management：queuing</h2>
+<div class="box exam"><span class="label">📘 課程重點</span>
+<table>
+<tr><th>方法</th><th>做乜</th></tr>
+<tr><td>FIFO</td><td>先到先走，冇分類</td></tr>
+<tr><td><b>CBWFQ</b>（Class-Based Weighted Fair Queuing）</td><td>每個 class <b>保證</b>最少 bandwidth</td></tr>
+<tr><td><b>LLQ</b>（Low Latency Queuing）</td><td>CBWFQ <b>加一條 priority queue</b>，入面的 traffic 永遠先走。Voice 用呢條</td></tr>
+</table>
+</div>
+<p>Priority queue 有上限（policed），防止佢食晒條線令其他 traffic 餓死。</p>
+<h3>MQC（Modular QoS CLI）三部分</h3>
+<table>
+<tr><th>部分</th><th>作用</th><th>記法</th></tr>
+<tr><td><b>class-map</b></td><td>定義邊啲 traffic</td><td>邊個？</td></tr>
+<tr><td><b>policy-map</b></td><td>對佢做乜</td><td>點做？</td></tr>
+<tr><td><b>service-policy</b></td><td>套用去 interface</td><td>喺邊？</td></tr>
+</table>
+<p>例：768 kbps WAN，10 個 calls × 25.6 kbps = 256 kbps（約 33%）。</p>
+<pre class="plain"><code>class-map VOICE-PAYLOAD
+ match ip dscp ef
+class-map CALL-SIGNALING
+ match ip dscp cs3
+!
+policy-map WAN-EDGE
+ class VOICE-PAYLOAD
+  priority percent 33          ! LLQ priority queue
+ class CALL-SIGNALING
+  bandwidth percent 5          ! CBWFQ guarantee
+ class class-default
+  fair-queue                   ! everything else
+!
+interface Serial0/0/0
+ bandwidth 768
+ service-policy out WAN-EDGE</code></pre>
+<p><code>priority</code> = 入 priority queue；<code>bandwidth</code> = 保證最少咁多。兩邊 router 都要設，因為每邊只管到自己送出去的方向。</p>
+
+<h2>4. Policing 同 shaping</h2>
+<div class="box exam"><span class="label">📘 課程重點</span>
+<table>
+<tr><th></th><th>Policing</th><th>Shaping</th></tr>
+<tr><td>超出限額的 traffic</td><td><b>丟棄或 re-mark</b></td><td><b>放入 buffer</b>，遲啲送</td></tr>
+<tr><td>結果</td><td>Loss，TCP 要重傳</td><td>多咗 delay，但少 loss</td></tr>
+<tr><td>方向</td><td>Inbound 或 outbound</td><td>只可以 outbound</td></tr>
+<tr><td>典型位置</td><td><b>Provider（PE）</b> inbound，執行 SLA；公司限制垃圾流量</td><td><b>客戶（CE）</b> outbound，避免被 provider 丟</td></tr>
+</table>
+</div>
+<p>情境：CE 去 PE 係 100 Mbps 實體線，但只買咗 10 Mbps。Provider 喺 PE 做 <b>policing</b>，超出就<b>隨機</b>丟，可能丟咗 voice。所以客戶喺 CE 自己做 <b>shaping</b> 到 10 Mbps，再喺入面放 LLQ，由<b>自己決定</b>邊啲先走：</p>
+<pre class="plain"><code>policy-map WAN-EDGE
+ class class-default
+  shape average 10000000       ! 10 Mbps
+  service-policy NESTED        ! LLQ inside the shaper</code></pre>
+<div class="box note"><span class="label">📝 Slide 筆誤</span><p>35-05 第 4 頁講「高過 50 Mbps 就被丟」，但前後頁的 SLA 都係 10 Mbps。第 5 頁 class-map 叫 <code>SIGNALLING</code>，policy-map 卻寫 <code>SIGNALING</code>，真機上名唔同就對唔上。</p></div>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 量度到 voice 單向 latency 120 ms、jitter 45 ms、loss 0.5%。質素合唔合格？</summary><p>唔合格，jitter 超過 30 ms。</p></details>
+<details class="q"><summary>Q2. IP phone 的聲音 packet，DSCP 同 CoS 係乜？</summary><p>EF (46) 同 CoS 5。</p></details>
+<details class="q"><summary>Q3. 點解端到端 QoS 用 DSCP 而唔用 CoS？</summary><p>CoS 喺 802.1Q tag，只有 trunk 先有，過咗 router 就冇；DSCP 喺 IP header，一路跟到尾。</p></details>
+<details class="q"><summary>Q4. ISP 想將客戶限制喺 50 Mbps，超過就丟。用 policing 定 shaping？</summary><p>Policing。</p></details>
+<details class="q"><summary>Q5. LLQ 同 CBWFQ 差喺邊？</summary><p>LLQ 多咗一條 priority queue，入面的 traffic 永遠先送，適合 voice。CBWFQ 只保證 bandwidth，唔保證低 delay。</p></details>
+<details class="q"><summary>Q6. AF21 的 DSCP 數值係幾多？</summary><p>8 × 2 + 2 × 1 = 18。</p></details>
+<details class="q"><summary>Q7. 邊種 classification 可以認出 traffic 係 Webex 而唔係普通 HTTPS？</summary><p>NBAR，睇到 Layer 7。</p></details>
+<details class="q"><summary>Q8. WAN 條線由朝到晚 95% 滿。設定 QoS 係咪正確解決方法？</summary><p>唔係根本解決。QoS 只應付短暫 congestion，長期塞滿要加 bandwidth。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">📘 課程速記</span><ul>
+<li>150 ms / 30 ms / 1%（單向）</li>
+<li>CoS：L2、3 bits、0–7；DSCP：L3、6 bits、0–63</li>
+<li>Voice EF 46 / CoS 5；signaling CS3 24 / CoS 3；video AF41 34；data AF31 26；scavenger CS1 8</li>
+<li>AFxy = 8x + 2y；CSx = 8x</li>
+<li>信 phone，唔信 PC；近 source 就 mark</li>
+<li>NBAR 睇到 L7</li>
+<li>LLQ = CBWFQ + priority queue</li>
+<li>class-map（邊個）→ policy-map（點做）→ service-policy（喺邊）</li>
+<li>Policing 丟；shaping 排隊、只可以 outbound</li>
+</ul></div>
+</main>
+</body>
+</html>

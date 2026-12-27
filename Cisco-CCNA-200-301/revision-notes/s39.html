@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 39</title></head>
+<body>
+<span class="crumb">5.0 AI, and Network Operations and Management › Section 39</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 39 · Topics 5.1, 5.2 · Source: 39-02 至 39-05 (82 slides) ＋ Cisco 文件</p>
+<h1>AI 喺 Network Operations：Agentic AI、Prompt 同 Machine Learning</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>解釋 agentic AI 喺 network operations 做到乜，要點樣控制</li>
+    <li>揀啱或者寫好一個 prompt：data classification、persona、instructions、output format</li>
+    <li>評核 AI 俾的設定同建議，搵出錯處</li>
+    <li>分清 AI、machine learning、deep learning、generative AI</li>
+    <li>比較 supervised、unsupervised、reinforcement learning</li>
+    <li>比較 predictive AI 同 generative AI，各舉一個 network 例子</li>
+    <li>解釋 neural network、transformer、GAN、VAE 的基本概念</li>
+    <li>解釋 hallucination，比較 fine tuning 同 RAG</li>
+    <li>將 Cisco 六個 AIOps 產品對應返用途</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li><b>Agentic AI</b> = 俾<b>目標</b>，佢自己計劃、用工具、檢查結果；改設定之前要<b>人批准</b></li>
+    <li>Prompt 四部分：<b>data classification、persona、instructions、output format</b></li>
+    <li>AI 的答案要<b>逐樣對</b>：答足要求？數字啱？有冇危險指令？點驗證、點 rollback？</li>
+    <li><b>Predictive</b> = 由過去資料<b>預測將來</b>；<b>generative</b> = <b>製造新內容</b></li>
+    <li><b>RAG</b> = LLM 答之前先查外部 database，減少 hallucination，又平又易更新</li>
+  </ol>
+  <p><b>⏭️ v2.0 冇列出：</b>第 5 節 training 方法、第 7–8 節（neural network、generative models 內部）。考試重點係<b>第 1–3 節</b>。</p>
+</div>
+
+<h2>1. Agentic AI 喺 network operations</h2>
+<p>一般 <b>generative AI</b>：你問一句，佢答一句。<b>Agentic AI</b>：你俾一個<b>目標</b>，佢自己分步驟、用工具、睇結果，再決定下一步。</p>
+<pre class="plain"><code>goal: "Branch 12 is slow. Find out why."
+        |
+        v
+    [ plan ] --&gt; [ use a tool ] --&gt; [ check the result ] --+
+        ^          show, ping, logs, tickets               |
+        +---------------- not solved yet ------------------+
+                                                           |
+    verify &lt;-- change &lt;-- [ a person approves ] &lt;-- proposal</code></pre>
+<div class="box exam"><span class="label">⭐ 考試重點：三代做法</span>
+<table>
+<tr><th></th><th>Script / Ansible</th><th>AIOps</th><th>Agentic AI</th></tr>
+<tr><td>做乜</td><td>跟<b>寫好的步驟</b></td><td>搵異常、<b>俾建議</b></td><td><b>推理、用工具、採取行動</b></td></tr>
+<tr><td>遇到未見過的情況</td><td>停低</td><td>出 alert</td><td>改計劃再試</td></tr>
+<tr><td>例子</td><td>每晚備份設定</td><td>Catalyst Center Assurance</td><td>Cisco <b>AI Canvas</b>、AI Assistant</td></tr>
+</table>
+</div>
+<p>喺 network 用嚟做乜：</p>
+<ul>
+<li><b>排錯</b>：同時睇 log、routing table、Wi-Fi 數據，搵 root cause</li>
+<li><b>改設定</b>：改之前檢查影響，改完驗證，唔啱就 rollback</li>
+<li><b>日常</b>：整理 ticket、檢查設定有冇跟公司標準</li>
+</ul>
+<div class="box exam"><span class="label">⭐ 考試重點：Guardrails</span>
+<table>
+<tr><th>風險</th><th>點控制</th></tr>
+<tr><td>改錯設定</td><td><b>Human in the loop</b>：改之前要人批准</td></tr>
+<tr><td>權力太大</td><td><b>Least privilege</b>：default 只俾 read-only</td></tr>
+<tr><td>唔知佢做過乜</td><td>每一步都留記錄（audit trail）</td></tr>
+<tr><td>資料外洩</td><td>限制佢睇到的資料</td></tr>
+<tr><td>答錯（hallucination）</td><td>用 <code>show</code> 驗證、先喺 lab 試、準備 rollback</td></tr>
+</table>
+</div>
+
+<h2>2. 寫 prompt</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：四個部分</span>
+<table>
+<tr><th>部分</th><th>作用</th><th>例子</th></tr>
+<tr><td><b>Data classification</b></td><td>呢啲資料<b>可唔可以俾</b>呢個 AI 睇</td><td>公開 AI：刪走密碼、key、SNMP community、公司 IP 同名</td></tr>
+<tr><td><b>Persona</b></td><td>叫佢扮邊個</td><td>「你係 senior network engineer」</td></tr>
+<tr><td><b>Instructions</b></td><td>做乜、有咩限制</td><td>「只准 10.1.1.0/24 去 10.2.2.10 的 TCP 443」</td></tr>
+<tr><td><b>Output format</b></td><td>要咩樣的答案</td><td>「只要 IOS 指令，唔使解釋」</td></tr>
+</table>
+</div>
+<p>差的 prompt：<code>write me an ACL</code>。好的 prompt：</p>
+<pre class="plain"><code>You are a senior network engineer.             &lt;- persona
+Write a Cisco IOS extended ACL that lets only  &lt;- instructions
+10.1.1.0/24 reach 10.2.2.10 on TCP port 443.
+Return CLI commands only, no explanation.      &lt;- output format
+All addresses are lab examples.                &lt;- data classification</code></pre>
+<p>考試會俾幾個 prompts 你揀：揀<b>四樣齊、限制清楚、冇洩露資料</b>嗰個。</p>
+
+<h2>3. 評核 AI 的答案</h2>
+<p>v2.0 講明會俾你睇 AI 的 output 同建議，問啱唔啱。逐樣對：</p>
+<ol>
+<li>有冇<b>答足</b>要求？有冇多咗唔關事的改動？</li>
+<li>VLAN、IP、mask、<b>wildcard</b>、方向（in / out）啱唔啱？</li>
+<li>建議同<b>徵狀</b>夾唔夾？</li>
+<li>有冇<b>危險動作</b>：<code>reload</code>、<code>no router ospf 1</code>、<code>write erase</code>？</li>
+<li>點驗證？點 rollback？</li>
+</ol>
+<h3>例題：搵錯處</h3>
+<p>要求：「Gi1/0/5 接 IP phone，後面有 PC。PC 喺 VLAN 10，voice 喺 VLAN 20。」AI 答：</p>
+<pre class="plain"><code>interface GigabitEthernet1/0/5
+ switchport mode trunk
+ switchport access vlan 20
+ switchport voice vlan 10
+ spanning-tree portfast</code></pre>
+<p>兩個錯：(1) IP phone 應該用 <code>switchport mode <b>access</b></code>，唔係 trunk。(2) VLAN <b>調轉咗</b>：access 應該係 10，voice 應該係 20。PortFast 冇錯，但最好加埋 BPDU guard。</p>
+<table>
+<tr><th>徵狀</th><th>AI 建議</th><th>評語</th></tr>
+<tr><td>OSPF neighbor 停喺 EXSTART</td><td>改 router ID</td><td>❌ 典型係 <b>MTU mismatch</b>，應該比較兩邊 MTU</td></tr>
+<tr><td>Clients 係 169.254.x.x</td><td>查 DHCP server、relay、VLAN</td><td>✅ 啱方向</td></tr>
+<tr><td>Port err-disabled（BPDU guard）</td><td>關咗 BPDU guard</td><td>❌ 有人插咗 switch，應該先拆走佢</td></tr>
+</table>
+
+<h2>4. 點解 network 要 AI</h2>
+<table>
+<tr><th>傳統工具</th><th>擅長</th><th>唔擅長</th></tr>
+<tr><td>Ansible、Terraform、Python</td><td>跟<b>寫好的規則</b>做，例如推 QoS policy</td><td>學識「正常」係點、發現異常</td></tr>
+<tr><td>Signature-based IPS</td><td>認得<b>已知</b>攻擊</td><td>未見過的新攻擊</td></tr>
+</table>
+<p>Machine learning 睇大量資料，學識 network 平時係點（<b>baselining</b>），之後就認到<b>異常（anomaly）</b>。AI 再報告、預測塞車、建議設定，甚至自動處理。</p>
+
+<h2>5. AI、ML、deep learning</h2>
+<pre class="plain"><code>+-- AI: imitate human intelligence ----------------------+
+|  +-- Machine learning: learn from data --------------+ |
+|  |  +-- Deep learning: many-layer neural networks -+ | |
+|  |  |   LLM, GAN, VAE (generative AI)              | | |
+|  |  +----------------------------------------------+ | |
+|  +---------------------------------------------------+ |
++--------------------------------------------------------+</code></pre>
+<div class="box exam"><span class="label">⭐ 考試重點：Cisco 的定義</span>
+<ul>
+<li><b>AI</b>：用電腦<b>模擬人類智能</b>（認 pattern、推理、解決問題）</li>
+<li><b>ML</b>：AI 的一部分，<b>由資料學習，唔使人手逐條寫 program</b></li>
+<li><b>Deep learning</b>：neural network 有<b>最少 2 個 hidden layers</b>（連 input、output 最少 4 層）</li>
+</ul>
+</div>
+<p>今日的 AI 全部係 <b>narrow AI</b>（只做某類工作）。同人一樣乜都識的 <b>general AI</b> 仲係假設。</p>
+<h3>四種訓練方法</h3>
+<table>
+<tr><th>方法</th><th>資料</th><th>例子</th></tr>
+<tr><td><b>Supervised</b></td><td><b>有 label</b>（輸入 + 正確答案）</td><td>狗相 + "Dog"；用以往客戶紀錄預測邊個會走數</td></tr>
+<tr><td><b>Unsupervised</b></td><td><b>冇 label</b>，自己分組、搵 pattern</td><td><b>Network anomaly detection</b></td></tr>
+<tr><td><b>Semi-supervised</b></td><td>少量有 label + 大量冇 label</td><td>Label 好貴時用</td></tr>
+<tr><td><b>Reinforcement</b></td><td>冇現成資料，<b>試錯</b>再睇回饋</td><td>自己同自己捉棋</td></tr>
+</table>
+
+<h2>6. Predictive AI 對 generative AI</h2>
+<div class="box exam"><span class="label">⭐ 考試重點</span>
+<table>
+<tr><th></th><th>Predictive AI</th><th>Generative AI</th></tr>
+<tr><td>做乜</td><td>分析過去同現在，<b>預測</b>將來</td><td>學咗 pattern，<b>創造</b>新的文字、圖、聲、片、code</td></tr>
+<tr><td>Network 用途</td><td>預測塞車、硬件故障、保安問題，<b>提早維修</b></td><td>寫設定、寫文件、解釋 error message、模擬 traffic</td></tr>
+<tr><td>例子</td><td>「呢條 WAN link 三個星期後會滿」</td><td>「寫一段 OSPF 設定俾我」，ChatGPT</td></tr>
+</table>
+</div>
+<div class="box warn"><span class="label">⚠️ 唔好盲信</span><p>一般聊天 AI 唔係專為 network 而設，會 <b>hallucinate</b>：講得好肯定但係錯。AI 寫的設定，一定要睇過、喺 lab 試過先好落 production。</p></div>
+
+<h2>7. Neural network 點運作</h2>
+<pre class="plain"><code> input layer    hidden layer 1   hidden layer 2    output layer
+
+     o  -----------  o  -----------  o
+     o  -----------  o  -----------  o  -----------  o   "dog"
+     o  -----------  o  -----------  o
+          weights          weights        weights</code></pre>
+<table>
+<tr><th>名詞</th><th>意思</th></tr>
+<tr><td><b>Node</b></td><td>人工神經元。輸入夠大就 "fire"，將資料傳去下一層</td></tr>
+<tr><td><b>Weight</b></td><td>每條連接有幾重要。<b>訓練 = 調整 weights</b></td></tr>
+<tr><td><b>Backpropagation</b></td><td>答錯咗，<b>由尾向前</b>通知每一層調整 weights，重複到準為止</td></tr>
+</table>
+<p>層數越多，睇得越深：前面幾層認到邊緣，後面先認到係狗定車。</p>
+
+<h2>8. Generative models</h2>
+<div class="box exam"><span class="label">📘 課程重點</span>
+<table>
+<tr><th>Model</th><th>點運作</th><th>擅長</th></tr>
+<tr><td><b>Transformer</b></td><td>用 <b>self-attention</b> 睇一串資料入面邊部分重要，估下一個應該係乜</td><td><b>文字</b>、code、翻譯。<b>LLM 都係用佢</b></td></tr>
+<tr><td><b>GAN</b>（Generative Adversarial Network）</td><td>兩個 network 對打：<b>generator</b> 造假，<b>discriminator</b> 捉假，兩個一齊進步</td><td><b>圖像</b>；細節多，適合畫 network diagram</td></tr>
+<tr><td><b>VAE</b>（Variational Autoencoder）</td><td><b>Encoder</b> 壓縮到只剩重點，<b>decoder</b> 還原</td><td>清除圖像雜訊、搵 <b>anomaly</b></td></tr>
+</table>
+</div>
+<ul>
+<li>Transformer 有 <b>encoder</b>（理解輸入）同 <b>decoder</b>（產生輸出）；翻譯兩個都用，<b>GPT</b> 主要用 decoder</li>
+<li><b>LLM</b>（Large Language Model）：用極大量資料訓練的 transformer，乜語言工作都做到。<b>NLP</b> 係成個領域，傳統做法用較細資料做<b>一件</b>指定工作</li>
+<li><b>Unimodal</b>：輸入同輸出同一類（文字 → 文字）；<b>multimodal</b>：唔同類（文字 → 圖）</li>
+</ul>
+<div class="box note"><span class="label">📝 Slide 前後唔一致</span><p>39-02 話 generative AI 通常用 supervised learning 訓練，39-03 又話 transformer 可以 unsupervised。實際上 LLM 先用<b>冇人手 label</b> 的大量文字預訓練（self-supervised），之後先用有 label 的例子同人類回饋微調。</p></div>
+
+<h2>9. Hallucination 同 RAG</h2>
+<p>LLM 只識訓練時見過的嘢，唔知你公司的設定，亦唔知最新資料，就會亂作。三個解決方法：</p>
+<div class="box exam"><span class="label">⭐ 考試重點</span>
+<table>
+<tr><th>方法</th><th>點做</th><th>成本</th><th>更新資料</th></tr>
+<tr><td>由零訓練新 model</td><td>用自己的資料起一個</td><td>最貴</td><td>難</td></tr>
+<tr><td><b>Fine tuning</b></td><td>喺現成 LLM 上再訓練，<b>改 weights</b></td><td>貴</td><td>難，仲可能<b>忘記</b>舊知識</td></tr>
+<tr><td><b>RAG</b>（Retrieval-Augmented Generation）</td><td>答之前先<b>查外部 database</b>，<b>唔改 model</b></td><td><b>平</b></td><td><b>易</b>，更新 database 就得</td></tr>
+</table>
+</div>
+<pre class="plain"><code>1. Prepare
+   documents --&gt; chunks --&gt; [ embedding model ] --&gt; [ vector DB ]
+
+2. Each question
+   question --&gt; [ embedding model ] --&gt; search the [ vector DB ]
+                                               |
+                                        matching chunks
+                                               v
+   answer &lt;------ [ LLM ] &lt;------ question + matching chunks</code></pre>
+<ul>
+<li><b>Embedding model</b> 將文字變成一串數字（<b>vector</b>），意思相近的數字就接近，所以搵到相關段落</li>
+<li>文件更新，embedding model 就更新 <b>vector database</b></li>
+<li>公司內部文件可以留喺自己地方，唔使公開</li>
+<li>Network 用途：查舊事故點解決、按公司標準寫設定、預測維修</li>
+</ul>
+
+<h2>10. Cisco AIOps 產品</h2>
+<p><b>AIOps</b> = Artificial Intelligence for IT Operations。六個產品都有 traffic analytics、anomaly detection、root cause analysis，分別在於<b>睇邊度</b>：</p>
+<div class="box exam"><span class="label">⭐ 考試重點</span>
+<table>
+<tr><th>產品</th><th>睇邊度</th><th>特點</th></tr>
+<tr><td><b>Catalyst Center</b></td><td><b>Campus / branch</b></td><td><b>AI Network Analytics</b>：baseline、同其他 network 比較、搵趨勢</td></tr>
+<tr><td><b>Meraki</b></td><td><b>Cloud-managed</b> 分店</td><td><b>Auto RF</b> 自動揀 Wi-Fi channel 同 power</td></tr>
+<tr><td><b>Nexus Dashboard</b></td><td><b>Data center</b>（Nexus、MDS）</td><td>一個畫面做 provisioning、監察、容量規劃；Insights 做分析</td></tr>
+<tr><td><b>AppDynamics</b></td><td><b>Application</b> 本身</td><td>Server 上裝 agent，追蹤每個 transaction 慢喺邊</td></tr>
+<tr><td><b>ThousandEyes</b></td><td><b>Internet、ISP、cloud 路徑</b></td><td>全球都有 agents，搵出係 ISP 定自己的問題</td></tr>
+<tr><td><b>Secure Network Analytics</b>（舊名 StealthWatch）</td><td><b>Security</b></td><td>學識正常 traffic，發現 C&amp;C、ransomware、內鬼；叫 <b>ISE</b> 隔離中招的機</td></tr>
+</table>
+</div>
+<table>
+<tr><th>ThousandEyes agent</th><th>裝喺</th></tr>
+<tr><td>Enterprise agent</td><td>公司內部</td></tr>
+<tr><td>Endpoint agent</td><td>用戶電腦</td></tr>
+<tr><td>Cloud agent</td><td>Cisco 管理，分佈喺各地 ISP 同 cloud</td></tr>
+</table>
+
+<div class="box link"><span class="label">🔗 跨章連繫</span><p>管理方式同 Ansible 見 <a href="s38.html">Section 38</a>；IPS 同 anomaly-based 偵測見 <a href="s32.html">Section 32</a>；ACL 見 <a href="s28.html">Section 28</a>。</p></div>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 系統分析過去兩年的錯誤紀錄同溫度，話某部 switch 下個月會壞。係 predictive 定 generative AI？</summary><p>Predictive。</p></details>
+<details class="q"><summary>Q2. 俾 ML 一堆冇 label 的 traffic，叫佢搵出唔尋常的。係邊種 learning？</summary><p>Unsupervised learning。</p></details>
+<details class="q"><summary>Q3. AI、ML、deep learning 的關係？</summary><p>ML 係 AI 的一部分，deep learning 係 ML 的一部分（最少 2 個 hidden layers 的 neural network）。</p></details>
+<details class="q"><summary>Q4. 公司想 chatbot 識答內部設定標準，而標準每星期都改。Fine tuning 定 RAG？</summary><p>RAG。更新 database 就得，唔使再訓練。</p></details>
+<details class="q"><summary>Q5. RAG 入面，邊個組件將問題變成 vector？</summary><p>Embedding model。</p></details>
+<details class="q"><summary>Q6. GAN 的兩個 networks 各做乜？</summary><p>Generator 造新資料；discriminator 分辨真假。</p></details>
+<details class="q"><summary>Q7. 香港用戶投訴 SaaS 好慢，你懷疑係 ISP 中間某段。用邊個 Cisco 產品？</summary><p>ThousandEyes。</p></details>
+<details class="q"><summary>Q8. 邊個產品用 baseline 發現一部 PC 突然不停連去可疑 server，並叫 ISE 隔離佢？</summary><p>Cisco Secure Network Analytics（StealthWatch）。</p></details>
+<details class="q"><summary>Q9. Backpropagation 改變 neural network 入面的乜？</summary><p>連接的 weights。</p></details>
+<details class="q"><summary>Q10. 同事想將 production router 的 running-config 貼入公開 AI 搵錯。有咩問題？</summary><p>設定入面有 password hash、SNMP community、內部 IP，屬於敏感資料。要先刪走，或者用公司批准的 AI。</p></details>
+<details class="q"><summary>Q11. AI agent 發現 R1 的 ACL 有錯，想即刻改。按 best practice，下一步係乜？</summary><p>將建議交俾人<b>批准</b>（human in the loop），批准後先改，再驗證，並準備 rollback。</p></details>
+<details class="q"><summary>Q12. 邊個 prompt 最好？(a)「幫我設定 OSPF」(b)「你係 network engineer。寫 R1 的 IOS 設定：process 1、area 0、router ID 1.1.1.1、g0/1 設 passive。只要指令。地址係 lab 例子。」</summary><p>(b)：persona、instructions、output format、data classification 四樣齊。</p></details>
+<details class="q"><summary>Q13. AI 叫你用 <code>permit ip 10.1.1.0 255.255.255.0 any</code> 寫 ACL。錯喺邊？</summary><p>ACL 要用 wildcard mask：<code>permit ip 10.1.1.0 0.0.0.255 any</code>。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li>AI ⊃ ML ⊃ deep learning（≥ 2 hidden layers）</li>
+<li>Predictive 預測；generative 創造</li>
+<li>Hallucination → RAG（平、易更新）好過 fine tuning（貴、會忘記）</li>
+<li>Embedding model → vector DB → LLM</li>
+<li>Catalyst Center campus、Meraki cloud、Nexus Dashboard DC、AppDynamics app、ThousandEyes Internet、Secure Network Analytics 保安</li>
+<li>Agentic AI：目標 → 計劃 → 工具 → 檢查；人批准、least privilege、audit trail</li>
+<li>Prompt：data classification、persona、instructions、output format</li>
+<li>評核：答足？數字啱？同徵狀夾？危險？點驗證？</li>
+</ul></div>
+<div class="box exam"><span class="label">📘 課程速記（v2.0 冇列出）</span><ul>
+<li>Supervised label、unsupervised 冇 label、reinforcement 試錯</li>
+<li>Weight = 重要性；backpropagation = 調整 weights</li>
+<li>Transformer 文字、GAN 圖（generator 對 discriminator）、VAE 壓縮再還原</li>
+</ul></div>
+</main>
+</body>
+</html>

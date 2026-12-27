@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 5</title></head>
+<body>
+<span class="crumb">1.0 Network Infrastructure and Connectivity › Section 5</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 5 · 基礎，冇獨立 topic · Source: 05-02 (20 slides)</p>
+<h1>The Transport Layer：TCP 同 UDP</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>解釋 Layer 4 點樣用 port number 分開同一條線上的多個 sessions</li>
+    <li>比較 TCP 同 UDP：connection、sequencing、reliability、flow control、overhead</li>
+    <li>寫得出 TCP three-way handshake 的三個 messages</li>
+    <li>認得 TCP header 同 UDP header 的主要 fields</li>
+    <li>背熟常用 application 的 port number，同埋用 TCP 定 UDP</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li>TCP 四個特性：<b>connection oriented、sequencing、reliable (acknowledgment)、flow control</b>；UDP 四樣都冇</li>
+    <li>Three-way handshake：<b>SYN → SYN-ACK → ACK</b></li>
+    <li>Header size：TCP 最少 <b>20 bytes</b>，UDP <b>8 bytes</b></li>
+    <li>即時的 voice 同 video 用 UDP，因為等重傳冇意思</li>
+    <li>Port：FTP 21、SSH 22、Telnet 23、SMTP 25、DNS 53（TCP + UDP）、TFTP 69、HTTP 80、SNMP 161、HTTPS 443</li>
+  </ol>
+</div>
+
+<h2>1. Layer 4 做乜</h2>
+<p>Transport layer 喺兩部 host 之間提供 transparent 的資料傳送，負責 <b>end-to-end error recovery</b> 同 <b>flow control</b>。兩個主要資料：用 <b>TCP 定 UDP</b>，同 <b>port number</b>。</p>
+<ul>
+<li><b>Flow control</b>：調整 sender 的速度，確保 receiver 應付得到</li>
+<li><b>Session multiplexing</b>：一部 host 可以喺同一條線上同時維持多個 sessions，並分得清邊份 traffic 屬於邊個</li>
+</ul>
+
+<h2>2. Port number 點樣分開 sessions</h2>
+<p><b>Destination port</b> 話俾對方知，資料要交俾邊個 upper-layer protocol（例如 HTTP 用 80、SMTP 用 25）。<b>Source port</b> 由 sender 隨機揀一個未用緊的（ephemeral port），對方回覆時就用佢做 destination。</p>
+<pre class="plain"><code>PC 10.10.10.10                          Server 203.0.113.5
+   |                                             |
+   |  SRC 1500  DST 80   -----------------------&gt; |  request
+   | &lt;-----------------------  SRC 80  DST 1500   |  reply
+   |                                             |</code></pre>
+<div class="box exam"><span class="label">⭐ 考試重點：回程的 port 會對調</span>
+<p>去程係 SRC 1500、DST 80；回程就係 SRC 80、DST 1500。<mark class="k">Source 同 destination port 的組合用嚟追蹤 session</mark>。喺 ACL 同 firewall 題，成日就係考呢個方向問題。</p>
+</div>
+<h3>例題：同一部 PC 開三個連線</h3>
+<table>
+<tr><th>Session</th><th>Source</th><th>Destination</th><th>用途</th></tr>
+<tr><td>1</td><td>10.10.10.10 : 50001</td><td>203.0.113.5 : 80</td><td>Browser tab A</td></tr>
+<tr><td>2</td><td>10.10.10.10 : 50002</td><td>203.0.113.5 : 80</td><td>Browser tab B（同一個網站）</td></tr>
+<tr><td>3</td><td>10.10.10.10 : 50003</td><td>203.0.113.9 : 25</td><td>寄 email</td></tr>
+</table>
+<p>Session 1 同 2 的 IP 同 destination port 都一樣，靠 <b>source port</b> 分開，所以兩個 tab 的內容唔會撈亂。</p>
+
+<h2>3. TCP（Transmission Control Protocol）</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：TCP 四個特性</span>
+<table>
+<tr><th>特性</th><th>意思</th><th>靠邊個 field</th></tr>
+<tr><td><b>Connection oriented</b></td><td>傳 data 前先建立 connection，建立後可以雙向傳送</td><td>SYN / ACK / FIN flags（code bits）</td></tr>
+<tr><td><b>Sequencing</b></td><td>Segments 按正確次序處理，知道有冇漏</td><td>Sequence number</td></tr>
+<tr><td><b>Reliable</b></td><td>Receiver 會送 acknowledgment；遺失的 segment 會重傳</td><td>Acknowledgment number</td></tr>
+<tr><td><b>Flow control</b></td><td>Receiver 話俾 sender 知一次可以收幾多</td><td>Window</td></tr>
+</table>
+</div>
+<h3>3.1 Three-way handshake</h3>
+<pre class="plain"><code>Sender                                 Receiver
+  |  -------------- SYN --------------&gt;  |   "Can we talk?"
+  |  &lt;----------- SYN-ACK -------------  |   "Yes. Can you hear me?"
+  |  -------------- ACK --------------&gt;  |   "Yes."
+  |  ============== data ==============  |</code></pre>
+<div class="box tip"><span class="label">💡 點解要三步</span><p>每一邊都要證實兩件事：我送出去的對方收到，對方送的我又收到。SYN 同 SYN-ACK 證實咗去程，SYN-ACK 同 ACK 證實咗回程。兩步的話，receiver 唔知自己的 SYN 有冇到。</p></div>
+<h3>3.2 TCP header</h3>
+<pre class="plain"><code>Bit 0                         15 16                         31
++------------------------------+------------------------------+
+|       Source Port (16)       |     Destination Port (16)    |
++------------------------------+------------------------------+
+|                     Sequence Number (32)                    |
++-------------------------------------------------------------+
+|                  Acknowledgment Number (32)                 |
++--------+----------+----------+------------------------------+
+| HLen(4)| Resvd(6) | Code (6) |          Window (16)         |
++--------+----------+----------+------------------------------+
+|         Checksum (16)        |          Urgent (16)         |
++------------------------------+------------------------------+
+|                 Options (0 or 32, if any)                   |
++-------------------------------------------------------------+</code></pre>
+<p>冇 options 時係 <b>20 bytes</b>（5 行 × 4 bytes）。頭一行係 source port，跟住係 destination port。</p>
+
+<h2>4. UDP（User Datagram Protocol）</h2>
+<p>UDP 係 <b>best effort</b>：冇 handshake、冇 sequencing、冇 acknowledgment、冇 flow control。需要 error detection 同 recovery 的話，就由 upper layer 自己做。</p>
+<pre class="plain"><code>Bit 0                         15 16                         31
++------------------------------+------------------------------+
+|       Source Port (16)       |     Destination Port (16)    |
++------------------------------+------------------------------+
+|          Length (16)         |         Checksum (16)        |
++------------------------------+------------------------------+</code></pre>
+<p>得 <b>8 bytes</b>，所以 overhead 細好多。</p>
+<div class="box warn"><span class="label">⚠️ 常見錯誤</span><p>"Unreliable" 唔係話 UDP 成日壞，係話佢<b>唔保證</b>送到、唔會話你知送唔送到。UDP header 仍然有 checksum，所以仍然 detect 到 corrupted data，只係唔會重傳。</p></div>
+
+<h2>5. TCP 定 UDP？</h2>
+<table>
+<tr><th></th><th>TCP</th><th>UDP</th></tr>
+<tr><td>Connection</td><td>要，three-way handshake</td><td>唔要</td></tr>
+<tr><td>Sequencing</td><td>有</td><td>冇</td></tr>
+<tr><td>Acknowledgment、重傳</td><td>有</td><td>冇</td></tr>
+<tr><td>Flow control</td><td>有（window）</td><td>冇</td></tr>
+<tr><td>Header</td><td>20 bytes 起</td><td>8 bytes</td></tr>
+<tr><td>適合</td><td>一個 byte 都唔可以錯：web、email、檔案、SSH</td><td>即時：voice、video；或者一問一答的小查詢</td></tr>
+</table>
+<div class="box tip"><span class="label">💡 點解打電話唔用 TCP</span><p>講電話時漏咗 20 ms 聲音，耳仔幾乎聽唔出。如果用 TCP 重傳，嗰 20 ms 遲咗半秒先到，插返入去已經冇意思，仲會令後面全部延遲。</p></div>
+
+<h2>6. 常用 port number</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：要背熟</span>
+<table>
+<tr><th>Protocol</th><th>Port</th><th>TCP / UDP</th><th>用途</th></tr>
+<tr><td>FTP</td><td>21（control）</td><td>TCP</td><td>傳檔案，要登入</td></tr>
+<tr><td>SSH</td><td>22</td><td>TCP</td><td>加密遙距 CLI</td></tr>
+<tr><td>Telnet</td><td>23</td><td>TCP</td><td>明文遙距 CLI</td></tr>
+<tr><td>SMTP</td><td>25</td><td>TCP</td><td>寄 email</td></tr>
+<tr><td>DNS</td><td>53</td><td><b>TCP 同 UDP</b></td><td>名轉 IP。一般查詢用 UDP</td></tr>
+<tr><td>TFTP</td><td>69</td><td>UDP</td><td>簡單傳檔案，冇登入</td></tr>
+<tr><td>HTTP</td><td>80</td><td>TCP</td><td>Web</td></tr>
+<tr><td>SNMP</td><td>161</td><td>UDP</td><td>監察設備</td></tr>
+<tr><td>HTTPS</td><td>443</td><td>TCP</td><td>加密 web</td></tr>
+</table>
+<p>Slide 冇列，但其他章會用到：DHCP UDP 67（server）/ 68（client）、NTP UDP 123、SNMP trap UDP 162、Syslog UDP 514。</p>
+</div>
+<p>記法：FTP 同 TFTP 都係傳檔案，但 <b>T</b>FTP 的 T 係 <b>Trivial</b>，簡單到冇登入、冇 TCP。</p>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 寫出 TCP three-way handshake 的三個 messages，同埋每個由邊個送出。</summary><p>Client 送 SYN；server 回 SYN-ACK；client 回 ACK。之後先開始傳 data。</p></details>
+<details class="q"><summary>Q2. PC 用 source port 51000 連去 web server 的 HTTPS。Server 回覆的 segment，source 同 destination port 係乜？</summary><p>Source 443，destination 51000。回程會對調。</p></details>
+<details class="q"><summary>Q3. 邊個 protocol 冇 flow control、冇 acknowledgment、header 得 8 bytes？</summary><p>UDP。</p></details>
+<details class="q"><summary>Q4. 點解 VoIP 用 UDP？</summary><p>即時聲音唔可以等重傳，TCP 的 handshake、acknowledgment 同重傳會增加 delay 同 overhead。漏少少聲音影響好細。</p></details>
+<details class="q"><summary>Q5. 同一部 PC 開兩個 browser tab 去同一個網站。Server 靠乜分開兩個 session？</summary><p>兩個 session 的 source IP、destination IP、destination port 都一樣，靠唔同的 source port 分開。</p></details>
+<details class="q"><summary>Q6. TCP 邊個 header field 負責 flow control？邊個負責排次序？</summary><p>Window 負責 flow control；sequence number 負責排次序。</p></details>
+<details class="q"><summary>Q7. 邊個常用 protocol 同時用 TCP 同 UDP？Port 係幾多？</summary><p>DNS，port 53。</p></details>
+<details class="q"><summary>Q8. TFTP 同 FTP 各用邊個 transport protocol 同 port？</summary><p>TFTP 用 UDP 69；FTP 用 TCP 21（control）。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li>L4 = TCP / UDP + port number；PDU 係 segment</li>
+<li>Session multiplexing：source port + destination port 分開 sessions；回程對調</li>
+<li>TCP：connection、sequencing、ack 同重傳、flow control（window）；header 20 bytes</li>
+<li>Handshake：SYN、SYN-ACK、ACK</li>
+<li>UDP：best effort，乜都冇；header 8 bytes（source port、destination port、length、checksum）</li>
+<li>即時 → UDP；唔可以錯 → TCP</li>
+<li>21 FTP、22 SSH、23 Telnet、25 SMTP、53 DNS、69 TFTP、80 HTTP、161 SNMP、443 HTTPS</li>
+<li>UDP 嗰批：TFTP 69、SNMP 161、DHCP 67/68、NTP 123、Syslog 514；DNS 53 兩樣都有</li>
+</ul></div>
+</main>
+</body>
+</html>

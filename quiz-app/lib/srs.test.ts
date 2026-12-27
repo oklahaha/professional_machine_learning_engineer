@@ -306,3 +306,14 @@ test("buildQueue shuffle picks the same new cards across a day boundary", () => 
   const day2 = buildQueue(deck, {}, { newPerDay: 10, reviewPerDay: 0, newDone: 0, reviewsDone: 0, shuffleSeed: 5 }, NOW + DAY);
   assert.deepEqual(day1, day2, "an unstudied card is not swapped out just because a day passed");
 });
+
+test("buildQueue shuffle does not keep cards with near-identical ids together", () => {
+  // CCNA's cloze siblings are "<note>-0" and "<note>-1", and each one gives away the other's answer.
+  const deck = [card("1648586676828-0"), card("1648586676828-1"), ...Array.from({ length: 18 }, (_, i) => card(`16485866${i * 7919}-0`))];
+  let together = 0;
+  for (let seed = 1; seed <= 1000; seed++) {
+    const q = buildQueue(deck, {}, { newPerDay: 99, reviewPerDay: 0, newDone: 0, reviewsDone: 0, shuffleSeed: seed * 7919 }, NOW);
+    if (Math.abs(q.indexOf(deck[0].id) - q.indexOf(deck[1].id)) === 1) together++;
+  }
+  assert.ok(together < 200, `next to each other in ${together} of 1000 shuffles; chance is 100`);
+});

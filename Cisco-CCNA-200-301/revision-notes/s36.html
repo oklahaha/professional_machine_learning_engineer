@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 36</title></head>
+<body>
+<span class="crumb">1.0 Network Infrastructure and Connectivity › Section 36</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 36 · Topic 1.2 · Source: 36-02 至 36-09 (64 slides)</p>
+<h1>Cloud Computing 同 Virtualization</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>比較 on-premises、colo、cloud</li>
+    <li>講出 NIST 五個 essential characteristics</li>
+    <li>分清 IaaS、PaaS、SaaS：邊部分你管，邊部分 provider 管</li>
+    <li>分清 public、private、community、hybrid cloud</li>
+    <li>比較 Type 1、Type 2 hypervisor 同 container，解釋 VRF</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li><b>Hypervisor</b> 令一部實體 server 行多部獨立 VM</li>
+    <li><b>Type 1</b> 直接行喺硬件（ESXi、Hyper-V、KVM）；<b>Type 2</b> 行喺 host OS 上面（VirtualBox、VMware Workstation）</li>
+    <li><b>VM</b> 每部有自己的 OS：GB 級、開機要分鐘、隔離較高</li>
+    <li><b>Container</b> 共用 host 的 OS：MB 級、秒速開、隔離較低，例如 Docker</li>
+    <li>Container 將 application 同 <b>dependencies</b> 包埋一齊，搬去另一部 OS kernel 同 CPU 類型夾的機，行起嚟都一樣</li>
+  </ol>
+  <p><b>⏭️ v2.0 冇列出：</b>第 1–4 節（cloud）同第 6 節（VRF 等）。只溫<b>第 5 節</b>（hypervisor、VM、container）就夠。</p>
+</div>
+
+<h2>1. 傳統部署</h2>
+<table>
+<tr><th></th><th>On premises</th><th>Colocation（colo）</th></tr>
+<tr><td>地方</td><td>自己大廈</td><td>租 data center 的位</td></tr>
+<tr><td>Server、network 設備</td><td>自己買</td><td><b>都係自己買</b></td></tr>
+<tr><td>電、冷氣、實體保安</td><td>自己負責</td><td>Colo 負責</td></tr>
+<tr><td>成本</td><td><b>CapEx</b>（一次過買）</td><td>設備 CapEx + 月費 <b>OpEx</b></td></tr>
+<tr><td>加一部 server</td><td>通常超過一個星期</td><td>差唔多</td></tr>
+</table>
+
+<h2>2. 咩先叫 cloud</h2>
+<p>「放喺第二度的 IT 服務」唔係正確定義：colo 都喺第二度但唔係 cloud，而 private cloud 可以喺自己大廈。要符合 <b>NIST</b> 五個特徵：</p>
+<div class="box exam"><span class="label">📘 課程重點：Essential characteristics</span>
+<table>
+<tr><th>特徵</th><th>意思</th></tr>
+<tr><td><b>On-demand self-service</b></td><td>自己喺網頁就開到，<b>唔使等人處理</b></td></tr>
+<tr><td><b>Rapid elasticity</b></td><td>即時加減容量，睇落好似無限</td></tr>
+<tr><td><b>Broad network access</b></td><td>手機、laptop 等都經 network 用到</td></tr>
+<tr><td><b>Resource pooling</b></td><td>好多客戶共用同一批硬件（multi-tenant）</td></tr>
+<tr><td><b>Measured service</b></td><td>有計量，用幾多計幾多</td></tr>
+</table>
+</div>
+
+<h2>3. Service models</h2>
+<div class="box exam"><span class="label">📘 課程重點：邊個管邊層</span>
+<table>
+<tr><th>層</th><th>On-prem</th><th>Colo</th><th>IaaS</th><th>PaaS</th><th>SaaS</th></tr>
+<tr><td>Data</td><td>你</td><td>你</td><td>你</td><td>你</td><td>Provider</td></tr>
+<tr><td>Applications</td><td>你</td><td>你</td><td>你</td><td>你</td><td>Provider</td></tr>
+<tr><td>Operating system</td><td>你</td><td>你</td><td><b>你</b></td><td><b>Provider</b></td><td>Provider</td></tr>
+<tr><td>Hypervisor</td><td>你</td><td>你</td><td>Provider</td><td>Provider</td><td>Provider</td></tr>
+<tr><td>Compute、storage、network</td><td>你</td><td>你</td><td>Provider</td><td>Provider</td><td>Provider</td></tr>
+<tr><td>Facility</td><td>你</td><td><b>Provider</b></td><td>Provider</td><td>Provider</td><td>Provider</td></tr>
+</table>
+</div>
+<table>
+<tr><th>Model</th><th>你攞到乜</th><th>例子</th></tr>
+<tr><td><b>IaaS</b></td><td>一部 VM，由 OS 開始自己搞</td><td>AWS EC2、Azure VM</td></tr>
+<tr><td><b>PaaS</b></td><td>一個開發環境，放 code 就得</td><td>AWS Elastic Beanstalk、Google App Engine</td></tr>
+<tr><td><b>SaaS</b></td><td>一個用得的 application</td><td>Salesforce、Microsoft 365、Webex</td></tr>
+</table>
+
+<h2>4. Deployment models</h2>
+<table>
+<tr><th>Model</th><th>俾邊個用</th><th>備註</th></tr>
+<tr><td><b>Public</b></td><td>公眾</td><td>最普遍：AWS、Azure</td></tr>
+<tr><td><b>Private</b></td><td><b>一間</b>機構內的唔同部門</td><td>可以 on-prem 或 off-prem，可以由第三方營運</td></tr>
+<tr><td><b>Community</b></td><td>有<b>共同需要</b>的一組機構</td><td>最少見，例如政府部門</td></tr>
+<tr><td><b>Hybrid</b></td><td>兩種或以上<b>連埋一齊</b></td><td>例如平時 private，高峰 <b>cloud burst</b> 去 public</td></tr>
+</table>
+<div class="box warn"><span class="label">⚠️ Private cloud ≠ on-premises</span><p>分別喺五個特徵。傳統 on-prem 要開 ticket，等幾個 team 人手設定；private cloud 係部門自己喺 web portal 撳掣，全自動開好。Provider 賣的 "dedicated server" 亦唔算真 private cloud，因為 network 仍然共用。</p></div>
+<h3>好處</h3>
+<ul>
+<li>大額 <b>CapEx 變成細額 OpEx</b>，唔使為高峰期長期養住設備</li>
+<li>加減容量快、推出 application 快、硬件更新由 provider 負責</li>
+<li>決定時仍然要計長遠 <b>TCO</b>。大部分公司係 on-prem 同 cloud 混用，唔係二選一</li>
+</ul>
+
+<h2>5. Server virtualization</h2>
+<p>以前一部 server 行一個 application，使用率約 <b>15%</b>，但電、冷氣、位置照計。幾個 application 塞入同一個 OS 又會互相拖累。<b>Hypervisor</b> 令一部實體 server 行多部獨立 <b>VM</b>，各有自己的 OS。</p>
+<pre class="plain"><code> Type 1 (bare metal)      Type 2                 Containers
+
+ | VM | VM | VM |         | VM | VM |            | App | App | App |
+ | OS | OS | OS |         | OS | OS |            | dep | dep | dep |
+ |  Hypervisor  |         | Hypervisor |         | Container engine |
+ |   Hardware   |         |  Host OS   |         |     Host OS      |
+                          |  Hardware  |         |     Hardware     |</code></pre>
+<div class="box exam"><span class="label">⭐ 考試重點</span>
+<table>
+<tr><th></th><th>Type 1 hypervisor</th><th>Type 2 hypervisor</th><th>Container</th></tr>
+<tr><td>行喺</td><td>直接喺硬件</td><td>Host OS 上面</td><td>Host OS 上面的 engine</td></tr>
+<tr><td>每個有自己 OS？</td><td>有</td><td>有</td><td><b>冇，共用</b></td></tr>
+<tr><td>大細、開機</td><td>GB，分鐘</td><td>GB，分鐘</td><td><b>MB，秒</b></td></tr>
+<tr><td>隔離程度</td><td>高</td><td>高</td><td>較低</td></tr>
+<tr><td>用途</td><td>Data center、cloud</td><td>自己部電腦做測試</td><td>Microservices、CI/CD</td></tr>
+<tr><td>例子</td><td>VMware ESXi、Hyper-V、KVM</td><td>VMware Workstation、VirtualBox</td><td><b>Docker</b></td></tr>
+</table>
+</div>
+<p>Container 將 application 同佢的 <b>dependencies</b>（libraries 等）包埋一齊，所以搬去另一部機都行得一樣，前提係 OS kernel 同 CPU 類型要夾。</p>
+
+<h2>6. Network virtualization</h2>
+<table>
+<tr><th>技術</th><th>做乜</th></tr>
+<tr><td><b>Virtual switch</b></td><td>Host 入面連接 VMs 的 switch。Host 去實體 switch 用 <b>trunk</b>，載多個 VLAN</td></tr>
+<tr><td><b>Virtual router / firewall</b></td><td>以 VM 形式行，例如 CSR 1000V</td></tr>
+<tr><td><b>Firewall contexts</b></td><td>一部 ASA 分成幾個獨立 firewall，各有設定</td></tr>
+<tr><td><b>VRF</b>（Virtual Routing and Forwarding）</td><td>一部 router 分成幾張獨立 <b>routing table</b></td></tr>
+</table>
+<div class="box exam"><span class="label">📘 課程重點：VRF</span><p>兩個客戶都用 <b>10.0.2.0/24</b>，一張 routing table 放唔到。Provider 的 PE router 將客戶 A 的 interfaces 放入 VRF-A，客戶 B 放入 VRF-B，<b>IP 重疊都冇問題</b>，亦互相見唔到。<b>VLAN 喺 L2 分隔，VRF 喺 L3 分隔。</b></p></div>
+<p><b>Virtualization</b>：一部實體機變<b>多部</b>虛擬機（慳錢、有彈性）。<b>Clustering</b>：多部實體機變<b>一個</b>系統（redundancy、performance）。方向啱啱相反。</p>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 公司租 VM，自己裝 Linux 同 patch。係邊個 service model？</summary><p>IaaS，因為 OS 由客戶管。</p></details>
+<details class="q"><summary>Q2. 「按使用量收費」同「唔使打電話俾 provider 就開到 server」，各係邊個 NIST 特徵？</summary><p>Measured service；on-demand self-service。</p></details>
+<details class="q"><summary>Q3. 用 Microsoft 365 收發 email 係咩 model？你仲要管乜？</summary><p>SaaS。基礎設施到 application 都由 provider 管，你只管自己點樣用（用戶、權限、內容）。</p></details>
+<details class="q"><summary>Q4. Container 同 VM 最大的結構分別？</summary><p>VM 每部有自己的 guest OS；container 共用 host OS，只包 application 同 dependencies，所以細好多、快好多。</p></details>
+<details class="q"><summary>Q5. VirtualBox 裝喺 Windows laptop 上面，係 Type 1 定 Type 2？</summary><p>Type 2。</p></details>
+<details class="q"><summary>Q6. 一間 service provider 有兩個客戶都用 192.168.1.0/24。用咩技術喺同一部 router 分開？</summary><p>VRF。</p></details>
+<details class="q"><summary>Q7. 網店平時用自己的 private cloud，雙十一期間自動借用 AWS。係邊種 deployment model？呢個動作叫乜？</summary><p>Hybrid cloud；cloud bursting。</p></details>
+<details class="q"><summary>Q8. Colo 同 IaaS 差喺邊？</summary><p>Colo 只提供地方、電、冷氣、保安，server 係你買；IaaS 的硬件同 hypervisor 都係 provider 的，你只租 VM。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li>Type 1 bare metal（ESXi、KVM、Hyper-V）；Type 2 喺 OS 上（VirtualBox、Workstation）</li>
+<li>Container：共用 OS、Docker、秒速開</li>
+</ul></div>
+<div class="box exam"><span class="label">📘 課程速記（v2.0 冇列出）</span><ul>
+<li>五特徵：self-service、elasticity、network access、pooling、measured</li>
+<li>IaaS：你由 OS 起；PaaS：你管 app + data；SaaS：乜都唔使管</li>
+<li>Public、private（一間）、community（一群）、hybrid（混合、bursting）</li>
+<li>CapEx = 買；OpEx = 月費</li>
+<li>VRF = 多張 routing table；context = 多個 firewall</li>
+<li>Virtualization 一變多；clustering 多變一</li>
+</ul></div>
+</main>
+</body>
+</html>

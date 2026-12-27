@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 23</title></head>
+<body>
+<span class="crumb">1.0 Network Infrastructure and Connectivity › Section 23</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 23 · Topic 1.7 · Source: 23-02 至 23-05 (22 slides) ＋ Cisco 文件</p>
+<h1>DHCP：Server、Relay 同 Client</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>講出 DHCP 的好處，同邊啲設備應該用</li>
+    <li>順序寫出 DORA 四個 messages</li>
+    <li>將 Cisco router 設成 DHCP server、relay agent、client</li>
+    <li>用 <code>show</code> 指令驗證，排查攞唔到 IP 的原因</li>
+    <li>分 server、relay、client 三個角色去查 DHCP</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li><b>DORA</b>：Discover（broadcast）→ Offer → Request（broadcast）→ Ack</li>
+    <li>Server 用 UDP <b>67</b>，client 用 UDP <b>68</b></li>
+    <li><code>ip dhcp excluded-address</code> 喺 <b>global config</b>，唔喺 pool 入面</li>
+    <li><b><code>ip helper-address</code></b> 設喺<b>向住 clients</b> 的 interface，指去遠端 DHCP server</li>
+    <li>Router 做 client：<code>ip address dhcp</code></li>
+  </ol>
+</div>
+
+<h2>1. DHCP 做乜</h2>
+<p><b>Dynamic Host Configuration Protocol</b> 係 client/server protocol，自動派 IP address、subnet mask、default gateway、DNS server 等資料。</p>
+<ul>
+<li><b>省工夫</b>：集中管理，laptop 搬去邊都自動有啱的設定</li>
+<li><b>少錯誤</b>：冇人手打錯字，冇兩部機撞 IP</li>
+</ul>
+<table>
+<tr><th>用 DHCP</th><th>用 static IP</th></tr>
+<tr><td>Desktop、laptop、電話：數量多，冇人主動連去佢哋，IP 變咗冇所謂</td><td>Server、router、switch、printer：其他人要搵到佢，亦唔可以依賴 DHCP server 先用到</td></tr>
+</table>
+
+<h2>2. DORA</h2>
+<pre class="plain"><code>Client                                   DHCP server
+  | ---- Discover  "Any DHCP server?"  ----&gt; |  broadcast
+  | &lt;--- Offer     "You can have .11"  ----- |  unicast or broadcast
+  | ---- Request   "I'll take .11"     ----&gt; |  broadcast
+  | &lt;--- Ack       "It is yours"       ----- |  unicast or broadcast</code></pre>
+<div class="box exam"><span class="label">⭐ 考試重點</span>
+<ul>
+<li>次序：<b>D</b>iscover、<b>O</b>ffer、<b>R</b>equest、<b>A</b>cknowledge</li>
+<li>Client 未有 IP，所以 source 係 <code>0.0.0.0</code>，destination 係 <code>255.255.255.255</code></li>
+<li>Request 都用 broadcast，因為可能有幾部 server 俾咗 offer，要一次過通知晒邊個中選</li>
+</ul>
+</div>
+<p>IP 係<b>租</b>（lease）的。Cisco default 租 <b>1 日</b>：過咗 50% 會向原 server 續租，過咗 87.5% 仲未續到就向任何 server 問。</p>
+<div class="box tip"><span class="label">💡 見到 169.254.x.x</span><p>Windows 或 macOS 搵唔到 DHCP server，就會自己揀一個 <code>169.254.0.0/16</code> 的地址（APIPA / link-local）。所以一見到 169.254 開頭，就知係 <b>DHCP 失敗</b>，唔使再估。</p></div>
+
+<h2>3. Cisco router 做 DHCP server</h2>
+<pre class="plain"><code>R1(config)#<b>ip dhcp excluded-address 10.10.10.1 10.10.10.10</b>
+R1(config)#<b>ip dhcp pool 10.10.10.0_Clients</b>
+R1(dhcp-config)#<b>network 10.10.10.0 255.255.255.0</b>
+R1(dhcp-config)#<b>default-router 10.10.10.1</b>
+R1(dhcp-config)#<b>dns-server 10.10.20.10</b></code></pre>
+<table>
+<tr><th>指令</th><th>作用</th></tr>
+<tr><td><code>ip dhcp excluded-address</code></td><td>唔派呢段，留俾 server、printer 等 static 設備。<b>要先設</b>。派 IP 嗰部 router 會自動避開自己 interface 的 IP</td></tr>
+<tr><td><code>network</code></td><td>由邊個 subnet 派。Router 要有 interface 喺呢個 subnet（或者經 relay 收到）</td></tr>
+<tr><td><code>default-router</code></td><td>派俾 client 的 <b>default gateway</b></td></tr>
+<tr><td><code>dns-server</code></td><td>派俾 client 的 DNS server</td></tr>
+<tr><td><code>domain-name</code>、<code>lease</code></td><td>可選：domain 名、租期</td></tr>
+</table>
+<pre class="plain"><code>R1#<b>show ip dhcp pool</b>        ! total, leased and excluded addresses
+R1#<b>show ip dhcp binding</b>     ! which IP was given to which MAC
+R1#<b>show ip dhcp conflict</b>    ! addresses found already in use</code></pre>
+<div class="box warn"><span class="label">⚠️ 常見錯誤</span><p>(1) 冇 exclude server、printer 或者另一部 router 的 static IP，之後撞 IP。(2) <code>default-router</code> 寫錯，client 攞到 IP、同 subnet 通，但去唔到外面。(3) 以為 <code>excluded-address</code> 喺 pool 入面打。</p></div>
+
+<h2>4. External DHCP server 同 relay agent</h2>
+<p>大公司通常用中央 DHCP server。問題：Discover 係 <b>broadcast</b>，router <b>唔會轉發</b>，server 喺第二個 subnet 就收唔到。解決方法：叫 router 做 <b>DHCP relay agent</b>，將 broadcast 變成 <b>unicast</b> 送去 server，咁就唔使每個 subnet 放一部 server。</p>
+<pre class="plain"><code>clients --- broadcast ---&gt; F0/1 [ R1 ] --- unicast ---&gt; DHCP server
+10.10.10.0/24                                           10.10.20.10
+
+R1(config)#<b>interface f0/1</b>
+R1(config-if)#<b>ip helper-address 10.10.20.10</b></code></pre>
+<div class="box exam"><span class="label">⭐ 考試重點：放喺邊個 interface</span><p><code>ip helper-address</code> 要放喺<b>收到 client broadcast 嗰個 interface</b>（client 的 default gateway），唔係向住 server 嗰個。用 L3 switch 的話，就放喺嗰個 VLAN 的 <b>SVI</b>。</p></div>
+<p>Router 會喺 packet 寫低自己收 broadcast 嗰個 interface 的 IP，server 靠佢知道應該由<b>邊個 pool</b> 派。</p>
+
+<h2>5. Cisco router 做 DHCP client</h2>
+<p>Router 通常用 static IP。例外：細 office 冇買 static public IP，由 <b>ISP 經 DHCP</b> 派一個 public IP 俾 router 的 outside interface，再用 NAT 俾內部上網。</p>
+<pre class="plain"><code>R1(config)#<b>interface f0/0</b>
+R1(config-if)#<b>ip address dhcp</b>
+R1(config-if)#<b>no shutdown</b>
+
+R1#<b>show dhcp lease</b>
+Temp IP addr: 203.0.113.2  for peer on Interface: FastEthernet0/0
+Temp  sub net mask: 255.255.255.0
+   DHCP Lease server: 203.0.113.1, state: Bound
+   Lease: 86400 secs,  Renewal: 43200 secs,  Rebind: 75600 secs
+Temp default-gateway addr: 203.0.113.1</code></pre>
+<p>Router 會自動用收到的 default gateway 加一條 default route。</p>
+
+<h2>6. 排錯清單</h2>
+<table>
+<tr><th>徵狀</th><th>檢查</th></tr>
+<tr><td>所有 clients 係 169.254.x.x</td><td>DHCP server 有冇開；subnet 唔同的話有冇 <code>ip helper-address</code>；client 的 VLAN 啱唔啱</td></tr>
+<tr><td>得部分 clients 攞唔到</td><td>Pool 派晒（<code>show ip dhcp pool</code>）；switch port 的 VLAN；DHCP snooping 有冇擋（<a href="s27.html">Section 27</a>）</td></tr>
+<tr><td>攞到 IP 但上唔到網</td><td><code>default-router</code>、<code>dns-server</code></td></tr>
+<tr><td>Client 攞到奇怪 subnet 的 IP</td><td>有 rogue DHCP server（例如有人插咗屋企 router）</td></tr>
+</table>
+<p>Windows client：<code>ipconfig /release</code>、<code>ipconfig /renew</code>、<code>ipconfig /all</code>。</p>
+
+<h3>按角色查</h3>
+<div class="box exam"><span class="label">⭐ 考試重點</span>
+<table>
+<tr><th>角色</th><th>指令</th><th>睇乜</th></tr>
+<tr><td>Server</td><td><code>show ip dhcp binding</code></td><td>派咗邊個 IP 俾邊個 MAC</td></tr>
+<tr><td>Server</td><td><code>show ip dhcp pool</code></td><td>派咗幾多、仲有冇剩</td></tr>
+<tr><td>Server</td><td><code>show ip dhcp conflict</code></td><td>邊個 IP 已經有人用緊：可能係人手設定，亦可能係第二部 DHCP server 派咗同一段。搵到用緊嗰部機、解決咗先好 <code>clear ip dhcp conflict *</code></td></tr>
+<tr><td>Server</td><td><code>show run | section dhcp</code></td><td><code>network</code>、<code>default-router</code>、excluded-address 啱唔啱</td></tr>
+<tr><td>Relay</td><td><code>show ip interface g0/1</code></td><td>「Helper address is …」有冇、IP 啱唔啱</td></tr>
+<tr><td>Relay</td><td><code>ping 10.10.20.10 source g0/1</code></td><td>Server 有冇 route 返嚟 client subnet</td></tr>
+<tr><td>Client（IOS）</td><td><code>show dhcp lease</code></td><td>攞咗乜、由邊部 server 攞</td></tr>
+</table>
+</div>
+<ul>
+<li>Server 揀 pool 的方法：直接收到的 request，用<b>收到嗰個 interface</b> 的 subnet 對 <code>network</code>；經 relay 來的，用 relay 填入去的 <b>giaddr</b></li>
+<li><code>ip helper-address</code> 要設喺<b>向住 clients</b> 嗰個 interface 或 SVI，唔係向住 server 嗰個</li>
+</ul>
+<h3>例題：搵兩個錯</h3>
+<pre class="plain"><code>R1#<b>show running-config | section dhcp</b>
+ip dhcp excluded-address 10.10.10.1 10.10.10.10
+ip dhcp pool VLAN20
+ network 10.10.20.0 255.255.255.0
+ default-router 10.10.10.1
+ dns-server 10.10.30.53
+
+R1 g0/0.20   10.10.20.1  255.255.255.0
+Printer      10.10.20.9  255.255.255.0   (typed in by hand)</code></pre>
+<p>(1) <code>default-router</code> 係 10.10.<b>10</b>.1，唔喺 10.10.20.0/24：clients 有 IP 但<b>出唔到去</b>，應該係 10.10.20.1。(2) Excluded range 係 10.10.<b>10</b>.x，保護唔到 printer 的 10.10.<b>20</b>.9：server 可能派咗佢俾 client，造成<b>重複</b>。要加 <code>ip dhcp excluded-address 10.10.20.1 10.10.20.10</code>。R1 自己的 10.10.20.1 就算冇 exclude，IOS 都唔會派出去。</p>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 寫出 DORA 四步，邊兩步由 client 送？</summary><p>Discover、Offer、Request、Ack。Discover 同 Request 由 client 送，都係 broadcast。</p></details>
+<details class="q"><summary>Q2. DHCP server 係 172.100.10.1，clients 喺 R1 的 Gi0/1 後面，另一個 subnet。喺邊度打咩指令？</summary><p>喺 Gi0/1：<code>ip helper-address 172.100.10.1</code>。</p></details>
+<details class="q"><summary>Q3. 設定一個叫 Flackbox 的 pool，由 172.16.1.0/24 派，gateway 172.16.1.254，DNS 172.16.2.1，保留 .1 至 .20。</summary><p><code>ip dhcp excluded-address 172.16.1.1 172.16.1.20</code>（如果 172.16.1.254 係另一部 router，都要 exclude 埋）；<code>ip dhcp pool Flackbox</code>；<code>network 172.16.1.0 255.255.255.0</code>；<code>default-router 172.16.1.254</code>；<code>dns-server 172.16.2.1</code>。</p></details>
+<details class="q"><summary>Q4. PC 的 IP 係 169.254.33.7。代表乜？</summary><p>佢搵唔到 DHCP server，自己派咗 link-local 地址。</p></details>
+<details class="q"><summary>Q5. 點樣查邊部機攞咗 10.10.10.25？</summary><p><code>show ip dhcp binding</code>，會列出 IP 對 client 的 MAC / client ID。</p></details>
+<details class="q"><summary>Q6. 點解 DHCP Request 仍然用 broadcast，而唔係直接送俾揀中的 server？</summary><p>令其他有俾 offer 的 server 知道自己冇中選，可以收返個地址；而且 client 仲未正式用得個 IP。</p></details>
+<details class="q"><summary>Q7. 點解 web server 唔應該用 DHCP？</summary><p>其他人要用固定 IP 或 DNS 搵佢，IP 一變就斷；而且 DHCP server 出事時佢都要照常運作。</p></details>
+<details class="q"><summary>Q8. Clients 喺 VLAN 30，server 喺 VLAN 99，clients 攞唔到 IP。<code>ip helper-address</code> 應該打喺 VLAN 30 定 VLAN 99 的 SVI？</summary><p>VLAN 30，即係向住 clients 嗰個。</p></details>
+<details class="q"><summary>Q9. <code>show ip dhcp conflict</code> 列出 10.10.10.50。代表乜？</summary><p>Server 發現 10.10.10.50 已經有人用緊，但唔知點解。先由 ARP 同 MAC table 搵出係邊部機：人手設定的，就改做 DHCP 或者將個 IP exclude；如果係另一部 DHCP server 派的，就分開兩邊的 pool。解決咗先清除 conflict。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li>DORA；server UDP 67、client UDP 68</li>
+<li>Server：<code>excluded-address</code>（global）→ <code>ip dhcp pool</code> → <code>network</code>、<code>default-router</code>、<code>dns-server</code></li>
+<li>Relay：<code>ip helper-address</code> 喺向住 clients 的 interface 或 SVI</li>
+<li>Client：<code>ip address dhcp</code>、<code>show dhcp lease</code></li>
+<li><code>show ip dhcp binding</code> 邊個攞咗乜；<code>show ip dhcp pool</code> 用量</li>
+<li>169.254 = DHCP 失敗</li>
+<li>Lease 1 日；50% 續租、87.5% rebind</li>
+<li>Server、network 設備用 static</li>
+<li>Server：binding、pool、conflict；relay：helper-address 喺 client 嗰邊；client：<code>show dhcp lease</code></li>
+</ul></div>
+</main>
+</body>
+</html>

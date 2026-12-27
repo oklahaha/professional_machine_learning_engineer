@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 17</title></head>
+<body>
+<span class="crumb">3.0 IP Routing › Section 17</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 17 · Topics 3.1, 3.2 · Source: 17-02 至 17-15 (92 slides)</p>
+<h1>Dynamic Routing Protocols：Metric、AD 同 Route Precedence</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>比較 dynamic routing 同 static route</li>
+    <li>分類 RIP、EIGRP、OSPF、IS-IS、BGP（IGP / EGP，distance vector / link state / path vector）</li>
+    <li>講出每個 protocol 用咩 metric，揀出佢會行的路</li>
+    <li>用 AD 同 metric 決定邊條 route 入 routing table</li>
+    <li>設定 floating static route，解釋 loopback 同 passive interface 的用途</li>
+    <li>一步步判斷 packet 會送去邊</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li>Default AD：<b>Connected 0、Static 1、eBGP 20、EIGRP 90、OSPF 110、IS-IS 115、RIP 120</b></li>
+    <li>次序：轉發 packet 睇 <b>longest prefix</b>；同一 prefix 先鬥 <b>AD</b>，再鬥 <b>metric</b></li>
+    <li>Metric：RIP = hop count；OSPF = cost（bandwidth）；EIGRP = bandwidth + delay；IS-IS = cost（default 全部一樣）</li>
+    <li>Floating static = AD 設大過 routing protocol 的 static route，做後備</li>
+    <li>Passive interface：<b>宣布個 subnet，但唔送 hello、唔建立 adjacency</b></li>
+  </ol>
+</div>
+
+<h2>1. Dynamic routing 對 static route</h2>
+<p>Routing protocol 令 routers <b>自動</b>互相宣布自己知道的 networks，各自計出最佳路徑；network 有變（link 斷、新 subnet），會自動更新。</p>
+<table>
+<tr><th></th><th>Static</th><th>Dynamic</th></tr>
+<tr><td>設定工夫</td><td>每部 router 每條 route 人手打</td><td>開咗就自動學</td></tr>
+<tr><td>Link 斷</td><td>唔會自動改路（除非有 floating static）</td><td>自動搵另一條路</td></tr>
+<tr><td>擴展</td><td>只適合好細的 network</td><td>適合大 network</td></tr>
+<tr><td>資源</td><td>唔用 CPU、bandwidth</td><td>用少少</td></tr>
+</table>
+<p>現實通常<b>兩樣一齊用</b>：dynamic 負責內部大部分 routes，static 用嚟做 backup 或者 Internet 的 default route（再注入 routing protocol 宣布俾其他 router）。</p>
+<p>Routing protocol 都可以宣布 <b>summary route</b>：table 細啲；某個區域有 link 上落，其他區域唔受影響。</p>
+
+<h2>2. Routing protocol 家族</h2>
+<pre class="plain"><code>                  Dynamic routing protocols
+                 /                         \
+      Interior Gateway (IGP)         Exterior Gateway (EGP)
+      inside one organisation        between organisations
+        /              \                      |
+ Distance vector    Link state           Path vector
+   |        |        |      |                 |
+  RIP     EIGRP    OSPF   IS-IS              BGP
+        (advanced)</code></pre>
+<div class="box exam"><span class="label">⭐ 考試重點：Distance vector 對 link state</span>
+<table>
+<tr><th></th><th>Distance vector</th><th>Link state</th></tr>
+<tr><td>同鄰居講乜</td><td>「我知道邊啲 networks，同埋我去到要幾遠」</td><td>「我自己有邊啲 interfaces、連去邊」，原封不動傳遍全區</td></tr>
+<tr><td>知道幾多</td><td>只知鄰居講過的嘢</td><td>有<b>成張地圖</b>，自己計最短路</td></tr>
+<tr><td>外號</td><td><b>Routing by rumour</b></td><td>—</td></tr>
+<tr><td>例子</td><td>RIP、EIGRP（advanced distance vector）</td><td>OSPF、IS-IS</td></tr>
+</table>
+</div>
+<p>一間公司通常只揀<b>一個</b> IGP。合併之後有兩個 IGP，可以用 <b>redistribution</b> 互通，但盡量避免。今日唯一的 EGP 係 <b>BGP</b>。</p>
+
+<h2>3. Metric：同一個 protocol 內點揀路</h2>
+<p>Protocol 計每條可能路徑的 <b>metric</b>，<b>最細</b>的入 routing table。最佳路徑斷咗，就換上次佳。</p>
+<table>
+<tr><th>Protocol</th><th>Metric</th><th>特點</th></tr>
+<tr><td><b>RIP</b></td><td><b>Hop count</b>，最多 15</td><td>唔理速度；只適合細或者測試 network</td></tr>
+<tr><td><b>OSPF</b></td><td><b>Cost</b>，由 interface bandwidth 自動計</td><td>Open standard，今日最普遍的 IGP</td></tr>
+<tr><td><b>EIGRP</b></td><td><b>Bandwidth + delay</b>（load、reliability 可以加，default 唔用）</td><td>易維護、收斂快，但基本上只有 Cisco 支援</td></tr>
+<tr><td><b>IS-IS</b></td><td><b>Cost</b>，但<b>唔會</b>自動由 bandwidth 計，default 每條 link 一樣</td><td>Service provider 同大型 MPLS network</td></tr>
+</table>
+<h3>例題：同一個 network，唔同 protocol 揀唔同路</h3>
+<pre class="plain"><code>      100 Mbps        100 Mbps        100 Mbps
+[R4]----------[R3]----------[R2]----------[R1]--- 10.0.1.0/24
+   \                                       /
+    \   10 Mbps                 10 Mbps   /
+     +---------------[R5]----------------+</code></pre>
+<table>
+<tr><th>Protocol</th><th>R4 去 10.0.1.0/24 行</th><th>原因</th></tr>
+<tr><td>RIP</td><td>R4 → R5 → R1</td><td>2 hops，少過上面的 3 hops，唔理得 10 Mbps</td></tr>
+<tr><td>OSPF</td><td>R4 → R3 → R2 → R1</td><td>100 Mbps 的 cost 低好多</td></tr>
+<tr><td>EIGRP</td><td>R4 → R3 → R2 → R1</td><td>Bandwidth 高、delay 低</td></tr>
+<tr><td>IS-IS</td><td>R4 → R5 → R1</td><td>每條 link cost 一樣，等於數 hops</td></tr>
+</table>
+<h3>ECMP（Equal Cost Multi-Path）</h3>
+<p>幾條路 metric <b>一樣</b>，就<b>全部</b>入 routing table，load balance。所有 IGP default 都會做。<b>EIGRP 係唯一可以做 unequal cost</b> 的（要人手設定）。</p>
+
+<h2>4. Administrative Distance：唔同來源點揀</h2>
+<p>RIP 的 5 hops 同 OSPF 的 cost 60 係兩種單位，冇得比較。所以先睇<b>邊個來源較可信</b>：AD 越<b>細</b>越好。</p>
+<div class="box exam"><span class="label">⭐ 考試重點：Default AD，一定要背</span>
+<table>
+<tr><th>Route source</th><th>AD</th></tr>
+<tr><td>Connected interface</td><td><b>0</b></td></tr>
+<tr><td>Static route</td><td><b>1</b></td></tr>
+<tr><td>External BGP</td><td>20</td></tr>
+<tr><td>EIGRP</td><td><b>90</b></td></tr>
+<tr><td>OSPF</td><td><b>110</b></td></tr>
+<tr><td>IS-IS</td><td>115</td></tr>
+<tr><td>RIP</td><td><b>120</b></td></tr>
+</table>
+</div>
+<ul>
+<li><b>AD</b>：喺<b>唔同</b> protocol 之間揀</li>
+<li><b>Metric</b>：喺<b>同一個</b> protocol 之內揀</li>
+</ul>
+<h3>Floating static route</h3>
+<p>想用 static route 做 OSPF 的後備，但 static 的 AD 係 1，會搶走晒。將 AD 設<b>高過 110</b>，平時就「浮」喺後面，OSPF route 冇咗先落場：</p>
+<pre class="plain"><code>R4(config)#<b>ip route 10.0.1.0 255.255.255.0 10.1.3.2 115</b></code></pre>
+<p>純 static 環境一樣用得：主路用 default AD 1，後備設 5。</p>
+<pre class="plain"><code>R4(config)#<b>ip route 10.0.1.0 255.255.255.0 10.1.1.2</b>
+R4(config)#<b>ip route 10.0.1.0 255.255.255.0 10.1.3.2 5</b></code></pre>
+<div class="box warn"><span class="label">⚠️ 常見錯誤</span><p>設完 floating static，<code>show ip route</code> 見唔到佢，以為錯咗。佢本來就<b>唔應該</b>喺度，主路仍然 up。要 shutdown 主路去測試，或者用 <code>show running-config | include ip route</code> 睇返。</p></div>
+
+<h2>5. 完整判斷：route precedence</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：兩個階段，唔好撈亂</span>
+<ol>
+<li><b>邊條 route 入 routing table？</b>只比較<b>同一個 network 兼同一個 prefix 長度</b>：先 AD，再 metric；全部打和就一齊入，load balance</li>
+<li><b>Packet 行邊條？</b>喺 routing table 入面搵<b>最長 prefix</b>，唔再睇 AD 同 metric</li>
+</ol>
+</div>
+<h3>例 1：同一 network、同一 prefix</h3>
+<table>
+<tr><th>10.0.0.0/24 來自</th><th>AD</th><th>Metric</th><th>結果</th></tr>
+<tr><td>RIP，R2</td><td>120</td><td>5</td><td>輸 AD</td></tr>
+<tr><td>OSPF，R3</td><td>110</td><td>2</td><td>輸 AD</td></tr>
+<tr><td>EIGRP，R4</td><td>90</td><td>3072</td><td><b>贏</b></td></tr>
+<tr><td>EIGRP，R5</td><td>90</td><td>6144</td><td>AD 打和，輸 metric</td></tr>
+</table>
+<p>如果 R4 同 R5 的 metric 都係 3072，兩條一齊入 table 做 load balancing。</p>
+<h3>例 2：同一 network，唔同 prefix</h3>
+<p>呢五條的 prefix 全部唔同，所以<b>全部</b>入 routing table：</p>
+<table>
+<tr><th>Route</th><th>來源</th><th>送去</th></tr>
+<tr><td>192.168.0.0/30</td><td>Connected，G0/4</td><td>G0/4</td></tr>
+<tr><td>192.168.0.0/28</td><td>EIGRP</td><td>R5</td></tr>
+<tr><td>192.168.0.0/26</td><td>EIGRP</td><td>R4</td></tr>
+<tr><td>192.168.0.0/24</td><td>RIP</td><td>R2</td></tr>
+<tr><td>192.168.0.0/16</td><td>OSPF</td><td>R3</td></tr>
+</table>
+<table>
+<tr><th>Destination</th><th>最長的符合 route</th><th>行</th></tr>
+<tr><td>192.168.0.2</td><td>/30</td><td>G0/4</td></tr>
+<tr><td>192.168.0.5</td><td>/28（.0–.15）</td><td>R5</td></tr>
+<tr><td>192.168.0.20</td><td>/26（.0–.63）</td><td>R4</td></tr>
+<tr><td>192.168.0.120</td><td>/24</td><td><b>R2（RIP）</b>，雖然 OSPF 的 AD 更好</td></tr>
+<tr><td>192.168.1.5</td><td>/16</td><td>R3</td></tr>
+</table>
+<p>想直接問 router：<code>show ip route 192.168.1.5</code>，會列出佢會用邊條。</p>
+<div class="box note"><span class="label">📝 Slide 更正</span><p>17-15 slide 18 寫 "the RIP route from R1"。對返前面的表同 next hop 172.16.0.2，應該係 <b>R2</b>。</p></div>
+
+<h2>6. Loopback interfaces</h2>
+<p>Loopback 係 <b>logical interface</b>，唔屬於任何 physical port，所以<b>永遠唔會 down</b>（除非人手 shutdown）。通常用 <b>/32</b>，因為冇其他設備會同佢同一個 subnet。</p>
+<pre class="plain"><code>R1(config)#<b>interface loopback 0</b>
+R1(config-if)#<b>ip address 192.168.1.1 255.255.255.255</b></code></pre>
+<ul>
+<li><b>Management</b>：如果 SSH 去 R1 某個 physical interface，嗰條 link 一斷就連唔到。SSH 去 loopback，只要仲有<b>任何一條路</b>去到 R1 就連得到</li>
+<li><b>Router ID</b>：OSPF 用佢識別 router</li>
+<li>Voice、BGP peering 等以 router 自己做終點的 traffic</li>
+</ul>
+<p>前提係要將 loopback 的 /32 喺 routing protocol 宣布出去。</p>
+
+<h2>7. Adjacency 同 passive interface</h2>
+<p>喺 interface 開咗 routing protocol，router 就會送同聽 <b>hello packets</b>。搵到夾得埋的對手，就建立 <b>adjacency</b>，再交換 routes。新的 protocol 用 <b>multicast</b> 送 hello，唔會好似以前用 broadcast 咁打擾其他機。</p>
+<p>喺某個 interface 開 routing protocol 有兩個效果：(1) <b>宣布</b>嗰個 interface 的 subnet；(2) <b>送 hello、建立 adjacency</b>。有時你只想要 (1)，就用 <b>passive interface</b>。</p>
+<div class="box exam"><span class="label">⭐ 考試重點：R1 有三個 interface</span>
+<table>
+<tr><th>Fa2/0 連去 partner 公司的 RC</th><th>內部 router 學到 10.0.2.0/24？</th><th>RC 收到內部資料？</th></tr>
+<tr><td>唔開 routing protocol</td><td>唔到</td><td>唔會</td></tr>
+<tr><td>開，<b>passive</b></td><td><b>學到</b></td><td><b>唔會</b></td></tr>
+<tr><td>開，唔係 passive</td><td>學到</td><td><b>會</b>（security 問題）</td></tr>
+</table>
+</div>
+<p>兩個典型用途：<b>loopback interface</b>（冇可能有鄰居，唔使浪費資源送 hello），同埋<b>對面屬於另一個組織</b>的 interface。End user 嗰邊的 interface 都應該 passive。</p>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 由最可信到最不可信排列：OSPF、static、RIP、EIGRP、connected。</summary><p>Connected 0、static 1、EIGRP 90、OSPF 110、RIP 120。</p></details>
+<details class="q"><summary>Q2. R1 學到 10.0.0.0/28 via EIGRP（R2）、RIP（R3）、OSPF（R4）；10.0.0.0/16 via OSPF（R5，metric 6）、RIP（R6，4）、EIGRP（R7，8）、OSPF（R8，9）。去 10.0.0.16 會送去邊部？</summary><p>/28 只包 10.0.0.0 至 .15，唔包 .16。所以用 /16；/16 之中 EIGRP 的 AD 最好，送去 <b>R7</b>。</p></details>
+<details class="q"><summary>Q3. 同上，去 10.0.0.9 呢？</summary><p>/28 符合兼最長。/28 之中 EIGRP（R2）的 AD 最好，送去 R2。</p></details>
+<details class="q"><summary>Q4. 想做 EIGRP 的 floating static backup，AD 最少要設幾多？</summary><p>大過 90，例如 95。</p></details>
+<details class="q"><summary>Q5. 邊個 IGP 用 hop count？最多幾多 hops？</summary><p>RIP，15。16 即係去唔到。</p></details>
+<details class="q"><summary>Q6. 點解 SSH 去 router 的 loopback，比去 physical interface 可靠？</summary><p>Loopback 永遠 up。只要仍有任何一條路去到 router，routing protocol 就會搵到路；physical interface 嗰條 link 斷咗，嗰個 IP 就去唔到。</p></details>
+<details class="q"><summary>Q7. 你將一個 interface 設成 passive。嗰個 subnet 仲會唔會被宣布？會唔會有 adjacency？</summary><p>會被宣布，但唔會有 adjacency，因為唔再送 hello。</p></details>
+<details class="q"><summary>Q8. 邊個 protocol 可以做 unequal cost load balancing？</summary><p>EIGRP（要人手設定 variance）。</p></details>
+<details class="q"><summary>Q9. 點解 distance vector 叫 "routing by rumour"？</summary><p>Router 只信鄰居講的距離，冇親自見過成個 topology。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li>AD：C 0、S 1、eBGP 20、EIGRP 90、OSPF 110、IS-IS 115、RIP 120</li>
+<li>入 table：AD → metric → 打和就 ECMP；轉發：longest prefix</li>
+<li>IGP：RIP、EIGRP（distance vector）、OSPF、IS-IS（link state）；EGP：BGP（path vector）</li>
+<li>RIP hop；OSPF cost；EIGRP bandwidth + delay；IS-IS 每條 link 一樣</li>
+<li>Floating static：<code>ip route … next-hop AD</code>，AD 大過 protocol</li>
+<li>Loopback：logical、永遠 up、/32、做 router ID 同 management</li>
+<li>Passive：宣布 subnet，冇 hello，冇 adjacency</li>
+<li><code>show ip route x.x.x.x</code> 直接問會行邊條</li>
+</ul></div>
+</main>
+</body>
+</html>

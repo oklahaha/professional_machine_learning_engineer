@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 32</title></head>
+<body>
+<span class="crumb">4.0 Network Services and Security › Section 32</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 32 · Topic 4.5 · Source: 32-02 至 32-10 (109 slides)</p>
+<h1>Security Threat Landscape：攻擊、Firewall、Cryptography 同 VPN</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>準確分清 threat、vulnerability、exploit、risk、mitigation</li>
+    <li>認出常見攻擊，配對防禦方法</li>
+    <li>比較 packet filter、stateful firewall、NGFW、IDS、IPS</li>
+    <li>比較 symmetric 同 asymmetric encryption，解釋 HMAC、PKI、TLS 點樣合作</li>
+    <li>解釋 IPsec：IKE、AH、ESP、tunnel mode、transport mode</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li><b>Symmetric</b> 一條 key、快（AES）；<b>asymmetric</b> 一對 key、慢（RSA）</li>
+    <li>對方 <b>public key 加密</b> = confidentiality；自己 <b>private key 簽名</b> = authenticity</li>
+    <li>IPsec：<b>ESP</b> 有加密，<b>AH</b> 冇；<b>tunnel mode</b> 連原本 IP header 都加密</li>
+    <li><b>IKE phase 1</b> 互相認證、建立安全通道；<b>phase 2</b> 商定點樣保護資料</li>
+    <li><b>Split tunneling</b>：上網 traffic 直接出 Internet；<b>full tunneling</b>：全部經 VPN 返公司</li>
+  </ol>
+  <p><b>⏭️ v2.0 冇列出：</b>第 1–3 節（攻擊、password policy、firewall 同 IPS）。只溫<b>第 4–6 節</b>（cryptography、IPsec、remote access VPN）就夠。</p>
+</div>
+
+<h2>1. 基本名詞</h2>
+<div class="box exam"><span class="label">📘 課程重點：五個字</span>
+<table>
+<tr><th>名詞</th><th>意思</th><th>用屋企做比喻</th></tr>
+<tr><td><b>Threat</b></td><td>有可能傷害 IT asset 的嘢</td><td>賊</td></tr>
+<tr><td><b>Vulnerability</b></td><td>系統的<b>弱點</b></td><td>窗門冇鎖</td></tr>
+<tr><td><b>Exploit</b></td><td><b>利用</b>弱點的方法或工具</td><td>爬窗入屋</td></tr>
+<tr><td><b>Risk</b></td><td>攻擊成功的<b>可能性</b></td><td>呢區爆竊多唔多</td></tr>
+<tr><td><b>Mitigation</b></td><td>消除或減低的做法</td><td>裝窗鎖</td></tr>
+</table>
+</div>
+<h3>Malware</h3>
+<table>
+<tr><th>種類</th><th>特點</th></tr>
+<tr><td><b>Virus</b></td><td>寄生喺其他軟件，<b>要人手觸發</b>先傳播</td></tr>
+<tr><td><b>Worm</b></td><td><b>自己傳播</b>，唔使人幫手</td></tr>
+<tr><td><b>Trojan horse</b></td><td>扮正常軟件引你開，通常留低 back door</td></tr>
+<tr><td><b>Ransomware</b></td><td>用攻擊者的 key 加密你的資料，勒索贖金</td></tr>
+</table>
+<h3>攻擊者</h3>
+<ul>
+<li><b>Script kiddies</b>：技術低，用現成工具亂掃，見洞就攻</li>
+<li><b>Targeted attack</b>：針對特定目標，由低調偵察開始，逐步升級。較少見但危險得多</li>
+</ul>
+<p>典型過程：external reconnaissance → initial compromise → privilege escalation → internal reconnaissance → 再入侵、再提權 → 達到目的。</p>
+
+<h2>2. 常見攻擊同防禦</h2>
+<div class="box exam"><span class="label">📘 課程重點：配對</span>
+<table>
+<tr><th>攻擊</th><th>點運作</th><th>防禦</th></tr>
+<tr><td><b>Reconnaissance</b></td><td>查 whois、ping sweep、port scan</td><td>IPS 偵測掃描</td></tr>
+<tr><td><b>Social engineering</b></td><td>用呃，唔用技術</td><td><b>員工 awareness training</b></td></tr>
+<tr><td><b>Phishing</b></td><td>扮正規公司，引你去假網站入密碼</td><td>Training、Email Security Appliance (ESA)</td></tr>
+<tr><td><b>Data exfiltration</b></td><td>資料未經授權離開公司，有意或無意</td><td>政策、ESA / WSA 過濾</td></tr>
+<tr><td><b>DoS</b></td><td>用大量 traffic 淹冇目標（例：TCP SYN flood）</td><td>擋嗰個來源、firewall</td></tr>
+<tr><td><b>DDoS</b></td><td>由 <b>botnet</b> 多個來源一齊攻，難擋好多</td><td>Anti-DDoS 服務、分散部署</td></tr>
+<tr><td><b>Spoofing</b></td><td>假冒 IP、MAC 或 application 身份</td><td>uRPF、DAI、DHCP snooping</td></tr>
+<tr><td><b>Reflection / amplification</b></td><td>扮受害者去問，令大量回應打去受害者度</td><td>uRPF、關閉開放服務</td></tr>
+<tr><td><b>Man in the middle</b></td><td>插入兩者之間偷睇或改（例：ARP spoofing）</td><td>加密、authentication、DAI</td></tr>
+<tr><td><b>Password attack</b></td><td>估、<b>brute force</b>（逐個試）、<b>dictionary</b>（用字典）</td><td>複雜密碼、<b>MFA</b>、限制登入來源</td></tr>
+<tr><td><b>Buffer overflow</b></td><td>送畸形或過量資料令程式出錯</td><td>Patch</td></tr>
+<tr><td><b>Packet sniffing</b></td><td>用 Wireshark 之類讀 traffic</td><td>加密</td></tr>
+</table>
+</div>
+<p><b>SYN flood</b>：不停送 SYN 但唔完成 handshake，server 留住大量半開 connection，直到資源用盡。</p>
+<p><b>uRPF（Unicast Reverse Path Forwarding）</b>：檢查 source IP 是否真係由收到嗰個 interface 去得返。例如由 Internet 入嚟，source 卻寫 192.168.0.100，就一定係假。</p>
+<h3>Password 政策同 MFA</h3>
+<ul>
+<li>最短長度、特殊字符、定期更改、唔准重用舊密碼</li>
+<li><b>Multi-factor authentication</b>：要兩類<b>唔同</b>的證明</li>
+</ul>
+<table>
+<tr><th>Factor</th><th>例子</th></tr>
+<tr><td>Something you <b>know</b></td><td>密碼、PIN</td></tr>
+<tr><td>Something you <b>have</b></td><td>手機 app 的 code、smart card、certificate</td></tr>
+<tr><td>Something you <b>are</b></td><td>指紋、面容（biometrics）</td></tr>
+</table>
+<p>密碼加安全問題<b>唔算</b> MFA，因為兩樣都係 "know"。（Slide 將 biometrics 放喺 "have"，標準分類係 "are"。）</p>
+<div class="box tip"><span class="label">💡 Security program 的三件事</span><p><b>User awareness</b>（提高警覺，例如假 phishing 測試）、<b>training</b>（正式課程）、<b>physical access control</b>（門禁、鎖機櫃）。人同門口往往係最弱一環。</p></div>
+
+<h2>3. Firewall、IDS、IPS</h2>
+<div class="box exam"><span class="label">📘 課程重點：四種設備</span>
+<table>
+<tr><th></th><th>睇乜</th><th>記住 connection？</th></tr>
+<tr><td><b>Packet filter</b>（router ACL）</td><td>IP、port</td><td><b>冇</b>，每個方向獨立</td></tr>
+<tr><td><b>Stateful firewall</b></td><td>IP、port</td><td><b>有</b>，回程自動放行</td></tr>
+<tr><td><b>NGFW</b>（例：ASA with FirePOWER）</td><td>去到 <b>Layer 7</b>：application、用戶身份，內置 IPS</td><td>有</td></tr>
+<tr><td><b>IPS / IDS</b></td><td>用 <b>signature</b> 同 anomaly 搵攻擊，去到 Layer 7</td><td>—</td></tr>
+</table>
+</div>
+<pre class="plain"><code>IPS (inline):     Internet ---- [ IPS ] ---- [ Firewall ] ---- LAN
+                               can drop traffic
+
+IDS (alongside):  Internet ------+---------- [ Firewall ] ---- LAN
+                                 | copy
+                              [ IDS ]   alerts only</code></pre>
+<h3>Stateful 對 packet filter</h3>
+<p>內部 10.10.10.10 開網頁，回程由 203.0.113.10:80 返嚟：</p>
+<ul>
+<li><b>Stateful firewall</b>：出去時記入 connection table，回程對得上就放行，就算規則寫住「外面入嚟全部 deny」。但如果唔係內部先開始，照樣擋</li>
+<li><b>ACL</b>：冇記錄。如果外面 interface inbound 係 deny all，回程都會被擋。要放行就要開好大個窿</li>
+</ul>
+<div class="box warn"><span class="label">⚠️ <code>established</code> 唔等於 stateful</span><p>ACL 加 <code>established</code> 只係檢查 packet 有冇 ACK（或 RST）flag。攻擊者自己加個 flag 就過到，因為冇 connection table 對證。</p></div>
+<p>典型佈局：firewall 放 Internet edge，分 <b>inside、outside、DMZ</b>（放對外 server）。內部再加 ACL 同 firewall 保護重要 server，叫 <b>defence in depth</b>。</p>
+
+<h2>4. Cryptography</h2>
+<p>四種服務：<b>authenticity</b>（真係佢）、<b>confidentiality</b>（人哋睇唔到）、<b>integrity</b>（冇被改過）、<b>non-repudiation</b>（事後唔可以抵賴）。</p>
+<div class="box exam"><span class="label">⭐ 考試重點：Symmetric 對 Asymmetric</span>
+<table>
+<tr><th></th><th>Symmetric</th><th>Asymmetric</th></tr>
+<tr><td>Key</td><td><b>同一條</b> shared key 加密同解密</td><td><b>一對</b>：public + private</td></tr>
+<tr><td>速度</td><td><b>快</b></td><td><b>慢</b></td></tr>
+<tr><td>用途</td><td>大量資料</td><td>交換 symmetric key、digital signature</td></tr>
+<tr><td>Algorithm</td><td>DES、3DES、<b>AES</b>、SEAL</td><td><b>RSA</b>、ECDSA（只可以簽名）</td></tr>
+<tr><td>難題</td><td>點樣安全咁將 key 交俾對方</td><td>點樣知個 public key 係真</td></tr>
+</table>
+</div>
+<p>Asymmetric 有兩種用法：</p>
+<ul>
+<li><b>加密</b>：用<b>對方 public key</b> 加密，只有對方的 private key 解得開 → <b>confidentiality</b></li>
+<li><b>簽名（digital signature）</b>：用<b>自己 private key</b> 簽資料的 hash，人人都可以用你的 public key 驗證 → <b>authenticity、integrity、non-repudiation</b></li>
+</ul>
+<div class="box note"><span class="label">📝 Slide 同 flashcard 更正</span><p>佢哋將簽名講成「用 private key 加密，用 public key 解密」（即係 "vice versa" 嗰句）。其實<b>簽名唔係加密</b>：內容照樣睇得到，對方做的係<b>驗證</b>，唔係解密。RSA 加密同簽名都得，<b>ECDSA 只可以簽名</b>。考試見到「private key encrypts」，佢想講的就係簽名，即係 authenticity。</p></div>
+<p><b>HMAC</b>：將資料同 shared key 一齊 hash，附喺後面。對方自己計一次，一樣就代表冇被改過 → <b>integrity</b>。Algorithm：MD5、SHA。</p>
+<h3>PKI 同 TLS</h3>
+<p><b>PKI</b> 用大家都信的 <b>Certificate Authority (CA)</b> 解決「點知個 public key 係真」。TLS 係 SSL 的後繼（SSL 已淘汰），HTTPS 就係 HTTP over TLS。</p>
+<ol>
+<li>網站向 CA 證明身份，CA 用<b>自己的 private key</b> 簽一張 certificate（內有網址同網站 public key）</li>
+<li>你連去網站，佢送 certificate 俾你</li>
+<li>Browser 內置 CA 的 public key，驗證簽名同網址 → 知道 certificate 係真</li>
+<li>但任何人都可以複製張 certificate，所以仲要網站用 <b>private key</b> 證明自己係主人</li>
+<li>兩邊用 asymmetric 安全咁商定一條 <b>symmetric key</b>，之後用佢加密所有資料</li>
+</ol>
+<div class="box tip"><span class="label">💡 兩種 encryption 各取所長</span><p>Asymmetric 慢但解決到 key distribution，symmetric 快但要先有共同 key。所以 TLS 同 IPsec 都係<b>先用 asymmetric 傾掂條 key，再用 symmetric 傳資料</b>。</p></div>
+
+<h2>5. IPsec site-to-site VPN</h2>
+<p><b>IPsec</b> 係一套 open standards framework：</p>
+<div class="box exam"><span class="label">⭐ 考試重點</span>
+<table>
+<tr><th></th><th>AH</th><th>ESP</th></tr>
+<tr><td>Confidentiality（加密）</td><td><b>冇</b></td><td><b>有</b></td></tr>
+<tr><td>Integrity、authentication、anti-replay</td><td>有</td><td>有</td></tr>
+<tr><td>IP protocol number</td><td>51</td><td>50</td></tr>
+<tr><td>常用？</td><td>少</td><td><b>主流</b></td></tr>
+</table>
+<table>
+<tr><th></th><th>Tunnel mode</th><th>Transport mode</th></tr>
+<tr><td>加密範圍</td><td><b>成個原 packet</b>，連 IP header，外面加新 header</td><td>只有 payload，<b>原 IP header 保留</b></td></tr>
+<tr><td>用途</td><td>Site-to-site</td><td>端到端；或者已經有 GRE / L2TP 包住</td></tr>
+</table>
+</div>
+<pre class="plain"><code>Original    | IP | TCP | Data |
+
+Transport   | IP | ESP |[ TCP | Data ]|            [ ] = encrypted
+
+Tunnel      | New IP | ESP |[ IP | TCP | Data ]|</code></pre>
+<h3>建立過程</h3>
+<ol>
+<li><b>Interesting traffic</b>：ACL 定義邊啲 traffic 要加密</li>
+<li><b>IKE Phase 1</b>（ISAKMP）：互相認證（pre-shared key 或 certificate），建立安全的管理通道</li>
+<li><b>IKE Phase 2</b>：商定點樣保護真正的資料</li>
+<li><b>Data transfer</b></li>
+</ol>
+<p><b>IKE（Internet Key Exchange）</b>負責協商同產生 key。VPN 設備多的話，用 certificate 比逐對設 pre-shared key 易擴展。做埋 NAT 的 router，要將 VPN traffic <b>排除</b>喺 NAT 之外。</p>
+
+<h2>6. Remote access VPN</h2>
+<p><b>Cisco Secure Client</b>（舊名 AnyConnect）裝喺用戶部機，用 <b>TLS</b> 連去 ASA firewall。</p>
+<table>
+<tr><th></th><th>Split tunneling</th><th>Full tunneling</th></tr>
+<tr><td>公司 traffic</td><td>經 VPN</td><td>經 VPN</td></tr>
+<tr><td>上網 traffic</td><td><b>直接出 Internet</b></td><td><b>都經 VPN 返公司先出去</b></td></tr>
+<tr><td>優點</td><td>慳公司 bandwidth、快</td><td>公司 security policy 管到所有 traffic</td></tr>
+</table>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 「Web server 用緊有漏洞的舊版本」、「攻擊者用一段 code 觸發漏洞」、「安裝 patch」，各係邊個名詞？</summary><p>Vulnerability、exploit、mitigation。</p></details>
+<details class="q"><summary>Q2. 想 network 內見到攻擊就即時擋走，揀 IDS 定 IPS？擺喺邊？</summary><p>IPS，inline 擺喺 traffic 路徑上。</p></details>
+<details class="q"><summary>Q3. Worm 同 virus 最大分別？</summary><p>Worm 自己傳播，唔使人觸發；virus 要人做動作（例如開檔案）。</p></details>
+<details class="q"><summary>Q4. 點解 HTTPS 唔全程用 asymmetric encryption？</summary><p>太慢。所以只用佢認證同交換 key，之後用 symmetric encryption 傳資料。</p></details>
+<details class="q"><summary>Q5. A 想送機密俾 B，用 asymmetric。應該用邊條 key 加密？</summary><p>B 的 public key，只有 B 的 private key 解得到。</p></details>
+<details class="q"><summary>Q6. 要加密成個 packet，連原本 source 同 destination IP 都唔俾人睇到。用 IPsec 邊個 protocol 同 mode？</summary><p>ESP + tunnel mode。</p></details>
+<details class="q"><summary>Q7. 邊個係真正的 MFA：密碼 + PIN；密碼 + 手機 app code；指紋 + 面容？</summary><p>密碼 + 手機 app code（know + have）。另外兩個都係同一類 factor。</p></details>
+<details class="q"><summary>Q8. 員工用 VPN 時，看 YouTube 的流量唔應該塞住公司條線。用 split 定 full tunneling？代價係乜？</summary><p>Split tunneling；代價係嗰部分 traffic 唔受公司 firewall 同 policy 保護。</p></details>
+<details class="q"><summary>Q9. 點解 DDoS 比 DoS 難擋？</summary><p>來源有成千上萬部真實的中毒機，睇落同正常用戶差唔多，擋唔晒亦容易誤殺。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li>Symmetric：AES、3DES、快；asymmetric：RSA、ECDSA（只簽名）、慢</li>
+<li>對方 public key 加密 = confidentiality；自己 private key 簽名 = authenticity</li>
+<li>HMAC = integrity；CA / PKI = 信 public key；TLS 取代 SSL</li>
+<li>ESP 加密（50）、AH 唔加密（51）</li>
+<li>Tunnel = 包晒；transport = 留 IP header</li>
+<li>IKE phase 1 認證 + 安全通道；phase 2 商定保護資料</li>
+</ul></div>
+<div class="box exam"><span class="label">📘 課程速記（v2.0 冇列出）</span><ul>
+<li>Threat / vulnerability（弱點）/ exploit（利用）/ risk（機會）/ mitigation</li>
+<li>Virus 要人觸發、worm 自動、trojan 扮好人、ransomware 加密勒索</li>
+<li>IDS 旁邊通知；IPS inline 擋；兩者用 signature + anomaly</li>
+<li>Stateful = connection table；ACL 冇；NGFW = L7 + user + IPS</li>
+<li>MFA：know、have、are 要兩類</li>
+<li>Awareness、training、physical access control</li>
+</ul></div>
+</main>
+</body>
+</html>

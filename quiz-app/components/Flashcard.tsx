@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Card } from "@/lib/cards";
-import { courseLabel } from "@/lib/cards";
+import type { Card, CardImage } from "@/lib/cards";
+import { unitTitle } from "@/lib/deck";
+import { courseLabel } from "@/lib/dsai";
 import { splitCodeBlocks } from "@/lib/format";
 import { GRADES, GRADE_LABEL, type CardState, type Grade } from "@/lib/srs";
 import RichText from "./RichText";
@@ -42,20 +43,83 @@ const GRADE_TONE: Record<Grade, string> = {
 const EASE = new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /**
- * Card text, with any fenced listing kept as a scrollable <pre> — the prose is
- * whitespace-pre-line, which is the only reason indentation would otherwise survive.
- * The CSVs carry no fences today; this costs nothing and means a future deck with a code
- * snippet renders properly instead of collapsing. Inline `code` and $math$ go through RichText.
+ * A CCNA picture. Labels hidden by the card are covered by boxes placed in percent, so they stay on
+ * their labels at any width; the one being asked for carries the question mark. White behind, since
+ * the pictures are drawn for a white page.
+ *
+ * The pictures are not in the repo, so a copy built from git has none: the alt text then takes the
+ * picture's place. It says what the picture shows and which label is hidden, so the card still works.
+ * A card shrinks a wide picture until its small print is unreadable, so the same text goes under it: from
+ * 480px on a phone, from 900px on a desktop, where the card is about 620px wide.
  */
-function Body({ text, className }: { text: string; className: string }) {
+function Picture({ image }: { image: CardImage }) {
+  const [missing, setMissing] = useState(false);
+  if (missing) {
+    return (
+      <p className="mx-auto max-w-prose rounded-md border border-linestrong px-4 py-3 font-sans text-base leading-relaxed text-paperdim">
+        Picture: {image.alt}
+      </p>
+    );
+  }
+  return (
+    <>
+      <div className="relative mx-auto max-w-full [container-type:inline-size]" style={{ width: image.width }}>
+        <img
+          src={image.src}
+          alt={image.alt}
+          width={image.width}
+          height={image.height}
+          onError={() => setMissing(true)}
+          className="h-auto w-full rounded-md bg-white"
+        />
+        {image.masks?.map((m, i) => (
+          <span
+            key={i}
+            aria-hidden
+            className={`absolute flex items-center justify-center rounded-[3px] font-display font-semibold leading-none text-ink ${
+              m.ask ? "bg-signal" : "bg-linestrong"
+            }`}
+            style={{
+              left: `${m.x}%`,
+              top: `${m.y}%`,
+              width: `${m.w}%`,
+              height: `${m.h}%`,
+              // As tall as the box at most: cqw is 1% of the picture's width as shown.
+              fontSize: `min(1rem, ${(m.h * image.height) / image.width}cqw)`,
+            }}
+          >
+            {m.ask && "?"}
+          </span>
+        ))}
+      </div>
+      {image.width > 480 && (
+        // aria-hidden: a screen reader has just read it as the picture's alt text.
+        <p
+          aria-hidden
+          className={`mx-auto max-w-prose font-sans text-base leading-relaxed text-paperdim ${image.width > 900 ? "" : "sm:hidden"}`}
+        >
+          {image.alt}
+        </p>
+      )}
+    </>
+  );
+}
+
+/**
+ * Card text, with any fenced listing kept as a <pre>. Its long lines wrap rather than scroll: the card is
+ * one button, so nothing inside it can take the focus that arrow keys need.
+ * The CCNA deck fences its command prompts. Inline `code` and $math$ go through RichText.
+ */
+function Body({ text, images, className }: { text: string; images?: CardImage[]; className: string }) {
   const segments = splitCodeBlocks(text);
   return (
-    <div className="space-y-3">
+    // break-words: a full IPv6 address is one 39-character word, wider than a phone's card.
+    <div className="space-y-3 break-words">
       {segments.map((seg, i) =>
         seg.kind === "code" ? (
           <pre
             key={i}
-            className="overflow-x-auto rounded-md border border-signal/20 bg-ink/80 p-3 sm:p-4"
+            className="whitespace-pre-wrap rounded-md border border-signal/20 bg-ink/80 p-3 sm:p-4"
           >
             <code className="block font-mono text-[13px] leading-relaxed text-paperdim sm:text-sm">
               {seg.content}
@@ -67,6 +131,7 @@ function Body({ text, className }: { text: string; className: string }) {
           </p>
         ),
       )}
+      {images?.map((image) => <Picture key={image.src} image={image} />)}
     </div>
   );
 }
@@ -126,13 +191,16 @@ export default function Flashcard({
 
   const header = (side: "question" | "answer") => (
     <div className="hud-strip flex items-center gap-3 px-4 py-3 sm:px-6">
-      <span translate="no" className="font-display text-sm font-semibold text-signal">
-        {courseLabel(card.course)}
-      </span>
-      <span className="hud-label min-w-0 truncate">
-        {card.unit.replace(/_/g, " ")}
-        {card.topic && ` · ${card.topic}`}
-      </span>
+      {/* Wraps on a phone: a CCNA domain is a phrase, not a course code. */}
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3">
+        <span translate="no" className="font-display text-sm font-semibold text-signal">
+          {courseLabel(card.course)}
+        </span>
+        <span className="hud-label min-w-0">
+          {unitTitle(card.unit, side)}
+          {card.topic && ` · ${card.topic}`}
+        </span>
+      </div>
       <div className="ml-auto flex shrink-0 items-center gap-2">
         <span
           title={schedule}
@@ -174,6 +242,7 @@ export default function Flashcard({
             <div className="flex min-h-[16rem] flex-1 flex-col justify-center p-6 sm:min-h-[18rem] sm:p-10">
               <Body
                 text={card.front}
+                images={card.images?.front}
                 className="whitespace-pre-line text-center font-display text-xl font-medium leading-snug tracking-tight text-paper [text-wrap:balance] sm:text-[26px]"
               />
             </div>
@@ -187,6 +256,7 @@ export default function Flashcard({
             <div className="flex min-h-[16rem] flex-1 flex-col justify-center p-6 sm:min-h-[18rem] sm:p-10">
               <Body
                 text={card.back}
+                images={card.images?.back}
                 className={`whitespace-pre-line text-center text-paper ${
                   shortBack
                     ? "font-display text-xl font-medium leading-snug tracking-tight [text-wrap:balance] sm:text-[26px]"

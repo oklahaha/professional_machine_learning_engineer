@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 15</title></head>
+<body>
+<span class="crumb">4.0 Network Services and Security › Section 15</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 15 · Topic 4.2 · Source: 15-02 至 15-07 (19 slides) ＋ Cisco 文件</p>
+<h1>Cisco Device Management：開機、重設、備份同升級</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>講出 ROM、Flash、NVRAM、RAM 各自裝乜，邊個熄機會冇</li>
+    <li>順次序解釋 router 由通電到用得的過程</li>
+    <li>用 config register 做 password recovery</li>
+    <li>用 TFTP / FTP / USB 備份設定同 IOS，並升級 IOS</li>
+    <li>分清 copy 入 running-config（merge）同 copy 入 startup-config（replace）</li>
+    <li>設定 SCP server，用 SCP、SFTP 安全咁搬 IOS 同設定</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li>開機次序：<b>POST → bootstrap（ROM）→ IOS（Flash）→ startup-config（NVRAM）→ running-config（RAM）</b></li>
+    <li>Config register：<b>0x2102</b> 正常、<b>0x2142</b> 跳過 startup-config、<b>0x2120</b> 入 ROMMON</li>
+    <li>Password recovery：0x2142 開機 → copy start run → 改 enable secret → 改返 <b>0x2102</b> → copy run start</li>
+    <li>Copy 入 running-config 係 <b>merge</b>，唔係 replace</li>
+    <li>TFTP：UDP 69、冇登入；FTP：TCP 20/21、有 username 同 password</li>
+  </ol>
+</div>
+
+<h2>1. 四種 memory</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：邊個裝乜</span>
+<table>
+<tr><th>Memory</th><th>內容</th><th>熄機後</th></tr>
+<tr><td><b>ROM</b></td><td>POST、bootstrap、ROMMON</td><td>保留</td></tr>
+<tr><td><b>Flash</b></td><td>IOS system image（有啲型號連埋 vlan.dat）</td><td>保留</td></tr>
+<tr><td><b>NVRAM</b></td><td>startup-config</td><td>保留</td></tr>
+<tr><td><b>RAM</b></td><td>行緊的 IOS、running-config、routing table、ARP cache</td><td><b>全部消失</b></td></tr>
+</table>
+</div>
+
+<h2>2. Boot-up process</h2>
+<pre class="plain"><code>Power on
+   |
+ROM     POST (Power On Self Test), then load bootstrap
+   |
+Flash   bootstrap finds the first IOS image  --- none? ---&gt; ROMMON&gt;
+   |    (or the one named by "boot system")
+RAM     IOS is loaded and runs
+   |
+NVRAM   load startup-config  --- none? ---&gt; Setup Wizard
+   |
+RAM     startup-config becomes the running-config</code></pre>
+<ul>
+<li>Flash 有多過一個 IOS image，default 用<b>第一個</b>；用 <code>boot system</code> 指定另一個</li>
+<li>搵唔到 IOS，會停喺 <b>ROMMON</b> prompt，可以由 USB 或 TFTP server 救返個 image</li>
+<li>搵唔到 startup-config，會行 <b>Setup Wizard</b>，通常打 <code>no</code> 跳過</li>
+</ul>
+<div class="box note"><span class="label">📝 由 TFTP 開機</span><p>設備可以每次由 TFTP server 載入 IOS 或設定，但唔建議：server 一斷，部機就開唔到。通常只係 Flash 裝唔落個 image 先會用。</p></div>
+<div class="box warn"><span class="label">⚠️ Switch 多一份檔案</span><p>VLAN 資料放喺 <b>vlan.dat</b>（Flash 或 NVRAM，視乎型號），唔喺 startup-config。所以想完全 factory reset 一部 switch，除咗 <code>write erase</code>，仲要 <code>delete flash:vlan.dat</code>，再 <code>reload</code>。</p></div>
+
+<h2>3. Factory reset 同 config register</h2>
+<pre class="plain"><code>R1#<b>write erase</b>
+R1#<b>reload</b></code></pre>
+<p><b>Configuration register</b> 係一個 16-bit 值，控制 router 點樣開機。喺 global config 用 <code>config-register</code>，喺 ROMMON 用 <code>confreg</code>。</p>
+<div class="box exam"><span class="label">⭐ 考試重點：三個值</span>
+<table>
+<tr><th>值</th><th>效果</th></tr>
+<tr><td><b>0x2102</b></td><td>正常開機（default）</td></tr>
+<tr><td><b>0x2120</b></td><td>停喺 ROMMON，console speed 變 19200</td></tr>
+<tr><td><b>0x2142</b></td><td><b>跳過 NVRAM 的 startup-config</b></td></tr>
+</table>
+<p>最尾一個 hex digit（boot field）係 0 就入 ROMMON，2 就按 Flash 正常開機；第三位的 4 就係「唔理 NVRAM」，2 就係 console 用 19200。所以用 0x2120 之後見到亂碼，要將 terminal 改做 19200；<code>0x2100</code> 一樣入 ROMMON，但保持 9600。用 <code>show version</code> 最後一行睇而家的值。</p>
+</div>
+
+<h2>4. Password recovery</h2>
+<p>要有<b>實體 console</b> 先做到。原理：叫 router 開機時唔好理 startup-config，咁就冇 enable secret 擋住你。</p>
+<ol>
+<li>開機時撳 <b>Ctrl-Break</b> 入 ROMMON</li>
+<li><code>confreg 0x2142</code>，再 <code>reset</code></li>
+<li>Router 以空白設定開機，Setup Wizard 打 <code>no</code>，打 <code>enable</code>（唔會問 password）</li>
+<li><code>copy startup-config running-config</code>：將舊設定載返入嚟。你已經喺 enable mode，唔使知道舊密碼</li>
+<li>Global config：<code>enable secret &lt;新密碼&gt;</code></li>
+<li><code>config-register 0x2102</code></li>
+<li><code>copy running-config startup-config</code></li>
+</ol>
+<pre class="plain"><code>rommon 1 &gt; <b>confreg 0x2142</b>
+rommon 2 &gt; <b>reset</b>
+...
+Router&gt;<b>enable</b>
+Router#<b>copy startup-config running-config</b>
+R1#<b>configure terminal</b>
+R1(config)#<b>enable secret NewPass0!</b>
+R1(config)#<b>config-register 0x2102</b>
+R1(config)#<b>end</b>
+R1#<b>copy running-config startup-config</b></code></pre>
+<div class="box warn"><span class="label">⚠️ 兩個致命錯誤</span><p>(1) 第 4 步寫反做 <code>copy running-config startup-config</code>，會用空白設定<b>蓋過晒</b>成份舊設定。(2) 唔記得第 6 步，下次 reload 又會跳過 startup-config，睇落似「設定全部冇晒」。另外，因為 copy 係 merge，interface 可能仍然係 shutdown，要逐個 <code>no shutdown</code>。</p></div>
+<p>Switch 差唔多，但通常要撳住機面的 <b>Mode</b> 掣入 switch loader。每個型號有少少唔同，要查 Cisco 文件。</p>
+
+<h2>5. 備份、還原、升級</h2>
+<pre class="plain"><code>R1#<b>copy flash tftp</b>                   ! back up the IOS image
+R1#<b>copy running-config tftp</b>          ! back up the configuration
+R1#<b>copy startup-config usb0:</b>         ! usbflash0: on Catalyst 9000
+
+R1#<b>copy tftp flash</b>                   ! new IOS image into Flash
+R1(config)#<b>boot system flash:&lt;new-image.bin&gt;</b></code></pre>
+<p>語法係 <code>copy &lt;由邊度&gt; &lt;去邊度&gt;</code>。升級 IOS：由 software.cisco.com 下載 → copy 入 Flash → 刪走舊 image，或者用 <code>boot system</code> 指定新的 → save → <code>reload</code> → 用 <code>show version</code> 確認。</p>
+<div class="box exam"><span class="label">⭐ 考試重點：Merge 定 replace</span>
+<table>
+<tr><th>Copy 去</th><th>結果</th></tr>
+<tr><td><b>running-config</b></td><td><b>Merge</b>：新的加入，相同的蓋過，舊有而新檔冇提及的<b>仍然保留</b></td></tr>
+<tr><td><b>startup-config</b></td><td><b>Replace</b>：成份取代，reload 之後生效</td></tr>
+</table>
+<p>所以想乾淨換一份設定：先 factory reset，將新設定 copy 入 <b>startup-config</b>，再 reload。</p>
+</div>
+
+<h2>6. SCP 同 SFTP：安全咁搬檔案</h2>
+<p>TFTP 同 FTP 全程<b>明文</b>，而設定檔入面有密碼同架構資料。<b>SCP</b> 同 <b>SFTP</b> 行喺 <b>SSH</b> 上面，登入同內容都加密。</p>
+<div class="box exam"><span class="label">⭐ 考試重點：四種搬檔案方法</span>
+<table>
+<tr><th></th><th>TFTP</th><th>FTP</th><th>SCP</th><th>SFTP</th></tr>
+<tr><td>Port</td><td>UDP 69</td><td>TCP 21（control）、20（data）</td><td><b>TCP 22</b></td><td><b>TCP 22</b></td></tr>
+<tr><td>登入</td><td>冇</td><td>有，明文</td><td><b>有，加密</b></td><td><b>有，加密</b></td></tr>
+<tr><td>功能</td><td>讀、寫</td><td>列目錄、刪除、改名</td><td>只係 copy</td><td>列目錄、刪除、改名</td></tr>
+</table>
+</div>
+<h3>Router 做 SCP server：由管理員電腦 copy 入去</h3>
+<pre class="plain"><code>! SSH must already work: hostname, domain name, RSA key
+R1(config)#<b>username admin2 privilege 15 secret Flackbox2</b>
+R1(config)#<b>aaa new-model</b>
+R1(config)#<b>aaa authentication login default local</b>
+R1(config)#<b>aaa authorization exec default local</b>
+R1(config)#<b>ip scp server enable</b>
+
+$ <b>scp -O new-image.bin admin2@10.0.0.1:flash:/new-image.bin</b></code></pre>
+<p>用戶一定要 <b>privilege 15</b>。新版 OpenSSH 的 <code>scp</code> 改咗用 SFTP，IOS XE 的 SCP server 未必識，所以加 <code>-O</code> 用返 SCP。</p>
+<h3>Router 做 client：自己去攞或者備份</h3>
+<pre class="plain"><code>R1#<b>copy running-config scp://backup@10.0.0.50/r1.cfg</b>
+R1#<b>copy scp://backup@10.0.0.50/new-image.bin flash:</b>
+
+R1(config)#<b>ip ssh source-interface g0/0</b>          ! needed for SFTP
+R1#<b>copy sftp://backup@10.0.0.50/new-image.bin flash:</b>
+
+R1#<b>verify /md5 flash:new-image.bin</b></code></pre>
+<p>升級前一定要 <code>verify</code>：計出來的 hash 同 software.cisco.com 上面的<b>一樣</b>，先好 <code>reload</code>。</p>
+<table>
+<tr><th>徵狀</th><th>查</th></tr>
+<tr><td>Connection refused</td><td>SSH 未設好，或者 VTY 唔准 SSH</td></tr>
+<tr><td>登入到但 copy 被拒</td><td>用戶唔係 privilege 15，或者漏咗 <code>aaa authorization exec</code></td></tr>
+<tr><td>Copy 到一半失敗</td><td>Flash 唔夠位：<code>show flash:</code></td></tr>
+</table>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 順次序講出 router 開機會用到邊四種 memory，各做乜。</summary><p>ROM（POST、bootstrap）→ Flash（搵 IOS image）→ RAM（載入 IOS）→ NVRAM（讀 startup-config，放入 RAM 做 running-config）。</p></details>
+<details class="q"><summary>Q2. Router 開機後停喺 <code>rommon 1 &gt;</code>。兩個可能原因？</summary><p>Flash 搵唔到有效的 IOS image；或者 config register 設成 0x2120 之類入 ROMMON 的值。</p></details>
+<details class="q"><summary>Q3. Password recovery 用邊個 register 值？做完要改返做乜？</summary><p>0x2142；做完改返 0x2102，並 save。</p></details>
+<details class="q"><summary>Q4. 每次 reload 之後設定都唔見，但 <code>show startup-config</code> 有齊。點解？</summary><p>Config register 仍然係 0x2142，開機時跳過 startup-config。改返 0x2102。</p></details>
+<details class="q"><summary>Q5. 你將一份只有 hostname 的檔案 copy 入 running-config。原有的 interface IP 會唔會冇咗？</summary><p>唔會。Copy 入 running-config 係 merge，只改 hostname，其他保留。</p></details>
+<details class="q"><summary>Q6. 邊個指令將 TFTP server 上的 IOS image 放入 router？</summary><p><code>copy tftp flash</code>。</p></details>
+<details class="q"><summary>Q7. Flash 有新舊兩個 IOS image，點樣確保下次用新的？</summary><p><code>boot system flash:&lt;新 image&gt;</code>，save，再 reload；或者刪走舊 image。</p></details>
+<details class="q"><summary>Q8. Switch 做完 <code>write erase</code> 同 <code>reload</code>，VLAN 仲喺度。點解？</summary><p>VLAN 存喺 vlan.dat，唔喺 startup-config。要另外刪除 vlan.dat 再 reload。</p></details>
+<details class="q"><summary>Q9. 公司唔准用明文 protocol 搬 IOS image。用咩代替 TFTP？用邊個 port？</summary><p>SCP 或者 SFTP，兩個都行喺 SSH，TCP 22。</p></details>
+<details class="q"><summary>Q10. 打咗 <code>ip scp server enable</code>，SSH 登入到，但 <code>scp</code> 話 privilege denied。點解？</summary><p>用戶唔係 privilege 15，或者冇設 <code>aaa authorization exec default local</code>。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li>ROM = POST + bootstrap + ROMMON；Flash = IOS；NVRAM = startup；RAM = running</li>
+<li>冇 IOS → ROMMON；冇 startup-config → Setup Wizard</li>
+<li>0x2102 正常、0x2142 唔理 startup-config、0x2120 ROMMON</li>
+<li><code>config-register</code>（config mode）、<code>confreg</code>（ROMMON）</li>
+<li>Recovery：2142 → copy start run → enable secret → 2102 → copy run start → <code>no shutdown</code></li>
+<li>Factory reset：<code>write erase</code> + <code>reload</code>；switch 加 <code>delete flash:vlan.dat</code></li>
+<li>去 running = merge；去 startup = replace</li>
+<li>TFTP UDP 69 冇登入；FTP TCP 21/20 有登入；安全用 SCP / SFTP</li>
+<li><code>show version</code>：IOS version、uptime、memory、config register</li>
+<li>SCP / SFTP = SSH TCP 22；<code>ip scp server enable</code> + <code>aaa authorization exec</code> + privilege 15；<code>verify /md5</code></li>
+</ul></div>
+</main>
+</body>
+</html>

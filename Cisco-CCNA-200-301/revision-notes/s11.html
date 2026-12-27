@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 11</title></head>
+<body>
+<span class="crumb">1.0 Network Infrastructure and Connectivity › Section 11</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 11 · 基礎，冇獨立 topic · Source: 11-02 至 11-05 (43 slides)</p>
+<h1>Cisco Device Functions：Hub、Switch、Router</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>比較 hub 同 switch：layer、duplex、collision domain</li>
+    <li>逐步講出 switch 點樣 learn、forward、flood，畫得出 MAC address table</li>
+    <li>計一個 network 有幾多個 collision domains 同 broadcast domains</li>
+    <li>分清 router、Layer 2 switch、Layer 3 switch</li>
+    <li>認得其他 network components：firewall、IPS、AP、controller</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li>Switch <b>用 source MAC 學習</b>，<b>用 destination MAC 轉發</b></li>
+    <li>Unknown unicast 同 broadcast → <b>flood</b> 去同一個 VLAN 入面，除咗入口之外的所有 port</li>
+    <li>Hub：L1、half duplex、全部一個 collision domain；switch：L2、full duplex、每個 port 一個</li>
+    <li>Router <b>default 唔會轉發 broadcast</b>，每個 interface 係一個 broadcast domain</li>
+    <li>去第二個 subnet 一定要 Layer 3 設備（router 或 Layer 3 switch）</li>
+  </ol>
+</div>
+
+<h2>1. Hub 同 switch</h2>
+<p>外表同功能相似：PC、server、printer 用 Ethernet 線插入去，就可以互相通訊。分別喺佢點樣處理 traffic：</p>
+<div class="box exam"><span class="label">⭐ 考試重點：Hub 對 Switch</span>
+<table>
+<tr><th></th><th>Hub</th><th>Switch</th></tr>
+<tr><td>OSI layer</td><td>Layer 1</td><td>Layer 2（同 Layer 1）</td></tr>
+<tr><td>識唔識 MAC address</td><td>唔識</td><td>識，有 MAC address table</td></tr>
+<tr><td>Duplex</td><td><b>Half</b>：唔可以同時收同發</td><td>實際上都係 <b>full</b>：同時收發</td></tr>
+<tr><td>Collision domain</td><td>全部 host 共用<b>一個</b></td><td><b>每個 port 一個</b></td></tr>
+<tr><td>Collision detection</td><td>要，CSMA/CD</td><td>唔需要</td></tr>
+<tr><td>收到 frame</td><td>一定 flood 去所有其他 port</td><td>知道位置就只送去嗰個 port</td></tr>
+</table>
+</div>
+<p><b>CSMA/CD（Carrier-Sense Multiple Access with Collision Detection）</b>：送之前先聽下條線有冇人用；如果兩部機撞咗，就停低，隨機等一陣再送。Host 越多，撞得越密，實際速度越慢。</p>
+<div class="box warn"><span class="label">⚠️ Security 上的分別</span><p>插喺 hub 的機可以收到所有人的 traffic。Switch 學識 MAC 之後，unicast 只會去目標 port，其他人睇唔到。</p></div>
+
+<h2>2. Switch 點樣運作</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：三個動作</span>
+<ol>
+<li><b>Learn</b>：睇 frame 的 <b>source MAC</b>，將「MAC ↔ 入口 port」記入 MAC address table</li>
+<li><b>Forward</b>：睇 <b>destination MAC</b>，table 有記錄就只送去嗰個 port</li>
+<li><b>Flood</b>：destination 係 broadcast，或者係 table 冇的 unicast（<b>unknown unicast</b>），就送去<b>除咗入口之外</b>所有 port</li>
+</ol>
+</div>
+<h3>逐步例子：兩部 switch</h3>
+<pre class="plain"><code>  1.1.1 ---- Port 1 [ Switch 1 ] Port 2 ---- 2.2.2
+                         | Port 24
+                         |
+                         | Port 24
+  3.3.3 ---- Port 1 [ Switch 2 ] Port 2 ---- 4.4.4</code></pre>
+<p>兩張 table 一開始都係空。（為咗易睇，slide 將 MAC 寫成 1.1.1。）</p>
+<table>
+<tr><th>Frame</th><th>Switch 1</th><th>Switch 2</th></tr>
+<tr><td><b>1.1.1 → 2.2.2</b></td><td>學識 1.1.1 = Port 1。唔識 2.2.2，flood 去 Port 2 同 24</td><td>學識 1.1.1 = Port 24。唔識 2.2.2，flood 去 Port 1 同 2</td></tr>
+<tr><td><b>2.2.2 → 1.1.1</b></td><td>學識 2.2.2 = Port 2。識 1.1.1，只送 Port 1</td><td><b>收唔到</b>，所以仍然唔識 2.2.2</td></tr>
+<tr><td><b>3.3.3 → 2.2.2</b></td><td>學識 3.3.3 = Port 24。識 2.2.2，只送 Port 2</td><td>學識 3.3.3 = Port 1。唔識 2.2.2，flood 去 Port 2 同 24</td></tr>
+<tr><td><b>2.2.2 → 3.3.3</b></td><td>識 3.3.3，只送 Port 24</td><td>學識 2.2.2 = Port 24。識 3.3.3，只送 Port 1</td></tr>
+</table>
+<p>最後的 table：</p>
+<table>
+<tr><th>Switch 1 Port</th><th>MAC</th><th>Switch 2 Port</th><th>MAC</th></tr>
+<tr><td>1</td><td>1.1.1</td><td>24</td><td>1.1.1</td></tr>
+<tr><td>2</td><td>2.2.2</td><td>1</td><td>3.3.3</td></tr>
+<tr><td>24</td><td>3.3.3</td><td>24</td><td>2.2.2</td></tr>
+</table>
+<div class="box tip"><span class="label">💡 留意兩點</span><p>(1) 一個 port 可以對應<b>多個</b> MAC，例如 Switch 2 的 Port 24，因為後面係另一部 switch。(2) 4.4.4 從來冇送過嘢，所以兩部 switch 都唔識佢。Switch <b>只會由 source 學</b>，被人搵唔會令佢出現喺 table。</p></div>
+<p>收到 flood 的機，如果 destination MAC 唔係自己，網卡會直接<b>丟棄</b>個 frame。</p>
+<h3>Aging</h3>
+<p>MAC address table 的 dynamic entry default <b>300 秒</b>冇見過 traffic 就會刪走，咁設備搬咗去第二個 port，舊記錄就唔會永遠留低。查看指令：</p>
+<pre class="plain"><code>Switch1#<b>show mac address-table</b>
+          Mac Address Table
+-------------------------------------------
+Vlan    Mac Address       Type        Ports
+----    -----------       --------    -----
+   1    0001.1111.000a    DYNAMIC     Fa0/1
+   1    0002.2222.000b    DYNAMIC     Fa0/2
+   1    0003.3333.000c    DYNAMIC     Fa0/24</code></pre>
+
+<h2>3. Collision domain 同 broadcast domain</h2>
+<table>
+<tr><th>設備</th><th>分隔 collision domain？</th><th>分隔 broadcast domain？</th></tr>
+<tr><td>Hub</td><td>唔會</td><td>唔會</td></tr>
+<tr><td>Switch（一個 VLAN）</td><td>每個 port 一個</td><td>唔會</td></tr>
+<tr><td>Router</td><td>每個 interface 一個</td><td><b>每個 interface 一個</b></td></tr>
+</table>
+<h3>例題</h3>
+<pre class="plain"><code>   [ Hub ]--------[ Router ]--------[ Switch ]
+   / | \                            /  |  |  \
+  A  B  C                          D   E  F   G</code></pre>
+<ul>
+<li><b>Broadcast domains = 2</b>：router 左邊一個，右邊一個</li>
+<li><b>Collision domains = 6</b>：hub 嗰邊連埋 router interface 全部算 1 個；switch 有 5 個用緊的 port（D、E、F、G 同 router），每個 1 個</li>
+</ul>
+
+<h2>4. Router 同 Layer 3 switch</h2>
+<p>Router 知道去唔同 IP subnet 的路，要由一個 subnet 去另一個就一定要經佢。</p>
+<div class="box exam"><span class="label">⭐ 考試重點：三種設備</span>
+<table>
+<tr><th></th><th>Layer 2 switch</th><th>Layer 3 switch</th><th>Router</th></tr>
+<tr><td>同一 subnet 轉發</td><td>可以</td><td>可以</td><td>—</td></tr>
+<tr><td>Subnet 之間 routing</td><td><b>唔可以</b></td><td>可以</td><td>可以</td></tr>
+<tr><td>Interface 種類</td><td>Ethernet</td><td>通常只有 Ethernet</td><td>Ethernet、Serial、DSL 等</td></tr>
+<tr><td>Port 數目</td><td>多</td><td>多</td><td>少</td></tr>
+<tr><td>轉發 broadcast</td><td>會</td><td>同一 VLAN 內會</td><td><b>Default 唔會</b></td></tr>
+<tr><td>用喺</td><td>接 end hosts</td><td>大廈內 VLAN 之間</td><td>WAN、Internet 出口</td></tr>
+</table>
+</div>
+<p>Slide 的 Layer 3 switch 例子：10.10.10.10、10.10.10.11 同 10.10.11.10 接落同一部 Layer 3 switch。頭兩部同 subnet，直接 switch；去 10.10.11.10 就由同一部機 route，唔使行出去 router。去 WAN 先至要 router。</p>
+
+<h2>5. 其他 network components</h2>
+<table>
+<tr><th>類別</th><th>設備</th><th>做乜</th></tr>
+<tr><td>Security</td><td>Cisco ASA <b>firewall</b></td><td>按 rules 放行或者擋 traffic</td></tr>
+<tr><td>Security</td><td>FirePOWER <b>IPS</b></td><td>檢查 traffic 內容，見到攻擊就擋</td></tr>
+<tr><td>Wireless</td><td><b>Access Point</b></td><td>將無線設備接入有線 network</td></tr>
+<tr><td>Wireless</td><td><b>Wireless LAN Controller</b></td><td>集中管理好多部 AP</td></tr>
+<tr><td>Collaboration</td><td>Unified Communications Manager、IP phone、TelePresence、Webex</td><td>電話、視像會議</td></tr>
+<tr><td>Data center</td><td>UCS server、Nexus switch</td><td>行 applications、接 servers</td></tr>
+</table>
+<div class="box link"><span class="label">🔗 跨章連繫</span><p>Firewall 同 IPS 喺 <a href="s32.html">Section 32</a>；AP 同 WLC 喺 <a href="s37.html">Section 37</a>；VLAN 點樣將一部 switch 分成多個 broadcast domain 喺 <a href="s21.html">Section 21</a>。</p></div>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. Switch 啱啱開機。PC2（0002.2222.000B，F0/2）送 frame 俾 PC3。Switch 會記低乜？點樣轉發？</summary><p>記低 0002.2222.000B = F0/2（source）。未識 PC3，所以 flood 去除咗 F0/2 之外所有 port。</p></details>
+<details class="q"><summary>Q2. Table 只有 0001.1111.000A = F0/1。PC4（F0/4）送 frame 俾 PC1。之後 table 有乜？Frame 去邊？</summary><p>加多一條 0004.4444.000D = F0/4。PC1 已知，所以 frame 只送去 F0/1。</p></details>
+<details class="q"><summary>Q3. PC1 收到一個 destination MAC 係 PC3 的 frame，點處理？</summary><p>丟棄。Frame 係 flood 過嚟，唔係俾佢。</p></details>
+<details class="q"><summary>Q4. 24-port switch 插咗 10 部 PC，全部喺同一個 VLAN。幾多個 collision domains？幾多個 broadcast domains？</summary><p>10 個 collision domains（每個用緊的 port 一個），1 個 broadcast domain。</p></details>
+<details class="q"><summary>Q5. 點解 hub 要用 CSMA/CD，full-duplex switch 唔使？</summary><p>Hub 全部機共用一個 collision domain，同時送會撞。Full-duplex 每條線收發分開，只有兩個端點，唔會有 collision。</p></details>
+<details class="q"><summary>Q6. 一個 port 對應住三個 MAC address，係咪有問題？</summary><p>唔一定。後面可能係另一部 switch、hub 或者 access point。</p></details>
+<details class="q"><summary>Q7. PC 192.168.1.10/24 想連 192.168.2.10/24，兩部都接落同一部 Layer 2 switch。通唔通？</summary><p>唔通。唔同 subnet 要有 Layer 3 設備 route；Layer 2 switch 做唔到。</p></details>
+<details class="q"><summary>Q8. 將 Layer 2 switch 換成 router，broadcast 會有乜唔同？</summary><p>Router default 唔會轉發 broadcast，所以每個 interface 變成獨立的 broadcast domain。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li>Learn 睇 source；forward 睇 destination；唔識或者 broadcast 就 flood（入口除外）</li>
+<li>Hub L1、half duplex、一個 collision domain、CSMA/CD</li>
+<li>Switch L2、full duplex、每 port 一個 collision domain</li>
+<li>Router 每個 interface 一個 broadcast domain，default 唔轉發 broadcast</li>
+<li>MAC table aging default 300 秒；<code>show mac address-table</code></li>
+<li>冇送過 traffic 的機唔會出現喺 table</li>
+<li>L3 switch：route VLAN 之間、Ethernet port 多；router：WAN interface、port 少</li>
+<li>Subnet 之間一定要 L3 設備</li>
+</ul></div>
+</main>
+</body>
+</html>

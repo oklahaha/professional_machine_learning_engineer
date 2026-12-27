@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 7</title></head>
+<body>
+<span class="crumb">1.0 Network Infrastructure and Connectivity › Section 7</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 7 · Topic 1.3 · Source: 07-02 至 07-04 (16 slides)</p>
+<h1>IP Address Classes：Class A 至 E</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>睇第一個 octet 就分到 Class A、B、C、D、E</li>
+    <li>背熟每個 class 的範圍、default mask、network 同 host 數目</li>
+    <li>認得保留範圍：0.0.0.0/8、127.0.0.0/8、255.255.255.255</li>
+    <li>背熟三個 private address 範圍</li>
+    <li>明白 class 係歷史，但點解考試仍然要識</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li>First octet：A 1–126、B 128–191、C 192–223、D 224–239、E 240–255</li>
+    <li>Default mask：A /8、B /16、C /24；D 同 E 冇 default mask</li>
+    <li>Private：<b>10.0.0.0/8</b>、<b>172.16.0.0/12</b>、<b>192.168.0.0/16</b></li>
+    <li>127.0.0.0/8 係 loopback，唔屬於可用的 Class A</li>
+    <li>Class D = multicast，唔會派俾 host</li>
+  </ol>
+</div>
+
+<h2>1. 點解會有 class</h2>
+<p>全球 IPv4 address 由 <b>IANA（Internet Assigned Numbers Authority）</b>統籌。原本的構思：公司要上 Internet，就申請一段夠大（連埋預留增長）的 address range，再派俾自己的 hosts。為咗配合唔同大細的公司，地址空間被切成幾個 <b>classes</b>。</p>
+<p>Host portion 越長，可以有的 host 越多：<b>/8</b> 剩 24 bits 俾 host，<b>/24</b> 只剩 8 bits。</p>
+<p>問題係設計者冇估到 Internet 會咁大，IPv4 <b>唔夠地址</b>。長遠解決方法係 <b>IPv6</b>（<a href="s30.html">Section 30</a>）；目前大部分公司用 <b>private address + NAT</b> 頂住（<a href="s29.html">Section 29</a>）。</p>
+
+<h2>2. 五個 class 一次過</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：Class 總表</span>
+<table>
+<tr><th>Class</th><th>First octet</th><th>頭幾個 bits</th><th>Default mask</th><th>Networks</th><th>每個 network 的 hosts</th><th>用途</th></tr>
+<tr><td><b>A</b></td><td>1–126</td><td><code>0</code></td><td>/8　255.0.0.0</td><td>126</td><td>16,777,214</td><td>極大型 network</td></tr>
+<tr><td><b>B</b></td><td>128–191</td><td><code>10</code></td><td>/16　255.255.0.0</td><td>16,384</td><td>65,534</td><td>中至大型</td></tr>
+<tr><td><b>C</b></td><td>192–223</td><td><code>110</code></td><td>/24　255.255.255.0</td><td>2,097,152</td><td>254</td><td>小型</td></tr>
+<tr><td><b>D</b></td><td>224–239</td><td><code>1110</code></td><td>冇</td><td>—</td><td>—</td><td><b>Multicast</b></td></tr>
+<tr><td><b>E</b></td><td>240–255</td><td><code>1111</code></td><td>冇</td><td>—</td><td>—</td><td>Experimental，預留將來用</td></tr>
+</table>
+</div>
+<div class="box tip"><span class="label">💡 唔使死背：睇頭幾個 bits</span><p>每次將下一個 bit 由 0 變 1，就入下一個 class：<code>0…</code> 由 0 起，<code>10…</code> 由 128 起，<code>110…</code> 由 192 起，<code>1110…</code> 由 224 起，<code>1111…</code> 由 240 起。即係每次加 128、64、32、16。</p></div>
+<h3>數目點嚟</h3>
+<ul>
+<li>Hosts = \( 2^{\text{host bits}} - 2 \)。Class A 係 \( 2^{24}-2 = 16{,}777{,}214 \)；Class B 係 \( 2^{16}-2 = 65{,}534 \)；Class C 係 \( 2^{8}-2 = 254 \)</li>
+<li>減 2 係因為 network address 同 broadcast address 唔可以派</li>
+<li>Class A 有 7 個自由的 network bits，本來有 128 個 networks，扣走 0 同 127 就係 126</li>
+</ul>
+
+<h2>3. 特別的範圍</h2>
+<table>
+<tr><th>範圍</th><th>意思</th></tr>
+<tr><td><code>0.0.0.0/8</code></td><td>「this network」，唔可以派俾 host</td></tr>
+<tr><td><code>127.0.0.0/8</code></td><td><b>Loopback</b>，測試自己部機的 TCP/IP。<code>ping 127.0.0.1</code> 永遠唔會離開部機</td></tr>
+<tr><td><code>255.255.255.255</code></td><td>「this network」的 broadcast（limited broadcast），router 唔會轉發</td></tr>
+</table>
+<p>0 同 127 兩段加埋，一次過浪費咗 33,554,428 個地址。</p>
+
+<h2>4. Private addresses（RFC 1918）</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：三段 private range</span>
+<table>
+<tr><th>Class</th><th>範圍</th><th>Prefix</th></tr>
+<tr><td>A</td><td>10.0.0.0 – 10.255.255.255</td><td><b>10.0.0.0/8</b></td></tr>
+<tr><td>B</td><td>172.16.0.0 – <b>172.31</b>.255.255</td><td><b>172.16.0.0/12</b></td></tr>
+<tr><td>C</td><td>192.168.0.0 – 192.168.255.255</td><td><b>192.168.0.0/16</b></td></tr>
+</table>
+<p>可以派俾 host，但喺 public Internet <b>唔會被 route</b>。原意係俾完全唔上 Internet 的封閉 network 用。</p>
+</div>
+<div class="box warn"><span class="label">⚠️ 常見錯誤</span><p><code>172.32.0.1</code> <b>唔係</b> private，<code>172.15.0.1</code> 都唔係。Class B 的 private 只係 172.16 至 172.31。<code>192.169.x.x</code> 同樣係 public。</p></div>
+
+<h2>5. Class D 同 multicast</h2>
+<p>Multicast 的 <b>source 仍然係 sender 自己的 unicast IP</b>，只有 <b>destination</b> 係 Class D 的 group address。</p>
+<pre class="plain"><code>Unicast:    SRC 10.10.10.10   DST 10.10.10.15   one copy per host
+Multicast:  SRC 10.10.10.10   DST 239.0.0.1     one copy, many hosts</code></pre>
+<p>Class D 地址唔會派俾某一部 host，所以冇 network / host portion，亦冇 default mask。路由協議會用到的：<code>224.0.0.5</code>、<code>224.0.0.6</code>（OSPF），<code>224.0.0.9</code>（RIPv2），<code>224.0.0.10</code>（EIGRP）。</p>
+
+<h2>6. Class 同今日的 network</h2>
+<p>冇公司會將 16,777,214 部 host 放入同一個 network，performance 同 security 都會好差。攞到 <code>15.0.0.0/8</code> 的公司，會自己切細：</p>
+<table>
+<tr><th>Subnet</th><th>用途</th></tr>
+<tr><td>15.0.1.0/24</td><td>New York 的 sales 電腦</td></tr>
+<tr><td>15.0.2.0/24</td><td>New York 的 accounting 電腦</td></tr>
+<tr><td>15.0.9.0/24</td><td>Boston 的 sales 電腦</td></tr>
+</table>
+<p>呢個就係 <b>subnetting</b>（<a href="s08.html">Section 8</a>）。而家派地址同 routing 都係 <b>classless</b>，mask 可以係任何長度。但 class 仍然要識，因為：</p>
+<ul>
+<li>題目問「呢個係 Class 幾」、「default mask 係乜」</li>
+<li>計 subnet bits 時，要知道由邊個 class 的 default mask 開始借</li>
+<li>有啲舊行為仍然 classful，例如 RIPv1 同 auto-summary（<a href="s19.html">Section 19</a>）</li>
+</ul>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. <code>172.20.1.1</code> 係 Class 幾？Default mask 係乜？係 public 定 private？</summary><p>Class B（128–191），default mask 255.255.0.0（/16），private（172.16–172.31 之內）。</p></details>
+<details class="q"><summary>Q2. Class C 的 first octet 範圍係乜？一個 Class C network 有幾多部可用 host？</summary><p>192–223；254 部。</p></details>
+<details class="q"><summary>Q3. 點解 Class A 只有 126 個 networks，唔係 128 個？</summary><p>0.0.0.0/8 同 127.0.0.0/8 被保留（this network 同 loopback）。</p></details>
+<details class="q"><summary>Q4. <code>227.1.192.5</code> 可唔可以設喺一部 PC 上面？</summary><p>唔可以。227 屬於 Class D（224–239），係 multicast group address。</p></details>
+<details class="q"><summary>Q5. 下列邊個係 private：172.15.4.4、172.31.4.4、192.168.300.1、11.0.0.1？</summary><p>只有 172.31.4.4。172.15 喺範圍外；192.168.300.1 根本唔合法（octet 最大 255）；11.0.0.1 係 public。</p></details>
+<details class="q"><summary>Q6. <code>ping 127.0.0.1</code> 成功，證明咗乜？冇證明乜？</summary><p>證明部機自己的 TCP/IP stack 正常。冇證明 cable、network card 或者 network 有冇問題，因為 packet 冇離開部機。</p></details>
+<details class="q"><summary>Q7. Multicast packet 的 source address 會唔會係 Class D？</summary><p>唔會。Source 係 sender 的 unicast address，只有 destination 係 multicast group。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li>A 1–126 /8；B 128–191 /16；C 192–223 /24；D 224–239 multicast；E 240–255 experimental</li>
+<li>開頭 bits：0、10、110、1110、1111</li>
+<li>Hosts：A 16,777,214；B 65,534；C 254</li>
+<li>Networks：A 126；B 16,384；C 2,097,152</li>
+<li>Private：10/8、172.16/12（172.16–172.31）、192.168/16；public Internet 唔 route</li>
+<li>127/8 loopback；0/8 this network；255.255.255.255 broadcast</li>
+<li>IANA 管 IPv4 分配；唔夠地址 → 短期 private + NAT，長期 IPv6</li>
+<li>Class 係歷史，今日係 classless（CIDR）</li>
+</ul></div>
+</main>
+</body>
+</html>

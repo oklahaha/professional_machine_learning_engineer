@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 3</title></head>
+<body>
+<span class="crumb">1.0 Network Infrastructure and Connectivity › Section 3</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 3 · 基礎，冇獨立 topic · Source: 03-02 至 03-06 (33 slides)</p>
+<h1>Host-to-Host Communications：OSI Model 與 TCP/IP Stack</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>背熟 OSI 七層的<b>編號、名稱、功能</b>，同每層的 PDU、address 同代表設備</li>
+    <li>解釋 encapsulation（sender 由上到下加 header）同 de-encapsulation（receiver 由下到上拆 header）</li>
+    <li>將 OSI 七層對應到 TCP/IP Stack 四層</li>
+    <li>聽到一個 technology 或者一個故障，即刻講得出屬於第幾層</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li>層數編號：7 Application、6 Presentation、5 Session、4 Transport、3 Network、2 Data-Link、1 Physical</li>
+    <li>PDU：Segment (L4) → Packet (L3) → Frame (L2) → Bits (L1)</li>
+    <li>設備：Router = L3，Switch = L2，Hub / cable = L1</li>
+    <li>Address：Port number = L4，IP address = L3，MAC address = L2</li>
+    <li>TCP/IP Stack：Application（OSI 5–7）、Transport（4）、Internet（3）、Link（1–2）</li>
+  </ol>
+</div>
+
+<h2>1. 一個 network 有乜特性</h2>
+<p>最簡單的 network：New York 同 Boston 兩個 office，各自有自己的 LAN，中間經 WAN 或者 Internet 連埋。設計或者比較 network 時，睇以下七樣嘢：</p>
+<table>
+<tr><th>Characteristic</th><th>問緊乜</th></tr>
+<tr><td><b>Topology</b></td><td>啲設備點樣連埋一齊（physical 排線 同 logical 流量路徑可以唔同）</td></tr>
+<tr><td><b>Speed</b></td><td>每秒傳到幾多 bits（bps），唔係 bytes</td></tr>
+<tr><td><b>Cost</b></td><td>設備、線路、維護要幾多錢</td></tr>
+<tr><td><b>Security</b></td><td>邊個入得到、資料有冇被人睇到或者改到</td></tr>
+<tr><td><b>Availability</b></td><td>用戶想用時用唔用到（通常用 % uptime 計）</td></tr>
+<tr><td><b>Scalability</b></td><td>加人、加 office 時，唔使重新設計就擴展到</td></tr>
+<tr><td><b>Reliability</b></td><td>壞機的機會有幾大（通常用 MTBF 計）</td></tr>
+</table>
+<div class="box warn"><span class="label">⚠️ Availability ≠ Reliability</span><p>一部 router 好少壞（reliability 高），但係得一部，一壞就全公司斷網（availability 低）。放兩部互相備援，每部壞的機會冇變，但整體 availability 升咗。<a href="s24.html">Section 24 HSRP</a> 就係做呢樣嘢。</p></div>
+
+<h2>2. OSI Reference Model</h2>
+<p><b>OSI（Open Systems Interconnection）</b>係 ISO（International Organization for Standardization）的標準，係一個通用 framework，描述電腦點樣經 network 溝通。佢將成個傳送過程拆成<b>七層</b>，每層負責一組相關的動作。</p>
+<p>層與層的關係：<mark class="k">A layer serves the layer above it and is served by the layer below it.</mark></p>
+<div class="box exam"><span class="label">⭐ 考試重點：OSI 七層總表</span>
+<table>
+<tr><th>#</th><th>Name</th><th>一句講晒</th><th>關鍵資料</th><th>PDU</th><th>設備</th></tr>
+<tr><td><b>7</b></td><td>Application</td><td>為用戶的 application 提供 network services</td><td>HTTP、DNS、SMTP…</td><td>Data</td><td>—</td></tr>
+<tr><td><b>6</b></td><td>Presentation</td><td>確保對方讀得明（格式、encoding、encryption）</td><td>共同 data format</td><td>Data</td><td>—</td></tr>
+<tr><td><b>5</b></td><td>Session</td><td>建立、管理、結束 sessions</td><td>dialog 同步</td><td>Data</td><td>—</td></tr>
+<tr><td><b>4</b></td><td>Transport</td><td>切細、傳送、重組資料</td><td>TCP / UDP、<b>port number</b></td><td><b>Segment</b></td><td>—</td></tr>
+<tr><td><b>3</b></td><td>Network</td><td>跨 network 的 connectivity 同 path selection</td><td>Source / destination <b>IP address</b></td><td><b>Packet</b></td><td><b>Router</b></td></tr>
+<tr><td><b>2</b></td><td>Data-Link</td><td>定義 data 格式同點樣使用 physical media</td><td>Source / destination <b>MAC address</b></td><td><b>Frame</b></td><td><b>Switch</b></td></tr>
+<tr><td><b>1</b></td><td>Physical</td><td>將 bits 變成電、光、無線電訊號</td><td>電壓、線材、接頭</td><td><b>Bits</b></td><td><b>Hub</b>、cable</td></tr>
+</table>
+</div>
+<p>由下到上的口訣：<b>P</b>lease <b>D</b>o <b>N</b>ot <b>T</b>hrow <b>S</b>ausage <b>P</b>izza <b>A</b>way（Physical、Data-Link、Network、Transport、Session、Presentation、Application）。</p>
+<div class="box tip"><span class="label">💡 點解要分層？</span><p>好似寄信：你只需要寫信同寫地址，唔使識揸貨車；郵差只睇信封，唔使睇信嘅內容。每層淨係同自己上下兩層接口，中間點做係自己嘅事。所以 Wi-Fi 換 Ethernet cable（L1/L2 變咗），browser（L7）完全唔使改。</p></div>
+
+<h2>3. Encapsulation 同 De-encapsulation</h2>
+<p>Sender 由 L7 開始向下行，<b>每層喺前面加自己的 header</b>（L2 仲會喺尾加 trailer），叫 <b>encapsulation</b>。Receiver 由 L1 開始向上行，<b>每層睇完自己個 header 就拆走</b>，將剩低的交俾上一層，叫 <b>de-encapsulation</b>。</p>
+<pre class="plain"><code>L7-5                     | Data |                 data
+L4                  | L4 | Data |                 segment
+L3             | L3 | L4 | Data |                 packet
+L2        | L2 | L3 | L4 | Data | FCS |           frame
+L1        1 0 1 1 0 0 1 0 1 1 1 0 ...             bits
+
+Sender:    top to bottom, each layer ADDS its header
+Receiver:  bottom to top, each layer REMOVES its header</code></pre>
+<div class="box exam"><span class="label">⭐ 考試重點：PDU 名稱</span>
+<p>Protocol Data Unit (PDU) 係每層對「一件資料」的叫法：<b>Data → Segment → Packet → Frame → Bits</b>。題目見到 "frame" 就係講緊 L2，見到 "packet" 就係講緊 L3。UDP 的 L4 PDU 有時會叫 <b>datagram</b>。</p>
+</div>
+<div class="box warn"><span class="label">⚠️ 常見錯誤</span><p>Header 係加落<b>同一件嘢</b>外面，唔係換走上一層的 header。一個 Ethernet frame 去到 switch 時，入面仍然齊晒 L3、L4 header 同 data，只不過 switch 只睇 L2 header。</p></div>
+
+<h2>4. Upper layers（L7–L5）：application developer 的地頭</h2>
+<p>Network engineer 平時唔會直接處理上三層，但要識定義，因為考試同故障報告都會用到。以 email 為例，message body 同 subject line 就係上三層的資料。</p>
+<table>
+<tr><th>Layer</th><th>Cisco 定義重點</th><th>例子</th></tr>
+<tr><td><b>7 Application</b></td><td>Provides network services to the applications of the user。同其他層唔同，佢<b>唔會為其他 OSI layer 提供服務</b>。會確認對方可唔可以通訊，並同步 error recovery 同 data integrity 的程序</td><td>HTTP、FTP、SMTP、DNS</td></tr>
+<tr><td><b>6 Presentation</b></td><td>確保一方 application layer 送出的資料，另一方的 application layer <b>讀得明</b>；可以用共同格式翻譯唔同的 data format</td><td>ASCII / Unicode、JPEG、encryption</td></tr>
+<tr><td><b>5 Session</b></td><td><b>Establishes, manages, and terminates sessions</b>；同步兩邊 presentation layer 的對話；例如 web server 要同時分清好多個用戶的 sessions</td><td>一個 login session</td></tr>
+</table>
+<div class="box tip"><span class="label">💡 三個動詞分三層</span><p><b>服務</b>（Application：俾 app 用 network）、<b>翻譯</b>（Presentation：格式一致）、<b>開關對話</b>（Session：開始、維持、結束）。題目通常將定義照抄，再問係邊層，捉住動詞就得。</p></div>
+
+<h2>5. Lower layers（L4–L1）：network engineer 的地頭</h2>
+<h3>Layer 4 Transport</h3>
+<p>兩個最重要的問題：用 <b>TCP 定 UDP</b>？用邊個 <b>port number</b>？佢將大檔案切成細的 segments，減低傳送出錯的影響，去到對面再重組。詳見 <a href="s05.html">Section 5</a>。</p>
+<h3>Layer 3 Network</h3>
+<p>最重要係 <b>source 同 destination IP address</b>。提供 connectivity 同 <b>path selection</b>，兩部 host 可以喺唔同地方的 network。<b>Routers operate at Layer 3</b>。詳見 <a href="s06.html">Section 6</a>。</p>
+<h3>Layer 2 Data-Link</h3>
+<p>最重要係 <b>source 同 destination L2 address</b>（Ethernet 就係 MAC address）。定義 data 點樣 format 成 frame，同點樣攞到 physical media 的使用權。<b>Switches operate at Layer 2</b>。詳見 <a href="s09.html">Section 9</a>。</p>
+<h3>Layer 1 Physical</h3>
+<p>實體嘢：cable、電壓、data rate、最遠距離、接頭。定義點樣 activate、maintain、deactivate 兩部設備之間的 physical link。詳見 <a href="s10.html">Section 10</a>。</p>
+<div class="box note"><span class="label">📝 Slide 補充</span><p>Slide 話 data-link layer "typically includes error detection and correction"。日常的 Ethernet 只做 <b>detection</b>：FCS 唔啱就丟棄 frame，唔會修正，亦唔會要求重傳。重傳係 L4 的 TCP 負責。</p></div>
+
+<h2>6. TCP/IP Stack</h2>
+<p>OSI 係<b>概念模型</b>；真正喺 production network 搬 data 的係 <b>TCP/IP stack</b>（一組 protocols，包括 TCP 同 IP），源自美國國防部 ARPA 的研究。佢都係分層，但只有四層，功能同 OSI 對應。</p>
+<div class="box exam"><span class="label">⭐ 考試重點：OSI 對 TCP/IP</span>
+<table>
+<tr><th>OSI Model</th><th>TCP/IP Stack</th><th>作用</th><th>PDU</th></tr>
+<tr><td>7 Application<br>6 Presentation<br>5 Session</td><td><b>Application</b></td><td>Represents data to users, encodes and controls the dialog</td><td>Data</td></tr>
+<tr><td>4 Transport</td><td><b>Transport</b></td><td>Supports communication between end devices across a diverse network</td><td>Segment</td></tr>
+<tr><td>3 Network</td><td><b>Internet</b></td><td>Provides logical addressing and determines the best path</td><td>Packet</td></tr>
+<tr><td>2 Data-Link<br>1 Physical</td><td><b>Link</b></td><td>Controls the hardware devices and media that make up the network</td><td>Frame</td></tr>
+</table>
+</div>
+<div class="box warn"><span class="label">⚠️ 常見錯誤</span><p>TCP/IP 的第三層叫 <b>Internet</b>，唔係 Network；最底叫 <b>Link</b>（有啲書叫 Network Access）。日常講「Layer 3」、「Layer 2 switch」時，用的係 <b>OSI 編號</b>。</p></div>
+
+<h2>7. OSI Model 的好處</h2>
+<ul>
+<li><b>各司其職</b>：engineer 只需專注自己的一層，跟足上下層的標準就得</li>
+<li><b>Open standards、multi-vendor interoperability</b>：唔同廠商的產品夾得埋</li>
+<li><b>Troubleshooting 有系統</b>：逐層排除（<a href="s13.html">Section 13</a> 有 top-down、bottom-up、divide and conquer）</li>
+</ul>
+<h3>例題：將故障歸層</h3>
+<table>
+<tr><th>情況</th><th>Layer</th><th>點解</th></tr>
+<tr><td>條 cable 鬆咗，interface 燈唔着</td><td>1</td><td>冇 physical link</td></tr>
+<tr><td>Switch port 分錯 VLAN，兩部 PC 見唔到對方</td><td>2</td><td>VLAN 係 L2 的分隔</td></tr>
+<tr><td>PC 的 default gateway 設錯，上唔到出面</td><td>3</td><td>IP 設定問題</td></tr>
+<tr><td>Ping server 得，但係 web page 開唔到；firewall 擋咗 TCP 443</td><td>4</td><td>L3 通，但係 port 被擋</td></tr>
+<tr><td>Web server 有回應，但係 HTTP 500 error</td><td>7</td><td>Application 自己出錯</td></tr>
+</table>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 由 Layer 1 數到 Layer 7，講出名稱同每層的 PDU。</summary><p>1 Physical（bits）、2 Data-Link（frame）、3 Network（packet）、4 Transport（segment）、5 Session、6 Presentation、7 Application（5–7 都叫 data）。</p></details>
+<details class="q"><summary>Q2. 一部 PC 送資料俾 server。Encapsulation 時，L3 header 係加喺 L4 header 前面定後面？</summary><p>前面。由上到下逐層加：L4 先包住 data，之後 L3 包住成個 segment，最後 L2 包住成個 packet。喺線上由左讀到右係 L2、L3、L4、data。</p></details>
+<details class="q"><summary>Q3. 邊一層負責「確保 sender 的 application layer 送出的資料，receiver 讀得明」？</summary><p>Presentation layer（Layer 6）。Session layer 係管對話的開始同結束，Application layer 係俾 application 用 network service。</p></details>
+<details class="q"><summary>Q4. TCP/IP Stack 的 Link layer 對應 OSI 邊幾層？Application layer 又對應邊幾層？</summary><p>Link 對應 OSI 1 同 2；Application 對應 OSI 5、6、7。</p></details>
+<details class="q"><summary>Q5. Router、switch、hub 各自喺邊一層運作？佢哋睇邊個 address？</summary><p>Router 喺 L3，睇 IP address；switch 喺 L2，睇 MAC address；hub 喺 L1，乜 address 都唔睇，收到訊號就向所有 port 重複。</p></details>
+<details class="q"><summary>Q6. 用戶投訴上唔到內部網站。你 ping 到 server，但 browser 連唔到。點樣用 OSI 收窄範圍？</summary><p>Ping 得代表 L1 至 L3 正常。問題喺 L4 或以上：可能 firewall 或 ACL 擋咗 port 80/443（L4），或者 web service 冇開（L7）。</p></details>
+<details class="q"><summary>Q7. OSI Model 同 TCP/IP Stack 最大分別係乜？</summary><p>OSI 係七層的概念參考模型，用嚟教學、溝通同排錯；TCP/IP 係四層，係 production network 真正用緊的 protocol stack。</p></details>
+<details class="q"><summary>Q8. 點解話分層令 multi-vendor interoperability 變得可能？</summary><p>每層只要跟足同上下層之間的公開標準，內部點實現冇所謂。所以 Cisco switch 可以接 HP 電腦，唔同廠的 network card 都識得同一種 Ethernet frame。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li>Please Do Not Throw Sausage Pizza Away = L1 → L7</li>
+<li>PDU：Data（7–5）、Segment（4）、Packet（3）、Frame（2）、Bits（1）</li>
+<li>Address：port（4）、IP（3）、MAC（2）</li>
+<li>設備：router（3）、switch（2）、hub 同 cable（1）</li>
+<li>Encapsulation = sender 由上到下加 header；de-encapsulation = receiver 由下到上拆 header</li>
+<li>Presentation = 讀得明；Session = 建立、管理、結束對話；Application = 俾用戶 app 用 network service，唔服務其他層</li>
+<li>TCP/IP：Application（5–7）、Transport（4）、Internet（3）、Link（1–2）</li>
+<li>OSI 係概念；TCP/IP 係實際用緊嗰套</li>
+<li>Ping 得但 app 唔得 → 向 L4 或以上搵</li>
+</ul></div>
+</main>
+</body>
+</html>

@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 21</title></head>
+<body>
+<span class="crumb">2.0 Switching and Network Access › Section 21</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 21 · Topics 2.1, 2.2 · Source: 21-02 至 21-10 (64 slides) ＋ Cisco 文件</p>
+<h1>VLANs：Campus Design、Access Port、Trunk 同 VTP</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>分清 access、distribution、core 三層，同 collapsed core、spine-leaf</li>
+    <li>解釋 VLAN 解決咗咩 performance 同 security 問題</li>
+    <li>設定同驗證 access port、voice VLAN、802.1Q trunk、native VLAN、allowed VLANs</li>
+    <li>用 DTP mode 組合判斷會唔會形成 trunk</li>
+    <li>分清 VTP server、client、transparent，知道 VTP 的危險</li>
+    <li>為 PC、IP phone、AP、virtualised host、network appliance 揀啱 port 設定，包括 PoE</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li>一個 VLAN = 一個 <b>broadcast domain</b> = 通常一個 <b>IP subnet</b></li>
+    <li>Access port 屬於<b>一個</b> VLAN，frame <b>冇 tag</b>；trunk 載<b>多個</b> VLANs，用 <b>802.1Q</b> tag</li>
+    <li>Native VLAN default 係 <b>VLAN 1</b>，喺 trunk 上<b>冇 tag</b>，兩邊要一樣</li>
+    <li>DTP：<b>auto + auto = 冇 trunk</b>；desirable 遇到 auto、desirable、trunk 都會成 trunk</li>
+    <li><code>switchport trunk allowed vlan 10,30</code> 會<b>取代</b>成個 list；加一個要用 <b><code>add</code></b></li>
+  </ol>
+  <p><b>⏭️ v2.0 冇列出：</b>第 1 節（campus design、spine-leaf）同第 7 節（VTP）。時間唔夠可以跳過。</p>
+</div>
+
+<h2>1. Campus design：三層</h2>
+<pre class="plain"><code>              WAN / Internet
+                    |
+          [ Core 1 ]====[ Core 2 ]           fast, few policies
+            /    \        /    \
+      [ Dist 1 ]==[ Dist 2 ]   ...           aggregation, policy
+        /    \      /    \
+   [Access] [Access] [Access]                end hosts, port security
+     | | |    | | |    | | |</code></pre>
+<div class="box exam"><span class="label">📘 課程重點：三層各自做乜</span>
+<table>
+<tr><th>Layer</th><th>角色</th><th>特點</th></tr>
+<tr><td><b>Access</b></td><td>End hosts 接入（PC、phone、AP、server）</td><td>Port 多、平；client security 喺呢層做</td></tr>
+<tr><td><b>Distribution</b></td><td>匯集 access switches</td><td>兩部一對做 redundancy；QoS 等 <b>software policy</b> 喺呢層做</td></tr>
+<tr><td><b>Core</b></td><td>連接成個 campus 同 WAN</td><td><b>速度同 resiliency</b> 最重要，盡量唔做 policy</td></tr>
+</table>
+</div>
+<ul>
+<li><b>Three-tier</b>：access + distribution + core，大 campus</li>
+<li><b>Two-tier（collapsed core）</b>：distribution 同 core 用同一對設備，細 campus</li>
+<li><b>SOHO</b>：屋企或細 office，通常一部機包晒 router、switch、AP、firewall</li>
+</ul>
+<h3>Spine-leaf（data center）</h3>
+<pre class="plain"><code>        [Spine 1]     [Spine 2]
+         / |  \        /  | \
+        /  |   \      /   |  \        every leaf connects
+   [Leaf 1]   [Leaf 2]   [Leaf 3]     to every spine
+      |           |          |
+   servers     servers    servers</code></pre>
+<table>
+<tr><th></th><th>Three-tier campus</th><th>Spine-leaf</th></tr>
+<tr><td>主要流量</td><td><b>North-south</b>（用戶 ↔ server / Internet）</td><td><b>East-west</b>（server ↔ server）</td></tr>
+<tr><td>距離</td><td>視乎位置</td><td>任何兩部 server 都係 leaf → spine → leaf，delay 一致</td></tr>
+<tr><td>擴展</td><td>加 distribution block</td><td>想多 port 加 leaf，想多 bandwidth 加 spine</td></tr>
+</table>
+<p>Leaf 之間唔互連，spine 之間亦唔互連。又叫 <b>Clos</b> design。</p>
+
+<h2>2. 點解要 VLAN</h2>
+<p>冇 VLAN 時，成個 switched network 係<b>一個 broadcast domain</b>。Switch 會將 broadcast flood 去所有地方，<b>包括唔同 IP subnet 的機</b>：</p>
+<ul>
+<li><b>Security</b>：broadcast 繞過咗 router 或 firewall 的 L3 規則，Sales 收到 Engineering 的 traffic</li>
+<li><b>Performance</b>：每部機都要處理無關的 broadcast，亦浪費 link 的 bandwidth</li>
+</ul>
+<div class="box exam"><span class="label">⭐ 考試重點</span><p>VLAN 喺 <b>Layer 2</b> 將一部 switch 分成多個獨立的 broadcast domains。Switch <b>只喺同一個 VLAN 內</b>轉發，包括 unicast、broadcast、multicast。去第二個 VLAN，一定要經 <b>Layer 3 設備</b>（<a href="s22.html">Section 22</a>）。</p></div>
+
+<h2>3. Access ports</h2>
+<p>接 end host 的 port。設定全部喺 switch，<b>end host 唔知有 VLAN</b>。所有 port default 喺 <b>VLAN 1</b>。</p>
+<pre class="plain"><code>SW1(config)#<b>vlan 10</b>
+SW1(config-vlan)#<b>name Eng</b>
+SW1(config-vlan)#<b>vlan 20</b>
+SW1(config-vlan)#<b>name Sales</b>
+SW1(config-vlan)#<b>exit</b>
+SW1(config)#<b>interface FastEthernet 0/1</b>
+SW1(config-if)#<b>switchport mode access</b>
+SW1(config-if)#<b>switchport access vlan 10</b>
+SW1(config)#<b>interface range FastEthernet 0/6 - 7</b>
+SW1(config-if-range)#<b>switchport mode access</b>
+SW1(config-if-range)#<b>switchport access vlan 20</b>
+
+SW1#<b>show vlan brief</b>
+VLAN Name          Status    Ports
+---- ------------- --------- -------------------------------
+1    default       active    Fa0/2, Fa0/3, Fa0/4, ...
+10   Eng           active    Fa0/1
+20   Sales         active    Fa0/6, Fa0/7
+1002 fddi-default  act/unsup</code></pre>
+<ul>
+<li>Normal range：<b>1–1005</b>（1002–1005 預留）；extended range：1006–4094。VLAN 1 同 1002–1005 <b>刪唔到</b></li>
+<li><code>show vlan brief</code> <b>唔會列出 trunk port</b>。一個 port 唔喺度，好可能係 trunk</li>
+<li>詳細：<code>show interfaces fa0/1 switchport</code></li>
+</ul>
+<div class="box warn"><span class="label">⚠️ 刪咗 VLAN，port 唔會自動返 VLAN 1</span><p>如果 <code>no vlan 10</code>，原本屬於 VLAN 10 的 ports 會變 <b>inactive</b>，<code>show vlan brief</code> 都見唔到佢哋，用戶即時斷線。要重新建立 VLAN 或者改 port。</p></div>
+<h3>Voice VLAN</h3>
+<p>PC 插落 IP phone，phone 再插落 switch，一條線行兩個 VLAN：data 唔 tag，voice 由電話 tag。</p>
+<pre class="plain"><code>SW1(config)#<b>interface FastEthernet 0/10</b>
+SW1(config-if)#<b>switchport mode access</b>
+SW1(config-if)#<b>switchport access vlan 10</b>
+SW1(config-if)#<b>switchport voice vlan 20</b></code></pre>
+
+<h2>4. Trunk ports 同 802.1Q</h2>
+<p>兩部 switch 之間要載多個 VLANs。如果每個 VLAN 用一條線就浪費 ports，所以用 <b>trunk</b>，並喺 frame 加 <b>802.1Q (Dot1Q) tag</b> 寫明屬於邊個 VLAN。Cisco 舊的 <b>ISL</b> 已經淘汰。</p>
+<pre class="plain"><code>PC1 ----- [ SW1 ] ============= [ SW2 ] ----- PC2
+VLAN 10            trunk                  VLAN 10
+
+untagged  --&gt;  tag "VLAN 10" added  --&gt;  tag removed  --&gt; untagged</code></pre>
+<pre class="plain"><code>+------+------+-------------+-----------+------+-----+
+| Dest | Src  | 802.1Q tag  | EtherType | Data | FCS |
+|      |      |  (4 bytes)  |           |      |     |
++------+------+-------------+-----------+------+-----+
+              TPID 0x8100 | priority 3 bits | DEI 1 | VLAN ID 12 bits</code></pre>
+<p>VLAN ID 有 12 bits，所以最多 4,096 個（可用 1–4094）。Priority 3 bits 就係 CoS（<a href="s35.html">Section 35</a>）。</p>
+<pre class="plain"><code>SW1(config)#<b>interface GigabitEthernet 0/1</b>
+SW1(config-if)#<b>description Trunk to SW2</b>
+SW1(config-if)#<b>switchport trunk encapsulation dot1q</b>
+SW1(config-if)#<b>switchport mode trunk</b></code></pre>
+<p><code>encapsulation dot1q</code> 只喺同時支援 ISL 的 switch 先要打；只支援 Dot1Q 的型號冇呢個指令。</p>
+<div class="box note"><span class="label">📝 Host 都可以用 trunk</span><p>Hypervisor（例如 VMware host）上面有唔同 VLAN 的 VM，連去佢的 switch port 就要設成 trunk。</p></div>
+
+<h2>5. Native VLAN 同 allowed VLANs</h2>
+<h3>Native VLAN</h3>
+<p>Trunk 收到<b>冇 tag</b> 的 frame，要知道放入邊個 VLAN，就係 <b>native VLAN</b>，default <b>VLAN 1</b>。Native VLAN 的 traffic 送出 trunk 時都唔會 tag。Best practice 係改成一個<b>冇人用的 VLAN</b>。</p>
+<pre class="plain"><code>SW1(config)#<b>vlan 199</b>
+SW1(config-vlan)#<b>name Native</b>
+SW1(config)#<b>interface GigabitEthernet 0/1</b>
+SW1(config-if)#<b>switchport trunk native vlan 199</b></code></pre>
+<div class="box warn"><span class="label">⚠️ Native VLAN mismatch</span><p>兩邊唔同，untagged traffic 會由一個 VLAN「漏」去另一個。Slide 話 trunk 唔會 up；實際上 trunk 的 <b>physical link 仍然 up</b>，但 CDP 會不斷報 <code>%CDP-4-NATIVE_VLAN_MISMATCH</code>，而 PVST+ 會將受影響的 VLAN block 住。總之兩邊一定要設成一樣。</p></div>
+<h3>限制 trunk 載咩 VLAN</h3>
+<p>Trunk default 載<b>全部</b> VLANs。對面冇人用的 VLAN，唔使將 broadcast 送過去：</p>
+<pre class="plain"><code>SW1(config-if)#<b>switchport trunk allowed vlan 10,30</b>
+SW1(config-if)#<b>switchport trunk allowed vlan add 40</b>
+SW1(config-if)#<b>switchport trunk allowed vlan remove 30</b>
+
+SW1#<b>show interfaces trunk</b>
+Port     Mode   Encapsulation  Status     Native vlan
+Gi0/1    on     802.1q         trunking   199
+
+Port     Vlans allowed on trunk
+Gi0/1    10,40</code></pre>
+<div class="box warn"><span class="label">⚠️ 最出名的 production 意外</span><p>想加 VLAN 40，打咗 <code>switchport trunk allowed vlan 40</code>（漏咗 <b>add</b>），結果 list 變成<b>只有</b> 40，其他 VLAN 即時斷晒。</p></div>
+
+<h2>6. DTP（Dynamic Trunking Protocol）</h2>
+<p>Cisco 專用，兩部 switch 自動傾會唔會做 trunk。<b>建議全部人手設定</b>，再用 <code>switchport nonegotiate</code> 關掉。</p>
+<div class="box exam"><span class="label">⭐ 考試重點：組合結果</span>
+<table>
+<tr><th></th><th>dynamic auto</th><th>dynamic desirable</th><th>trunk</th><th>access</th></tr>
+<tr><th scope="row">dynamic auto</th><td><b>Access</b></td><td>Trunk</td><td>Trunk</td><td>Access</td></tr>
+<tr><th scope="row">dynamic desirable</th><td>Trunk</td><td>Trunk</td><td>Trunk</td><td>Access</td></tr>
+<tr><th scope="row">trunk</th><td>Trunk</td><td>Trunk</td><td>Trunk</td><td>設定錯誤</td></tr>
+<tr><th scope="row">access</th><td>Access</td><td>Access</td><td>設定錯誤</td><td>Access</td></tr>
+</table>
+<p><b>Auto</b> = 被動，等人開口；<b>desirable</b> = 主動。較新的 switch default 係 auto，較舊的係 desirable。</p>
+</div>
+
+<h2>7. VTP（VLAN Trunking Protocol）</h2>
+<p>喺 VTP server 加、改、刪 VLAN，其他 switch 自動同步 VLAN database。但 port 屬於邊個 VLAN 仍然要逐部設定。</p>
+<div class="box exam"><span class="label">📘 課程重點：三個 mode</span>
+<table>
+<tr><th>Mode</th><th>加 / 改 / 刪 VLAN</th><th>同步</th></tr>
+<tr><td><b>Server</b>（default）</td><td>可以</td><td>會，跟 revision number 較高的 server</td></tr>
+<tr><td><b>Client</b></td><td><b>唔可以</b></td><td>會，跟 revision number 最高的 server</td></tr>
+<tr><td><b>Transparent</b></td><td>可以，但只限自己</td><td>唔會，但會<b>轉發</b> VTP 訊息</td></tr>
+</table>
+</div>
+<pre class="plain"><code>SW1(config)#<b>vtp domain Flackbox</b>
+SW1(config)#<b>vtp mode server</b>
+SW1#<b>show vtp status</b></code></pre>
+<div class="box warn"><span class="label">⚠️ VTP 炸彈</span><p>將一部舊 switch 接入 network，如果佢 domain 一樣而 <b>configuration revision number 較高</b>，其他 switch 會跟佢同步，production VLANs 即時被洗走。所以接入前將佢改做 transparent（revision 會歸零），好多公司索性唔用 VTP。另外，同時用 DTP 同 VTP 時，兩邊 <b>VTP domain name 要一樣</b>，DTP 先會成 trunk。</p></div>
+
+<h2>8. Edge port：唔同設備點設</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：接乜，點設</span>
+<table>
+<tr><th>接乜</th><th>Port 模式</th><th>PoE</th><th>留意</th></tr>
+<tr><td>Desktop、printer</td><td>Access，一個 VLAN</td><td>唔使</td><td>PortFast + BPDU guard</td></tr>
+<tr><td>IoT（camera、sensor）</td><td>Access，<b>獨立 VLAN</b></td><td>通常要</td><td>Port security，限制佢去到邊</td></tr>
+<tr><td>IP phone（後面接 PC）</td><td>Access VLAN + <b>voice VLAN</b></td><td>要</td><td>兩個 VLAN，但<b>唔係</b>設成 trunk</td></tr>
+<tr><td>AP，<b>controller-based</b></td><td><b>Access</b>（AP management VLAN）</td><td>要，多數 PoE+</td><td>FlexConnect 先用 trunk</td></tr>
+<tr><td>AP，<b>standalone</b></td><td><b>Trunk</b>（每個 SSID 一個 VLAN）</td><td>要</td><td>Native VLAN 通常係管理 VLAN</td></tr>
+<tr><td>Virtualised host（例如 ESXi）</td><td><b>Trunk</b></td><td>唔使</td><td>VMs 分屬幾個 VLANs。ESXi 的 standard switch <b>唔支援 LACP</b></td></tr>
+<tr><td>Network appliance（firewall、load balancer）</td><td>Trunk</td><td>唔使</td><td>常用 <b>LACP port channel</b>，兩條線互相後備</td></tr>
+</table>
+</div>
+<pre class="plain"><code>! PC or printer
+SW1(config)#<b>interface g1/0/5</b>
+SW1(config-if)#<b>switchport mode access</b>
+SW1(config-if)#<b>switchport access vlan 10</b>
+SW1(config-if)#<b>spanning-tree portfast</b>
+SW1(config-if)#<b>spanning-tree bpduguard enable</b>
+
+! appliance, or a host that runs LACP: a bundle that is also a trunk
+SW1(config)#<b>interface range g1/0/11 - 12</b>
+SW1(config-if-range)#<b>channel-group 1 mode active</b>
+SW1(config)#<b>interface port-channel 1</b>
+SW1(config-if)#<b>switchport mode trunk</b>
+SW1(config-if)#<b>switchport trunk allowed vlan 10,20,30</b></code></pre>
+<p>LACP 細節見 <a href="s26.html">Section 26</a>，AP 見 <a href="s37.html">Section 37</a>。</p>
+<h3>PoE 設定同排錯</h3>
+<pre class="plain"><code>SW1(config-if)#<b>power inline auto</b>              ! default
+SW1(config-if)#<b>power inline auto max 15400</b>    ! limit in mW
+SW1(config-if)#<b>power inline static</b>            ! always reserve power
+SW1(config-if)#<b>power inline never</b>             ! PoE off
+
+SW1#<b>show power inline</b>
+Module   Available     Used     Remaining
+          (Watts)     (Watts)    (Watts)
+------   ---------   --------   ---------
+1           740.0       37.0       703.0
+
+Interface  Admin  Oper        Power   Device         Class  Max
+Gi1/0/1    auto   on          7.0     IP Phone 8845  2      30.0
+Gi1/0/2    auto   on          30.0    C9120AXI-B     4      30.0
+Gi1/0/3    auto   off         0.0     n/a            n/a    30.0</code></pre>
+<table>
+<tr><th>Oper</th><th>意思</th></tr>
+<tr><td><b>on</b></td><td>供電中</td></tr>
+<tr><td><b>off</b></td><td>冇插，或者對面唔使 PoE</td></tr>
+<tr><td><b>power-deny</b></td><td>冇足夠的電可以派，或者設備要的電多過個 port 的上限。減設備、設 <code>max</code>，或者加 power supply</td></tr>
+<tr><td><b>faulty</b></td><td>偵測到但供唔到電：線或者設備有問題</td></tr>
+</table>
+
+<h2>9. 排錯清單</h2>
+<table>
+<tr><th>徵狀</th><th>檢查</th></tr>
+<tr><td>同一 switch、同一 subnet，兩部 PC 唔通</td><td><code>show vlan brief</code>：係咪同一個 VLAN；VLAN 係咪存在同 active</td></tr>
+<tr><td>跨 switch 唔通</td><td><code>show interfaces trunk</code>：係咪 trunking；VLAN 有冇喺 allowed list；兩邊都有建立呢個 VLAN</td></tr>
+<tr><td>AP 或 IP phone 冇電</td><td><code>show power inline</code>：係咪 <code>never</code>、power-deny 或 faulty</td></tr>
+<tr><td>CDP 報 native VLAN mismatch</td><td>兩邊 <code>switchport trunk native vlan</code></td></tr>
+<tr><td>全部 VLANs 突然冇晒</td><td><code>show vtp status</code>：revision number；<code>show interfaces trunk</code>：係咪有人改 allowed list 時漏咗 <code>add</code></td></tr>
+</table>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 一部 24-port switch 設咗 3 個 VLAN。有幾多個 broadcast domains？最少要幾多個 IP subnets？</summary><p>3 個；通常每個 VLAN 一個 subnet，所以 3 個。</p></details>
+<details class="q"><summary>Q2. SW1 port 係 dynamic auto，SW2 port 都係 dynamic auto。結果？點改？</summary><p>唔會成 trunk，兩邊係 access。將任何一邊改成 dynamic desirable 或 trunk；best practice 係兩邊都用 <code>switchport mode trunk</code>。</p></details>
+<details class="q"><summary>Q3. Trunk 目前 allowed 10,20,30。打 <code>switchport trunk allowed vlan 40</code> 之後係乜？</summary><p>只有 40。要用 <code>add 40</code> 先會變 10,20,30,40。</p></details>
+<details class="q"><summary>Q4. Frame 由 VLAN 10 的 PC 送出，經 trunk 去第二部 switch 的 VLAN 10 PC。幾時有 tag？</summary><p>只有喺 trunk 上面。PC 送出同收到的 frame 都冇 tag。（假設 VLAN 10 唔係 native VLAN。）</p></details>
+<details class="q"><summary>Q5. 一個 port 要接 IP phone，後面再接 PC。Data 用 VLAN 10，voice 用 VLAN 20。寫設定。</summary><p><code>switchport mode access</code>、<code>switchport access vlan 10</code>、<code>switchport voice vlan 20</code>。</p></details>
+<details class="q"><summary>Q6. <code>show vlan brief</code> 搵唔到 Gi0/1。兩個可能？</summary><p>佢係 trunk port；或者佢所屬的 VLAN 已經被刪除，port 變 inactive。</p></details>
+<details class="q"><summary>Q7. 邊個 VTP mode 可以建立 VLAN，但唔會影響其他 switch？</summary><p>Transparent。</p></details>
+<details class="q"><summary>Q8. Server 之間流量極多的 data center，用邊種 design？點解？</summary><p>Spine-leaf。每部 leaf 連晒所有 spine，east-west 流量的 hop 數同 delay 一致，擴展亦簡單。</p></details>
+<details class="q"><summary>Q9. 點解 native VLAN 唔好用 VLAN 1？</summary><p>VLAN 1 係所有 port 的 default，亦載住控制流量；用佢做 native 會令 VLAN hopping（double tagging）容易好多。應該改用冇任何 host 的 VLAN。</p></details>
+<details class="q"><summary>Q10. 新裝的 AP 冇著燈，<code>show power inline</code> 顯示 Oper = power-deny。點解？</summary><p>多數係 switch 的 PoE budget 用晒，亦可能係 AP 要的電多過個 port 的上限。減少其他設備用電、用 <code>max</code> 限制，或者加 power supply。</p></details>
+<details class="q"><summary>Q11. 一部 ESXi host 有 VLAN 10、20、30 的 VMs，用兩條線接 switch。Port 點設？</summary><p>兩個 port <b>各自</b>設 trunk，allowed VLAN 10,20,30，<b>唔好綁</b>：ESXi 的 standard switch 唔支援 LACP，佢自己會分配兩條線。用 distributed switch 兼設咗 LAG，先至用 <code>channel-group 1 mode active</code>。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li>VLAN = broadcast domain = subnet；跨 VLAN 要 L3</li>
+<li><code>switchport mode access</code> + <code>switchport access vlan x</code>；<code>switchport voice vlan y</code></li>
+<li><code>switchport mode trunk</code>；802.1Q tag 4 bytes、VLAN ID 12 bits；ISL 淘汰</li>
+<li>Native = untagged、default 1、兩邊要一樣、改做冇用的 VLAN</li>
+<li><code>allowed vlan add</code> / <code>remove</code>，唔好漏 add</li>
+<li>DTP：auto + auto = access；<code>switchport nonegotiate</code> 關</li>
+<li><code>show vlan brief</code>、<code>show interfaces trunk</code>、<code>show interfaces x switchport</code></li>
+<li>Trunk：standalone AP、virtualised host、appliance；access：PC、printer、controller-based AP；phone = access + voice VLAN</li>
+<li><code>power inline auto / static / never</code>、<code>show power inline</code></li>
+</ul></div>
+<div class="box exam"><span class="label">📘 課程速記（v2.0 冇列出）</span><ul>
+<li>Access = hosts、distribution = policy + 匯集、core = 速度；collapsed core = two-tier</li>
+<li>Spine-leaf = east-west；three-tier = north-south</li>
+<li>VTP：server / client / transparent；高 revision 會蓋過人</li>
+</ul></div>
+</main>
+</body>
+</html>

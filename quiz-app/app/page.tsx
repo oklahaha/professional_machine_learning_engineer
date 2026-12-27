@@ -1,4 +1,5 @@
 import aifRaw from "@/data/aif-questions.json";
+import ccnaRaw from "@/data/ccna-cards.json";
 import cardsRaw from "@/data/cards.json";
 import mcqRaw from "@/data/dsai-questions.json";
 import pmleRaw from "@/data/questions.json";
@@ -12,6 +13,8 @@ const aifCount = aifRaw.length;
 const cardCount = cardsRaw.length;
 const mcqCount = mcqRaw.length;
 const courseCount = new Set(cardsRaw.map((c) => c.course)).size;
+const ccnaCount = ccnaRaw.length;
+const sectionCount = new Set(ccnaRaw.map((c) => c.unit)).size;
 
 export default function Home() {
   return (
@@ -24,11 +27,11 @@ export default function Home() {
           Study Console
         </h1>
         <p className="mt-4 max-w-xl font-sans text-lg leading-relaxed text-paperdim">
-          Three question banks, one console. Pick what you are revising today.
+          Four subjects, one console. Pick what you are revising today.
         </p>
       </header>
 
-      <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-5 md:grid-cols-2">
         <Tile
           href="/pmle"
           glyph="◇"
@@ -52,6 +55,19 @@ export default function Home() {
             { label: "exam domains", value: 5 },
           ]}
           action="Start the Exam Bank"
+        />
+        <Tile
+          href="/ccna"
+          glyph="❖"
+          title="CCNA"
+          subtitle="Cisco certification"
+          blurb="Spaced-repetition flashcards and a revision page for every course section of CCNA 200-301 v2.0, filed by exam domain."
+          stats={[
+            { label: "flashcards", value: ccnaCount },
+            { label: "sections", value: sectionCount },
+            { label: "exam domains", value: 5 },
+          ]}
+          action="Open the CCNA Decks"
         />
         <Tile
           href="/dsai"

@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 6</title></head>
+<body>
+<span class="crumb">1.0 Network Infrastructure and Connectivity › Section 6</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 6 · Topic 1.3 · Source: 06-02 至 06-08 (44 slides)</p>
+<h1>The Network Layer：IPv4 Address、Binary 同 Subnet Mask</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>講出 IP 的特性，認得 IP header 的主要 fields</li>
+    <li>分清 unicast、broadcast、multicast</li>
+    <li>Decimal 同 binary 互換，寫出一個 IPv4 address 的 32 bits</li>
+    <li>用 subnet mask 分出 network portion 同 host portion，判斷兩部 host 係咪同一個 subnet</li>
+    <li>計 network address、broadcast address、可用 host 範圍</li>
+    <li>Dotted decimal mask 同 slash notation 互換</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li>Mask 的 <b>1 = network portion</b>，<b>0 = host portion</b></li>
+    <li>Host bits 全 0 = <b>network address</b>；全 1 = <b>broadcast address</b>；兩個都唔可以派俾 host</li>
+    <li>同一個 subnet：直接送；唔同 subnet：經 <b>router（default gateway）</b></li>
+    <li>Mask octet 只可以係：0、128、192、224、240、248、252、254、255</li>
+    <li>Unicast = 一對一；broadcast = 成個 subnet；multicast = 有興趣的 group</li>
+  </ol>
+</div>
+
+<h2>1. IP 係點樣的 protocol</h2>
+<p>Network layer 負責將 packet <b>route</b> 去目的地，同埋 Quality of Service。最出名的 L3 protocol 係 <b>IP（Internet Protocol）</b>，其他仲有 <b>ICMP</b>（ping 用）同 <b>IPsec</b>。</p>
+<ul>
+<li>IP 係 <b>connectionless</b>，喺 L3 <b>冇 acknowledgment</b>；要可靠傳送就靠 L4 的 TCP</li>
+<li>IP address 係 <b>logical address</b>，由 network designer 規劃，將大 network 切成細的 <b>subnets</b>，改善 performance、security，亦容易排錯</li>
+<li>MAC address 係 <b>flat</b>：全世界一條大名單，睇唔出部機喺邊度。Network 之間的分隔係喺 L3 做，唔係 L2</li>
+</ul>
+<h3>IP header</h3>
+<pre class="plain"><code>+-------------+-------------+---------------+-----------------+
+| Version (4) | HdrLen (4)  | ToS / DSCP (8)| Total Length(16)|
++-------------+-------------+-------+-------+-----------------+
+|     Identification (16)           | Flags | Frag Offset (13)|
++-------------+---------------------+-------+-----------------+
+|  TTL (8)    |  Protocol (8)       |  Header Checksum (16)   |
++-------------+---------------------+-------------------------+
+|                  Source IP Address (32)                     |
++-------------------------------------------------------------+
+|                Destination IP Address (32)                  |
++-------------------------------------------------------------+
+|                  Options (0 or 32, if any)                  |
++-------------------------------------------------------------+</code></pre>
+<table>
+<tr><th>Field</th><th>要記乜</th></tr>
+<tr><td><b>Version</b></td><td>4 或者 6</td></tr>
+<tr><td><b>ToS / DSCP</b></td><td>QoS marking（<a href="s35.html">Section 35</a>）</td></tr>
+<tr><td><b>TTL</b></td><td>每過一部 router 減 1，去到 0 就丟棄，防止無限 loop</td></tr>
+<tr><td><b>Protocol</b></td><td>入面裝住乜：<b>1 = ICMP、6 = TCP、17 = UDP、89 = OSPF</b></td></tr>
+<tr><td><b>Source / Destination IP</b></td><td>各 32 bits</td></tr>
+</table>
+
+<h2>2. Unicast、Broadcast、Multicast</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：三種 traffic</span>
+<table>
+<tr><th>類型</th><th>去邊個</th><th>例子</th></tr>
+<tr><td><b>Unicast</b></td><td>一部 destination host</td><td>開網頁、SSH</td></tr>
+<tr><td><b>Broadcast</b></td><td>Subnet 上<b>所有</b> host</td><td>ARP request、DHCP discover</td></tr>
+<tr><td><b>Multicast</b></td><td>多部<b>有興趣</b>（已加入 group）的 host</td><td>直播影片、OSPF hello（224.0.0.5）</td></tr>
+</table>
+</div>
+<p>點解要有 multicast？假設要將同一條 5 Mbps 影片送俾 100 部機：</p>
+<ul>
+<li>用 <b>unicast</b>：sender 要送 100 份，即係 500 Mbps</li>
+<li>用 <b>broadcast</b>：送一份，但同一 subnet 冇興趣的機都要收同處理</li>
+<li>用 <b>multicast</b>：sender 只送一份，network 只喺需要分叉的位置複製，只去有興趣的 host</li>
+</ul>
+
+<h2>3. Decimal 同 Binary</h2>
+<p>Decimal 每向左一個位乘 10；binary 每向左一個位乘 2。一個 octet 有 8 個位：</p>
+<pre class="plain"><code>128   64   32   16    8    4    2    1</code></pre>
+<h3>Decimal → Binary：由左到右減</h3>
+<p>由 128 開始，減得就寫 1 兼減走，減唔到就寫 0。例：<b>236</b></p>
+<pre class="plain"><code>        128   64   32   16    8    4    2    1
+236       1    1    1    0    1    1    0    0
+left    108   44   12   12    4    0    0    0
+
+236 = 128 + 64 + 32 + 8 + 4 = 11101100</code></pre>
+<h3>Binary → Decimal：將有 1 的位加埋</h3>
+<table>
+<tr><th>Decimal</th><th>Binary</th><th>計法</th></tr>
+<tr><td>179</td><td><code>10110011</code></td><td>128 + 32 + 16 + 2 + 1</td></tr>
+<tr><td>159</td><td><code>10011111</code></td><td>128 + 16 + 8 + 4 + 2 + 1</td></tr>
+<tr><td>203</td><td><code>11001011</code></td><td>128 + 64 + 8 + 2 + 1</td></tr>
+</table>
+<div class="box tip"><span class="label">💡 快速驗算</span><p>最尾一個 bit 係 1，數字一定係單數。8 個 bit 全 1 係 255，所以 octet 只可以係 0 至 255；見到 256 或以上就肯定錯。</p></div>
+
+<h2>4. IPv4 address 的結構</h2>
+<p>IPv4 address 有 <b>32 bits</b>，寫成 4 個 <b>octets</b>（每個 8 bits），用 dotted decimal 表示。</p>
+<pre class="plain"><code>192      .168      .10       .15
+11000000 .10101000 .00001010 .00001111</code></pre>
+<table>
+<tr><th>派 IP 的方法</th><th>用喺</th></tr>
+<tr><td><b>Static</b>（人手）</td><td>Server、printer、router、switch 等 IP 唔應該變的設備</td></tr>
+<tr><td><b>DHCP</b>（自動）</td><td>Desktop、laptop、電話等用戶設備（<a href="s23.html">Section 23</a>）</td></tr>
+</table>
+
+<h2>5. Subnet mask：邊度係 network，邊度係 host</h2>
+<p>一部 host 送 packet 前，要先知對方係咪同一個 subnet：</p>
+<ul>
+<li><b>同一個 subnet</b>：經 switch 直接送</li>
+<li><b>唔同 subnet</b>：要交俾 router forward</li>
+</ul>
+<p>判斷靠 <b>subnet mask</b>。將 IP 同 mask 上下排好：<mark class="k">mask 係 1 的位屬於 network portion，係 0 的位屬於 host portion</mark>。</p>
+<pre class="plain"><code>IP    192.168.10.15   11000000.10101000.00001010 | 00001111
+Mask  255.255.255.0   11111111.11111111.11111111 | 00000000
+                      ------- network ---------- | - host -</code></pre>
+<h3>例題：直接送定經 router？</h3>
+<p>Host A 係 <code>192.168.10.15</code>，mask <code>255.255.255.0</code>：</p>
+<table>
+<tr><th>Destination</th><th>Network portion</th><th>結果</th></tr>
+<tr><td>192.168.10.20</td><td>192.168.10 — 一樣</td><td>同一 subnet，直接送</td></tr>
+<tr><td>192.168.11.20</td><td>192.168.11 — 唔同</td><td>送去 default gateway</td></tr>
+</table>
+<div class="box exam"><span class="label">⭐ 考試重點：合法的 mask</span>
+<p>Mask 一定係<b>由左開始連續的 1</b>。<code>11111111.11110000.00000000.00000000</code> 合法；<code>11101101.11110000.11100000.00001111</code> 唔合法。所以每個 octet 只有九個可能：</p>
+<table>
+<tr><th>1 的數目</th><td>0</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td></tr>
+<tr><th>Octet 值</th><td>0</td><td>128</td><td>192</td><td>224</td><td>240</td><td>248</td><td>252</td><td>254</td><td>255</td></tr>
+</table>
+</div>
+
+<h2>6. Network address、broadcast address、host 範圍</h2>
+<p>以 <code>192.168.10.15 255.255.255.0</code> 為例：</p>
+<table>
+<tr><th>項目</th><th>Host bits</th><th>答案</th><th>可唔可以派俾 host</th></tr>
+<tr><td><b>Network address</b></td><td>全 0</td><td>192.168.10.0</td><td>唔可以</td></tr>
+<tr><td>第一個 host</td><td>00000001</td><td>192.168.10.1</td><td>可以</td></tr>
+<tr><td>最後一個 host</td><td>11111110</td><td>192.168.10.254</td><td>可以</td></tr>
+<tr><td><b>Directed broadcast address</b></td><td>全 1</td><td>192.168.10.255</td><td>唔可以</td></tr>
+</table>
+<p>Host portion 喺同一 subnet 內<b>一定要 unique</b>，但唔使順次序派。唔同 subnet 可以有一樣的 host portion，例如 <code>10.10.10.10</code> 同 <code>10.10.20.10</code>。</p>
+<div class="box warn"><span class="label">⚠️ Duplicate IP</span><p>兩部機用同一個 IP，其他 host 就唔知應該送去邊部，通常會時通時斷。Static IP 撞到 DHCP pool 係常見原因。</p></div>
+
+<h2>7. Slash notation（prefix length）</h2>
+<p>既然 mask 一定係連續的 1，數有幾多個 1 就夠，寫做 <code>/n</code>。</p>
+<table>
+<tr><th>Dotted decimal</th><th>計法</th><th>Slash</th></tr>
+<tr><td>255.0.0.0</td><td>8</td><td>/8</td></tr>
+<tr><td>255.248.0.0</td><td>8 + 5</td><td>/13</td></tr>
+<tr><td>255.255.0.0</td><td>8 + 8</td><td>/16</td></tr>
+<tr><td>255.255.192.0</td><td>8 + 8 + 2</td><td>/18</td></tr>
+<tr><td>255.255.255.0</td><td>8 + 8 + 8</td><td>/24</td></tr>
+<tr><td>255.255.255.224</td><td>8 + 8 + 8 + 3</td><td>/27</td></tr>
+</table>
+<ul>
+<li><code>192.168.10.15 255.255.255.0</code> 即係 <code>192.168.10.15/24</code>，network address 係 <code>192.168.10.0/24</code></li>
+<li><code>10.10.10.15 255.0.0.0</code> 即係 <code>10.10.10.15/8</code>，network address 係 <code>10.0.0.0/8</code></li>
+</ul>
+<div class="box warn"><span class="label">⚠️ 常見錯誤</span><p><code>10.10.10.15/8</code> 的 network address <b>唔係</b> 10.10.10.0。/8 只有第一個 octet 係 network portion，後面三個 octet 的 host bits 全部要變 0，即係 <b>10.0.0.0</b>。</p></div>
+<div class="box link"><span class="label">🔗 跨章連繫</span><p>Mask 唔喺 octet 邊界（例如 /27、/20）點樣計，喺 <a href="s08.html">Section 8 Subnetting</a> 有逐步方法。</p></div>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 將 172 轉做 binary。</summary><p>172 − 128 = 44；64 唔得；44 − 32 = 12；16 唔得；12 − 8 = 4；4 − 4 = 0。答案 <code>10101100</code>。</p></details>
+<details class="q"><summary>Q2. <code>11001011</code> 係幾多？</summary><p>128 + 64 + 8 + 2 + 1 = 203。</p></details>
+<details class="q"><summary>Q3. <code>255.255.192.0</code> 用 slash notation 點寫？<code>/27</code> 又係邊個 mask？</summary><p>/18（8 + 8 + 2）；255.255.255.224（第四個 octet 有 3 個 1）。</p></details>
+<details class="q"><summary>Q4. Host 係 172.16.5.9/16，想送 packet 去 172.16.200.1。要唔要經 router？</summary><p>唔使。/16 的 network portion 係頭兩個 octet，兩個都係 172.16，屬於同一個 subnet。</p></details>
+<details class="q"><summary>Q5. 10.10.10.15/8 的 network address 同 broadcast address 係乜？</summary><p>Network 10.0.0.0，broadcast 10.255.255.255。</p></details>
+<details class="q"><summary>Q6. <code>255.255.0.255</code> 係咪合法的 subnet mask？</summary><p>唔係。1 一定要由左開始連續，中間唔可以有 0。</p></details>
+<details class="q"><summary>Q7. IP header 的 Protocol field 係 17，入面裝住乜？係 89 呢？</summary><p>17 = UDP；89 = OSPF。（6 = TCP、1 = ICMP。）</p></details>
+<details class="q"><summary>Q8. 要將同一段直播送俾 network 內 200 部已報名的機，用邊種 traffic 最好？點解？</summary><p>Multicast。Sender 只需送一份，唔會好似 unicast 咁送 200 份，亦唔會好似 broadcast 咁打擾冇報名的機。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li>IP：L3、connectionless、冇 ack；其他 L3：ICMP、IPsec</li>
+<li>Protocol field：1 ICMP、6 TCP、17 UDP、89 OSPF；TTL 防 loop</li>
+<li>Unicast 一個、broadcast 全部、multicast 有興趣的</li>
+<li>位值：128 64 32 16 8 4 2 1</li>
+<li>IPv4 = 32 bits = 4 octets，每個 0–255</li>
+<li>Mask：1 = network、0 = host，一定連續</li>
+<li>Host bits 全 0 = network address；全 1 = broadcast；中間先可以派</li>
+<li>同 subnet 直接送，唔同 subnet 交俾 default gateway</li>
+<li>/8 255.0.0.0、/16 255.255.0.0、/24 255.255.255.0、/27 .224、/18 255.255.192.0、/13 255.248.0.0</li>
+</ul></div>
+</main>
+</body>
+</html>

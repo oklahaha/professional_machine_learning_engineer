@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 34</title></head>
+<body>
+<span class="crumb">5.0 AI, and Network Operations and Management › Section 34</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 34 · Topics 5.4, 5.6 · Source: 34-02 至 34-09 (47 slides)</p>
+<h1>Network Device Management：Syslog 同 SNMP</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>拆解一條 syslog message：facility、severity、mnemonic、description</li>
+    <li>背熟 severity 0–7，知道設某個 level 會記錄邊啲</li>
+    <li>設定 console、monitor、buffer、external server 四個 logging 位置</li>
+    <li>比較 SNMPv1、v2c、v3，解釋 manager、agent、MIB、trap</li>
+    <li>分清 syslog、SNMP、NMS、SIEM</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li>Severity：<b>0 Emergency、1 Alert、2 Critical、3 Error、4 Warning、5 Notice、6 Informational、7 Debug</b>；<b>數字越細越嚴重</b></li>
+    <li>設 level 3 = 記錄 <b>0 至 3</b></li>
+    <li>格式：<code>%FACILITY-SEVERITY-MNEMONIC: description</code></li>
+    <li>SNMPv3 三級：<b>noAuthNoPriv、authNoPriv、authPriv</b>（最後一個先有加密）</li>
+    <li>Port：Syslog UDP <b>514</b>；SNMP query UDP <b>161</b>；trap UDP <b>162</b></li>
+  </ol>
+</div>
+
+<h2>1. Syslog message</h2>
+<p>設備有事發生（interface down、OSPF neighbor up）就產生 syslog message：</p>
+<pre class="plain"><code>*Oct  3 00:44:12.627: %LINK-5-CHANGED: Interface FastEthernet0/0,
+                      changed state to administratively down
+
+ time stamp           %facility - severity - MNEMONIC : description
+                       LINK        5         CHANGED</code></pre>
+<table>
+<tr><th>部分</th><th>意思</th></tr>
+<tr><td>seq no</td><td>序號，可選（<code>service sequence-numbers</code>）</td></tr>
+<tr><td>Time stamp</td><td>發生時間，所以要設 NTP</td></tr>
+<tr><td><b>Facility</b></td><td>邊個模組報告，例如 LINK、OSPF、SYS</td></tr>
+<tr><td><b>Severity</b></td><td>0–7</td></tr>
+<tr><td><b>Mnemonic</b></td><td>事件的短代號</td></tr>
+<tr><td>Description</td><td>詳細內容</td></tr>
+</table>
+<div class="box exam"><span class="label">⭐ 考試重點：Severity levels</span>
+<table>
+<tr><th>#</th><th>名稱</th><th>意思</th></tr>
+<tr><td><b>0</b></td><td>Emergency</td><td>系統用唔到</td></tr>
+<tr><td><b>1</b></td><td>Alert</td><td>要即刻處理</td></tr>
+<tr><td><b>2</b></td><td>Critical</td><td>嚴重，例如硬件錯誤</td></tr>
+<tr><td><b>3</b></td><td>Error</td><td>錯誤</td></tr>
+<tr><td><b>4</b></td><td>Warning</td><td>警告</td></tr>
+<tr><td><b>5</b></td><td>Notice</td><td>正常但值得留意（interface up / down）</td></tr>
+<tr><td><b>6</b></td><td>Informational</td><td>一般資訊</td></tr>
+<tr><td><b>7</b></td><td>Debug</td><td>Debug 指令的 output</td></tr>
+</table>
+<p>口訣：<b>E</b>very <b>A</b>wesome <b>C</b>isco <b>E</b>ngineer <b>W</b>ill <b>N</b>eed <b>I</b>ce cream <b>D</b>aily。</p>
+</div>
+
+<h2>2. 記錄去邊度</h2>
+<table>
+<tr><th>位置</th><th>Default</th><th>設定</th></tr>
+<tr><td><b>Console</b></td><td><b>開</b>，全部 level</td><td><code>logging console &lt;level&gt;</code> / <code>no logging console</code></td></tr>
+<tr><td><b>VTY</b>（Telnet、SSH）</td><td><b>睇唔到</b></td><td><code>logging monitor &lt;level&gt;</code>，再喺 session 打 <code>terminal monitor</code>。想睇 debug，level 要係 7</td></tr>
+<tr><td><b>Buffer</b>（RAM）</td><td>開</td><td><code>logging buffered &lt;level&gt;</code>，用 <code>show logging</code> 睇</td></tr>
+<tr><td><b>External server</b></td><td>關</td><td><code>logging 10.0.0.100</code> + <code>logging trap &lt;level&gt;</code></td></tr>
+</table>
+<pre class="plain"><code>R1(config)#<b>no logging console</b>
+R1(config)#<b>logging monitor 6</b>
+R1(config)#<b>logging buffered debugging</b>
+R1(config)#<b>logging 10.0.0.100</b>
+R1(config)#<b>logging trap debugging</b>
+
+R1#<b>show logging</b></code></pre>
+<div class="box exam"><span class="label">⭐ 考試重點</span><p>設定某個 level，會記錄<b>嗰級同更嚴重</b>（數字更細）的。Level 3 → 0、1、2、3；level 7 → 全部。可以用數字或名稱。</p></div>
+<ul>
+<li>Buffer 喺 RAM，<b>reload 就冇</b>，所以要送去 external server 長期保存</li>
+<li><b>SIEM</b>（Security Information and Event Management）唔單止收 log，仲會分析、將唔同設備的事件<b>關聯</b>埋一齊</li>
+</ul>
+<h3>兩個慳返好多嬲怒的指令</h3>
+<table>
+<tr><th>指令</th><th>解決乜</th></tr>
+<tr><td><code>logging synchronous</code>（喺 line 設定）</td><td>打緊指令時 log 彈出嚟打斷你；開咗之後會喺新一行<b>重新印返</b>你打咗的部分</td></tr>
+<tr><td><code>terminal monitor</code>（喺 <code>R1#</code>）</td><td>用 SSH 連入時，睇唔到 log 同 debug output；每次登入要重新打</td></tr>
+</table>
+<div class="box warn"><span class="label">⚠️ Production 用 debug</span><p><code>show</code> 係一刻的快照，<code>debug</code> 係即時不停輸出，大量 output 可以令 router CPU 爆滿。要範圍細，完咗即刻 <code>undebug all</code>（<code>u all</code>）。</p></div>
+
+<h2>3. SNMP</h2>
+<p><b>Simple Network Management Protocol</b> 係監察 network 的 open standard。</p>
+<pre class="plain"><code>              Get / Set   UDP 161
+[ Manager / NMS ] ----------------------&gt; [ Agent on router ]
+                  &lt;----------------------
+              Trap        UDP 162           MIB: what can be read</code></pre>
+<table>
+<tr><th>名詞</th><th>意思</th></tr>
+<tr><td><b>Manager</b>（NMS）</td><td>收集同整理資料的 server</td></tr>
+<tr><td><b>Agent</b></td><td>行喺 router、switch 上面的 SNMP 軟件</td></tr>
+<tr><td><b>MIB</b></td><td>Management Information Base，所有可以查的變數；兩邊要有同一份先識講</td></tr>
+<tr><td><b>Get</b></td><td>Manager <b>拉</b>資料，例如流量</td></tr>
+<tr><td><b>Set</b></td><td>Manager <b>改</b>設備設定</td></tr>
+<tr><td><b>Trap</b></td><td>Agent <b>主動</b>通知，例如 HSRP 轉換；冇確認</td></tr>
+<tr><td><b>Inform</b></td><td>同 trap 一樣，但 manager 要回覆確認</td></tr>
+</table>
+<div class="box exam"><span class="label">⭐ 考試重點：三個版本</span>
+<table>
+<tr><th></th><th>v1</th><th>v2c</th><th>v3</th></tr>
+<tr><td>認證</td><td>Community string（明文）</td><td>Community string（明文）</td><td><b>Username + password</b></td></tr>
+<tr><td>加密</td><td>冇</td><td>冇</td><td><b>有</b>（authPriv）</td></tr>
+<tr><td>Bulk 讀取</td><td>冇</td><td><b>有</b></td><td>有</td></tr>
+</table>
+</div>
+<h3>SNMPv2c 設定</h3>
+<pre class="plain"><code>R1(config)#<b>snmp-server community Flackbox1 ro</b>
+R1(config)#<b>snmp-server community Flackbox2 rw</b>
+R1(config)#<b>snmp-server host 10.0.0.100 version 2c Flackbox1</b>
+R1(config)#<b>snmp-server enable traps config</b></code></pre>
+<p>Slide 冇寫 <code>version 2c</code>。唔寫的話，IOS default 送 <b>SNMPv1</b> trap，只收 v2c 的 NMS 就會睇唔到。</p>
+<p><b>ro</b> = 只可以讀；<b>rw</b> = 可以改。好多設備 default 係 <code>public</code>（ro）同 <code>private</code>（rw），攻擊者第一個就試呢兩個，一定要改。</p>
+<h3>SNMPv3 設定</h3>
+<div class="box exam"><span class="label">⭐ 考試重點：Security levels</span>
+<table>
+<tr><th>Level</th><th>Keyword</th><th>認證</th><th>加密</th></tr>
+<tr><td><b>noAuthNoPriv</b></td><td><code>noauth</code></td><td>冇（只有 username）</td><td>冇</td></tr>
+<tr><td><b>authNoPriv</b></td><td><code>auth</code></td><td>有</td><td>冇</td></tr>
+<tr><td><b>authPriv</b></td><td><code>priv</code></td><td>有</td><td><b>有</b></td></tr>
+</table>
+</div>
+<pre class="plain"><code>R1(config)#<b>snmp-server group Flackbox-group v3 priv</b>
+R1(config)#<b>snmp-server user Flackbox-user Flackbox-group v3 auth sha AUTHPASSWORD priv aes 128 PRIVPASSWORD</b></code></pre>
+<ul>
+<li>設定喺 <b>group</b>，user 屬於 group。NMS 要有一樣的 user</li>
+<li>揀 <b>SHA</b>（好過 MD5）同 <b>AES</b>（好過 DES / 3DES）</li>
+<li><b>Views</b> 限制睇到邊啲 MIB：冇指定 read view = 可以<b>讀晒</b>；冇指定 write view = <b>唔可以寫</b>；冇 notify view = 唔送通知</li>
+</ul>
+
+<h2>4. Syslog 對 SNMP，NMS 對 SIEM</h2>
+<table>
+<tr><th></th><th>Syslog</th><th>SNMP</th></tr>
+<tr><td>方向</td><td>只有設備<b>推</b>出去</td><td>設備推（trap）、manager <b>拉</b>（get）同<b>改</b>（set）</td></tr>
+<tr><td>強項</td><td>事件細節多</td><td>數值、趨勢，例如 CPU、流量圖</td></tr>
+</table>
+<table>
+<tr><th></th><th>NMS</th><th>SIEM</th></tr>
+<tr><td>焦點</td><td><b>Network</b> 運作狀況</td><td><b>Security</b> 事件</td></tr>
+<tr><td>來源</td><td colspan="2">都可以收 syslog、SNMP、NetFlow</td></tr>
+</table>
+<div class="box link"><span class="label">🔗 跨章連繫</span><p>時間要靠 NTP 對齊，log 先有意義，見 <a href="s33.html">Section 33</a>。Controller 用 API 取代 SNMP 的新做法，見 <a href="s38.html">Section 38</a>。</p></div>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. <code>%OSPF-5-ADJCHG: Process 1, Nbr 2.2.2.2 on Gi0/0 from FULL to DOWN</code>。Facility、severity、mnemonic 各係乜？</summary><p>OSPF；5（Notice）；ADJCHG。</p></details>
+<details class="q"><summary>Q2. 打咗 <code>logging trap 4</code>。邊啲 level 會送去 syslog server？</summary><p>0 至 4：Emergency、Alert、Critical、Error、Warning。</p></details>
+<details class="q"><summary>Q3. 你 SSH 入 router 開咗 debug，但乜都見唔到。點解？</summary><p>VTY default 唔顯示，要打 <code>terminal monitor</code>。如果仲係冇，睇 <code>show logging</code> 的 monitor level：debug 係 severity 7，好似上面咁設咗 <code>logging monitor 6</code> 就會隔走，要改做 <code>logging monitor debugging</code>。</p></details>
+<details class="q"><summary>Q4. 公司政策要求 SNMP 有認證兼加密。用邊個 version 同 level？</summary><p>SNMPv3 authPriv（keyword <code>priv</code>）。</p></details>
+<details class="q"><summary>Q5. Trap 同 get 的分別？</summary><p>Get 係 manager 主動問；trap 係 agent 有事時主動通知。</p></details>
+<details class="q"><summary>Q6. Router reload 之後 <code>show logging</code> 舊記錄全部冇晒。點樣避免？</summary><p>Buffer 喺 RAM。設定 <code>logging &lt;server IP&gt;</code> 送去 external syslog server。</p></details>
+<details class="q"><summary>Q7. SNMPv3 group 冇指定任何 view。NMS 可以讀、寫啲乜？</summary><p>可以讀全部 MIB，唔可以寫任何嘢。</p></details>
+<details class="q"><summary>Q8. Severity 0 同 7 叫乜？邊個最嚴重？</summary><p>0 Emergency，最嚴重；7 Debug。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li>0 Emerg、1 Alert、2 Crit、3 Err、4 Warn、5 Notice、6 Info、7 Debug</li>
+<li>設 n → 記錄 0 至 n</li>
+<li><code>%FACILITY-SEV-MNEMONIC: text</code></li>
+<li>Console 開、VTY 要 <code>terminal monitor</code>、buffer <code>show logging</code>、server <code>logging IP</code> + <code>logging trap</code></li>
+<li><code>logging synchronous</code> 唔俾 log 打斷</li>
+<li>Syslog UDP 514；SNMP 161；trap 162</li>
+<li>SNMP v1 / v2c community 明文；v3 user + auth + priv</li>
+<li>ro 讀、rw 寫；唔好用 public / private</li>
+<li>MIB = 變數庫；NMS = manager；SIEM = 安全分析</li>
+</ul></div>
+</main>
+</body>
+</html>

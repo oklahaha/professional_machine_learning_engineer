@@ -28,12 +28,34 @@ export function unitKey(course: string, unit: string): string {
   return `${course}::${unit}`;
 }
 
+/**
+ * A unit as a card's header shows it. A CCNA section title is often the very answer ("25 Spanning
+ * Tree Protocol"), so the question side gives the section's number only.
+ */
+export function unitTitle(unit: string, side: "question" | "answer"): string {
+  const section = side === "question" && unit.match(/^\d+/)?.[0];
+  return section ? `Section ${section}` : unit.replace(/_/g, " ");
+}
+
 export function courseOf(key: string): string {
   return key.slice(0, key.indexOf("::"));
 }
 
 export function isEmptyFilter(f: DeckFilter): boolean {
   return f.courses.length === 0 && f.units.length === 0;
+}
+
+/**
+ * What an empty filter means for a deck that starts on some of its courses (CCNA, whose Extra cards
+ * are off until picked): those courses. Without a `start` it stays empty, which is the whole deck.
+ */
+export function orStart(f: DeckFilter, start: string[] = []): DeckFilter {
+  return isEmptyFilter(f) ? { courses: start, units: [] } : f;
+}
+
+/** Is this what clearing the filter would give, so that there is nothing to clear? */
+export function isStart(f: DeckFilter, start: string[] = []): boolean {
+  return f.units.length === 0 && f.courses.length === start.length && start.every((c) => f.courses.includes(c));
 }
 
 export function courseSelection(f: DeckFilter, course: string): CourseSelection {

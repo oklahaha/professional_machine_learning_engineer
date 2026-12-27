@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 20</title></head>
+<body>
+<span class="crumb">3.0 IP Routing › Section 20</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 20 · Topic 3.3 · Source: 20-02 至 20-13 (94 slides) ＋ Cisco 文件</p>
+<h1>OSPF：Open Shortest Path First</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>設定同驗證 single area OSPFv2：process ID、<code>network</code>、router ID、passive interface、default route</li>
+    <li>計 OSPF cost，解釋 reference bandwidth 的問題，用 <code>ip ospf cost</code> 改路</li>
+    <li>講出 adjacency 必須夾的項目，順序寫出 neighbor states</li>
+    <li>解釋 DR / BDR 點選、點解需要，睇懂 <code>show ip ospf neighbor</code></li>
+    <li>認得 area、ABR、ASBR，同 O、O IA、O E2 的分別</li>
+    <li>為 IPv6 設定同驗證 OSPFv3，講出佢同 OSPFv2 的分別</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li>要夾：<b>hello / dead timer、area ID、IP subnet、authentication、stub flag</b>；<b>唔使</b>夾：process ID</li>
+    <li>Cost = <b>reference bandwidth ÷ interface bandwidth</b>，default reference 100 Mbps，所以 100 Mbps 或以上全部係 1</li>
+    <li>Router ID：<b>人手 → 最高 loopback → 最高 interface IP</b></li>
+    <li>DR 選舉：<b>最高 priority</b>（default 1，0 = 唔參選），打和就<b>最高 router ID</b></li>
+    <li>Hello <b>10</b> 秒、dead <b>40</b> 秒；multicast <b>224.0.0.5</b>（全部）同 <b>224.0.0.6</b>（DR / BDR）</li>
+  </ol>
+</div>
+
+<h2>1. OSPF 係乜</h2>
+<ul>
+<li><b>Link state</b> routing protocol，用 <b>Dijkstra 的 Shortest Path First (SPF)</b> algorithm 計最短路</li>
+<li><b>Open standard</b>，所有廠商都支援；大 network、convergence 快</li>
+<li>AD <b>110</b>；直接行喺 IP 上面，<b>IP protocol number 89</b>（唔用 TCP 或 UDP）</li>
+</ul>
+<table>
+<tr><th></th><th>RIP</th><th>EIGRP</th><th>OSPF</th></tr>
+<tr><td>類型</td><td>Distance vector</td><td>Advanced distance vector</td><td>Link state</td></tr>
+<tr><td>廠商支援</td><td>全部</td><td>基本上得 Cisco（已公開但少人跟）</td><td><b>全部</b></td></tr>
+<tr><td>適合</td><td>細、lab</td><td>大，簡單易維護</td><td>大，<b>最普遍</b></td></tr>
+</table>
+<h3>六個步驟</h3>
+<p>1. Discover neighbours → 2. Form adjacencies → 3. Flood LSDB → 4. Compute shortest path → 5. Install best routes → 6. Respond to changes</p>
+<div class="box exam"><span class="label">⭐ 考試重點：五種 OSPF packet</span>
+<table>
+<tr><th>Type</th><th>Packet</th><th>作用</th></tr>
+<tr><td>1</td><td><b>Hello</b></td><td>搵鄰居、維持關係</td></tr>
+<tr><td>2</td><td><b>DBD</b>（Database Description）</td><td>「我知道以下 networks」（目錄）</td></tr>
+<tr><td>3</td><td><b>LSR</b>（Link State Request）</td><td>「呢啲我冇，請俾詳情我」</td></tr>
+<tr><td>4</td><td><b>LSU</b>（Link State Update）</td><td>真正的詳情，入面裝住 LSA</td></tr>
+<tr><td>5</td><td><b>LSAck</b></td><td>「收到」</td></tr>
+</table>
+<p><b>LSA 唔係 packet type</b>，佢係 LSU 入面的內容。</p>
+</div>
+
+<h2>2. 基本設定</h2>
+<pre class="plain"><code>R1(config)#<b>router ospf 1</b>
+R1(config-router)#<b>network 10.0.0.0 0.0.255.255 area 0</b></code></pre>
+<ul>
+<li><b>1</b> 係 <b>process ID</b>，只喺本機有意義，<b>兩邊唔使一樣</b>。通常每部 router 只行一個 process；行兩個的話，兩個 process 各有獨立 LSDB，routes 唔會互通</li>
+<li><code>network</code> <b>一定要寫 wildcard mask</b>，否則 <code>% Incomplete command.</code>（同 EIGRP 唔同）</li>
+<li>意思同 EIGRP 一樣：揀 IP 落喺範圍的 interfaces，喺上面開 OSPF，宣布 interface 自己的 network</li>
+</ul>
+<p>例：R1 有 Fa0/0 10.1.0.1/24、Fa1/0 10.0.1.1/24、Fa2/0 10.0.2.1/24。上面的指令只會開 Fa1/0 同 Fa2/0，宣布 10.0.1.0/24 同 10.0.2.0/24；唔會宣布 10.1.0.0/24，亦唔會宣布 10.0.0.0/16。</p>
+<div class="box tip"><span class="label">💡 另一種寫法</span><p>直接喺 interface 開：<code>interface g0/0</code> 之後 <code>ip ospf 1 area 0</code>。效果一樣，唔使計 wildcard。考試兩種都要睇得明。</p></div>
+<h3>驗證指令</h3>
+<table>
+<tr><th>指令</th><th>睇乜</th></tr>
+<tr><td><code>show ip ospf neighbor</code></td><td>鄰居、state、DR / BDR 角色、dead time</td></tr>
+<tr><td><code>show ip ospf interface brief</code></td><td>邊啲 interface 開咗，area、cost、角色</td></tr>
+<tr><td><code>show ip ospf interface g0/0</code></td><td>Timers、network type、cost</td></tr>
+<tr><td><code>show ip protocols</code></td><td>Router ID、networks、passive interfaces</td></tr>
+<tr><td><code>show ip ospf database</code></td><td>LSDB</td></tr>
+<tr><td><code>show ip route ospf</code></td><td>由 OSPF 學到的 routes</td></tr>
+</table>
+
+<h2>3. Router ID</h2>
+<p>32-bit，寫成 IP 的樣。揀法：</p>
+<ol>
+<li><code>router-id</code> 人手設定</li>
+<li>最高的 loopback IP</li>
+<li>最高的其他（up 緊的）interface IP</li>
+</ol>
+<pre class="plain"><code>R1(config)#<b>router ospf 1</b>
+R1(config-router)#<b>router-id 2.2.2.2</b>
+% OSPF: Reload or use "clear ip ospf process" command,
+  for this to take effect
+R1#<b>clear ip ospf process</b></code></pre>
+<div class="box warn"><span class="label">⚠️ 唔會即時改</span><p>後來先加 loopback 或者改 <code>router-id</code>，要重啟 OSPF process 先生效。喺 production 做會即時斷晒鄰居，所以一開始就應該設好。兩部 router <b>唔可以有同一個 router ID</b>。</p></div>
+
+<h2>4. Passive interface 同 default route</h2>
+<pre class="plain"><code>R1(config)#<b>router ospf 1</b>
+R1(config-router)#<b>passive-interface loopback 0</b>
+R1(config-router)#<b>passive-interface g0/2</b>
+
+! or: everything passive, then open only the links to routers
+R1(config-router)#<b>passive-interface default</b>
+R1(config-router)#<b>no passive-interface g0/0</b></code></pre>
+<p>只有連住 Internet 的 router 設 static default route，再宣布俾所有人：</p>
+<pre class="plain"><code>R4(config)#<b>ip route 0.0.0.0 0.0.0.0 203.0.113.2</b>
+R4(config)#<b>router ospf 1</b>
+R4(config-router)#<b>default-information originate</b>
+
+R1#<b>show ip route</b>
+Gateway of last resort is 10.0.0.2 to network 0.0.0.0
+O*E2  0.0.0.0/0 [110/1] via 10.0.0.2, 00:00:01, FastEthernet0/0</code></pre>
+
+<h2>5. Cost：OSPF 的 metric</h2>
+<div class="box exam"><span class="label">⭐ 考試重點</span>
+<div class="formula">$$ \text{Cost} = \frac{\text{Reference bandwidth}}{\text{Interface bandwidth}} $$</div>
+<p>Default reference bandwidth 係 <b>100 Mbps</b>，計出細過 1 都當 1。一條路的總 cost = 沿途<b>所有 outgoing interfaces</b> 的 cost 相加，包括最後連住目的 network 嗰個。</p>
+</div>
+<table>
+<tr><th>Interface</th><th>Default（100 Mbps）</th><th><code>auto-cost reference-bandwidth 100000</code></th></tr>
+<tr><td>T1 serial 1.544 Mbps</td><td>64</td><td>64766</td></tr>
+<tr><td>Ethernet 10 Mbps</td><td>10</td><td>10000</td></tr>
+<tr><td>FastEthernet 100 Mbps</td><td>1</td><td>1000</td></tr>
+<tr><td>GigabitEthernet</td><td><b>1</b></td><td>100</td></tr>
+<tr><td>10 GigabitEthernet</td><td><b>1</b></td><td>10</td></tr>
+</table>
+<div class="box warn"><span class="label">⚠️ Default 的問題</span><p>100 Mbps、1 Gbps、10 Gbps 全部 cost 1，OSPF 分唔到快慢。解決：喺<b>所有</b> router 用同一個 <code>auto-cost reference-bandwidth</code>（單位 Mbps）。只改一部會令 cost 唔一致。</p></div>
+<h3>例題</h3>
+<pre class="plain"><code>      100 Mbps      100 Mbps      100 Mbps      Fa1/0
+[R4]--------[R3]----------[R2]----------[R1]---- 10.0.1.0/24
+   \  10 Mbps                10 Mbps    /
+    +------------[R5]------------------+
+
+top:     1 + 1 + 1 + 1 (R1 Fa1/0) = 4      &lt;-- chosen
+bottom:  10 + 10 + 1              = 21</code></pre>
+<p>所以 R4 見到 <code>O 10.0.1.0/24 [110/4]</code>。</p>
+<h3>點樣改路</h3>
+<pre class="plain"><code>R1(config)#<b>interface FastEthernet0/0</b>
+R1(config-if)#<b>ip ospf cost 50</b></code></pre>
+<div class="box exam"><span class="label">⭐ 考試重點：四個指令唔好撈亂</span>
+<table>
+<tr><th>指令</th><th>改變實際傳送速度？</th><th>影響乜</th></tr>
+<tr><td><code>speed</code></td><td><b>會</b>（Ethernet）</td><td>Physical rate</td></tr>
+<tr><td><code>clock rate</code></td><td><b>會</b>（Serial DCE 端）</td><td>Physical rate</td></tr>
+<tr><td><code>bandwidth</code></td><td>唔會</td><td>軟件決定：OSPF 同 EIGRP metric、QoS。Serial default 1544 kbps</td></tr>
+<tr><td><code>ip ospf cost</code></td><td>唔會</td><td><b>淨係</b> OSPF，優先過自動計出的 cost</td></tr>
+</table>
+<p>想改 OSPF 行的路，建議用 <code>ip ospf cost</code>，因為 <code>bandwidth</code> 會連埋其他功能一齊影響。Cost 只計<b>送出去</b>嗰個方向，兩邊唔一樣都做到鄰居。但有多過一條路時，兩邊唔同可能令去程同回程行唔同路（asymmetric routing），所以建議設成一樣。</p>
+</div>
+
+<h2>6. Neighbor adjacency</h2>
+<p>Hello 送去 <b>224.0.0.5</b>，default 每 <b>10 秒</b>；<b>40 秒</b>（4 倍）冇收到就當對方死咗。Hello 入面有 router ID、timers、見到的 neighbors、area ID、priority、DR / BDR、authentication、stub flag。</p>
+<div class="box exam"><span class="label">⭐ 考試重點：要一樣先做到鄰居</span>
+<table>
+<tr><th>一定要夾</th><th>唔使夾</th></tr>
+<tr><td>Hello 同 dead interval<br>Area ID<br>IP subnet（同 mask）<br>Authentication<br>Stub area flag</td><td>Process ID<br>Router ID（<b>一定要唔同</b>）<br>Priority<br>Cost（建議一樣）</td></tr>
+</table>
+</div>
+<div class="box warn"><span class="label">⚠️ MTU mismatch 係特例</span><p>MTU 唔同，兩部<b>見到對方</b>，但交換 DBD 時卡住，state 停喺 <b>EXSTART / EXCHANGE</b>，學唔到 routes。用 <code>show ip interface</code> 比較兩邊，再用 <code>ip mtu</code> 改返一致。</p></div>
+<h3>Neighbor states</h3>
+<table>
+<tr><th>State</th><th>發生乜</th></tr>
+<tr><td>1. <b>Down</b></td><td>未收過 hello</td></tr>
+<tr><td>2. <b>Init</b></td><td>收到對方 hello，但入面未有自己的 router ID</td></tr>
+<tr><td>3. <b>2-Way</b></td><td>喺對方 hello 見到自己。<b>選 DR / BDR</b></td></tr>
+<tr><td>4. <b>Exstart</b></td><td>決定邊個先開始（router ID 高的做主）</td></tr>
+<tr><td>5. <b>Exchange</b></td><td>交換 DBD（目錄）</td></tr>
+<tr><td>6. <b>Loading</b></td><td>用 LSR 問、LSU 答</td></tr>
+<tr><td>7. <b>Full</b></td><td>LSDB 完全一致</td></tr>
+</table>
+<p>正常只會長期見到兩種 state：<b>FULL</b>，同埋 DROTHER 之間的 <b>2-WAY</b>。停喺其他 state 就有問題。</p>
+
+<h2>7. DR 同 BDR</h2>
+<p>Ethernet 係 <b>multiaccess</b>，一個 segment 可以有好多部 router。如果全部兩兩 FULL，n 部就要 \( \frac{n(n-1)}{2} \) 個 adjacency，10 部就 45 個。所以選一個 <b>Designated Router (DR)</b> 同 <b>Backup DR (BDR)</b>，其他（<b>DROTHER</b>）只同佢哋 FULL。</p>
+<div class="box exam"><span class="label">⭐ 考試重點：選舉規則</span>
+<ol>
+<li><b>最高 priority</b> 做 DR，第二高做 BDR。Default 1，範圍 0–255，<b>0 = 永遠唔做</b></li>
+<li>打和就<b>最高 router ID</b></li>
+</ol>
+<p><b>冇 preemption</b>：選完之後，有 priority 更高的 router 加入都唔會即時搶位，要重啟 OSPF 先再選。<b>Point-to-point link 唔選 DR</b>。</p>
+</div>
+<pre class="plain"><code>R1(config)#<b>interface FastEthernet0/0</b>
+R1(config-if)#<b>ip ospf priority 100</b>
+
+R4(config)#<b>interface FastEthernet0/0</b>
+R4(config-if)#<b>ip ospf priority 0</b></code></pre>
+<p>更新流程：有 link 變，router 送 LSU 去 <b>224.0.0.6</b>（只有 DR 同 BDR 聽）→ DR 再送去 <b>224.0.0.5</b> 通知所有人。</p>
+<pre class="plain"><code>R3#<b>show ip ospf neighbor</b>
+Neighbor ID   Pri   State          Dead Time   Address     Interface
+1.1.1.1       100   FULL/DR        00:00:35    10.0.0.1    Fa0/0
+2.2.2.2         1   FULL/BDR       00:00:33    10.0.0.2    Fa0/0
+4.4.4.4         0   2WAY/DROTHER   00:00:38    10.0.0.4    Fa0/0</code></pre>
+<p>斜線後面係<b>對方</b>的角色。R3 自己係 DROTHER，所以同 4.4.4.4 停喺 2WAY 係<b>正常</b>。</p>
+<div class="box tip"><span class="label">💡 只有兩部 router 的 Ethernet link</span><p>一樣會選 DR 同 BDR，浪費時間。可以喺兩邊 interface 打 <code>ip ospf network point-to-point</code>，跳過選舉，直接 FULL。</p></div>
+
+<h2>8. Areas（概念）</h2>
+<p>每部 router 知道成個 area 的全貌。Network 太大時，memory 同 CPU 食唔消，所以切成 <b>areas</b>：自己 area 有齊細節，其他 area 只有摘要。</p>
+<pre class="plain"><code>  Area 1                 Area 0 (backbone)                  Area 2
+[internal] --- [ABR] --- [backbone routers] --- [ABR] --- [internal]
+                                 |
+                               [ASBR] --- Internet / other AS</code></pre>
+<table>
+<tr><th>角色</th><th>定義</th></tr>
+<tr><td><b>Backbone router</b></td><td><b>最少一個</b> interface 喺 Area 0，所以 ABR 都計</td></tr>
+<tr><td><b>Internal router</b></td><td><b>所有</b> interfaces 喺同一個 area，Area 0 入面的都計</td></tr>
+<tr><td><b>ABR</b>（Area Border Router）</td><td>Interfaces 分屬幾個 areas；喺度做 summarisation</td></tr>
+<tr><td><b>ASBR</b>（AS Boundary Router）</td><td>將外面的 routes redistribute 入 OSPF</td></tr>
+</table>
+<div class="box note"><span class="label">📝 Slide 更正</span><p>Slide 話 backbone router 要<b>所有</b> interfaces 喺 Area 0。按 RFC 2328，有<b>一個</b>就係。所以連接 Area 0 同 Area 1 的 ABR 同時都係 backbone router；成部都喺 Area 0 的 router 就同時係 internal 同 backbone。</p></div>
+<div class="box exam"><span class="label">⭐ 考試重點：Route code</span>
+<table>
+<tr><th>Code</th><th>意思</th></tr>
+<tr><td><code>O</code></td><td>Intra-area：同一個 area</td></tr>
+<tr><td><code>O IA</code></td><td>Inter-area：第二個 area，經 ABR</td></tr>
+<tr><td><code>O E1</code> / <code>O E2</code></td><td>External：由 ASBR redistribute。E2（default）cost 沿途唔變；E1 會加埋內部 cost</td></tr>
+</table>
+</div>
+<ul>
+<li>所有 areas 要連去 <b>Area 0</b>；細 network 全部放 Area 0 就得。<b>CCNA 只要求設定 single area</b></li>
+<li>鄰居的 interface 要喺<b>同一個 area</b></li>
+<li>ABR <b>唔會自動</b> summarise，要人手設定：<code>area 1 range 10.0.0.0 255.255.0.0</code></li>
+</ul>
+
+<h2>9. OSPFv3：俾 IPv6 用</h2>
+<p>Area、cost、DR / BDR、neighbor states 全部<b>同 OSPFv2 一樣</b>。分別得呢幾樣：</p>
+<div class="box exam"><span class="label">⭐ 考試重點：OSPFv2 對 OSPFv3</span>
+<table>
+<tr><th></th><th>OSPFv2</th><th>OSPFv3</th></tr>
+<tr><td>Route 乜</td><td>IPv4</td><td><b>IPv6</b></td></tr>
+<tr><td>點開</td><td><code>network</code> 指令或者喺 interface</td><td><b>一定喺 interface</b> 開</td></tr>
+<tr><td>Multicast</td><td>224.0.0.5、224.0.0.6</td><td><b>FF02::5、FF02::6</b></td></tr>
+<tr><td>Hello 的 source、routes 的 next hop</td><td>Interface 的 IPv4 address</td><td><b>Link-local address</b></td></tr>
+<tr><td>Router ID</td><td>32-bit</td><td><b>都係 32-bit</b>。部 router 冇 IPv4 address 就<b>一定要人手設</b></td></tr>
+<tr><td>兩邊 subnet 要夾？</td><td>要</td><td><b>唔使</b>，因為佢哋用 link-local</td></tr>
+<tr><td>事前要開</td><td>—</td><td><code>ipv6 unicast-routing</code></td></tr>
+</table>
+</div>
+<pre class="plain"><code>R1 g0/0  2001:DB8:1::1/64     LAN
+R1 g0/1  2001:DB8:12::1/64    to R2
+
+R1(config)#<b>ipv6 unicast-routing</b>
+R1(config)#<b>ipv6 router ospf 1</b>
+R1(config-rtr)#<b>router-id 1.1.1.1</b>
+R1(config-rtr)#<b>passive-interface g0/0</b>
+R1(config)#<b>interface g0/0</b>
+R1(config-if)#<b>ipv6 ospf 1 area 0</b>
+R1(config)#<b>interface g0/1</b>
+R1(config-if)#<b>ipv6 ospf 1 area 0</b></code></pre>
+<p>IOS XE 新語法做同一件事：<code>router ospfv3 1</code>，interface 打 <code>ospfv3 1 ipv6 area 0</code>。其他 interface 指令同 v2 對稱：<code>ipv6 ospf cost 50</code>、<code>ipv6 ospf priority 100</code>、<code>ipv6 ospf network point-to-point</code>。</p>
+<pre class="plain"><code>R1#<b>show ipv6 ospf neighbor</b>
+      OSPFv3 Router with ID (1.1.1.1) (Process ID 1)
+Neighbor ID   Pri  State     Dead Time  Interface ID  Interface
+2.2.2.2       1    FULL/DR   00:00:36   4             Gi0/1
+
+R1#<b>show ipv6 route ospf</b>
+O   2001:DB8:2::/64 [110/2]
+     via FE80::2, GigabitEthernet0/1</code></pre>
+<p>Neighbor ID 仍然係好似 IPv4 的 <b>router ID</b>；next hop 係對方的 <b>link-local</b>，所以會連埋出口 interface 一齊寫。AD 一樣係 110。</p>
+
+<h2>10. 排錯清單</h2>
+<table>
+<tr><th>徵狀</th><th>檢查</th></tr>
+<tr><td>完全冇 neighbor</td><td>Interface up？<code>network</code> 有冇包到？有冇設成 passive？area、subnet、timers、authentication 一唔一樣？ACL 有冇擋 protocol 89？</td></tr>
+<tr><td>停喺 INIT</td><td>單向：對方收唔到我的 hello（ACL、multicast 問題）</td></tr>
+<tr><td>停喺 EXSTART / EXCHANGE</td><td>MTU mismatch</td></tr>
+<tr><td>2WAY</td><td>如果兩邊都係 DROTHER，正常</td></tr>
+<tr><td>FULL 但冇某條 route</td><td>嗰個 interface 有冇喺對方的 OSPF 入面；有冇 AD 更低的 route</td></tr>
+<tr><td>OSPFv3 process INACTIVE</td><td>冇 IPv4 address 又冇設 <code>router-id</code></td></tr>
+<tr><td>OSPFv3 冇 neighbor</td><td>漏咗 <code>ipv6 unicast-routing</code>，或者嗰個 interface 冇打 <code>ipv6 ospf 1 area 0</code>；area、timers 有冇唔同</td></tr>
+<tr><td>行錯路</td><td>Cost、reference bandwidth 有冇全部一致</td></tr>
+</table>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. R1 用 <code>router ospf 1</code>，R2 用 <code>router ospf 20</code>，其他全部夾。做唔做到鄰居？</summary><p>做到。Process ID 只喺本機有意義。</p></details>
+<details class="q"><summary>Q2. 冇改過任何設定，GigabitEthernet 同 FastEthernet 的 OSPF cost 各係幾多？點樣令佢哋唔同？</summary><p>都係 1。喺所有 router 打 <code>auto-cost reference-bandwidth</code>，例如 100000。</p></details>
+<details class="q"><summary>Q3. 一個 Ethernet segment 有四部 router，priority 全部 default，router ID 係 1.1.1.1、2.2.2.2、3.3.3.3、4.4.4.4，同時開機。邊個係 DR、BDR？1.1.1.1 同 2.2.2.2 之間係咩 state？</summary><p>DR 係 4.4.4.4，BDR 係 3.3.3.3。1.1.1.1 同 2.2.2.2 都係 DROTHER，停喺 2-WAY。</p></details>
+<details class="q"><summary>Q4. 之後加入一部 priority 255 的 router。DR 會唔會即時變？</summary><p>唔會，OSPF 冇 preemption。要重啟 OSPF process（或者 DR 同 BDR 都離開）先會重新選。</p></details>
+<details class="q"><summary>Q5. 兩部 router 停喺 EXSTART。最可能係乜？</summary><p>MTU mismatch。</p></details>
+<details class="q"><summary>Q6. R1 有 loopback0 = 1.1.1.1、Gi0/0 = 192.168.50.1，冇設 router-id。Router ID 係乜？</summary><p>1.1.1.1，有 loopback 就用 loopback，唔理 physical IP 較高。</p></details>
+<details class="q"><summary>Q7. 想令某條 link 少啲被 OSPF 用，但唔影響 QoS，用邊個指令？</summary><p>喺 interface 打 <code>ip ospf cost &lt;較大的值&gt;</code>。唔好用 <code>bandwidth</code>。</p></details>
+<details class="q"><summary>Q8. <code>O IA 10.2.0.0/16</code> 同 <code>O*E2 0.0.0.0/0</code> 各代表乜？</summary><p>第一條來自另一個 OSPF area（經 ABR）；第二條係由 ASBR 注入的 external default route。</p></details>
+<details class="q"><summary>Q9. 寫出將 192.168.10.0/26 interface 放入 Area 0 的 <code>network</code> 指令。</summary><p>/26 的 wildcard 係 0.0.0.63：<code>network 192.168.10.0 0.0.0.63 area 0</code>。</p></details>
+<details class="q"><summary>Q10. 224.0.0.5 同 224.0.0.6 有咩分別？</summary><p>224.0.0.5 係所有 OSPF routers；224.0.0.6 只有 DR 同 BDR 聽。</p></details>
+<details class="q"><summary>Q11. Router 得 IPv6 address，打咗 <code>ipv6 router ospf 1</code> 但冇 neighbor，log 話揀唔到 router ID。點做？</summary><p>喺 <code>ipv6 router ospf 1</code> 入面打 <code>router-id 1.1.1.1</code>。</p></details>
+<details class="q"><summary>Q12. OSPFv3 兩部 router 的 global prefix 唔同，但 link-local 互相 ping 到，area 同 timers 都啱。做唔做到鄰居？</summary><p>做到。OSPFv3 用 link-local 做 adjacency。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li>Link state、SPF（Dijkstra）、open、AD 110、IP protocol 89</li>
+<li><code>router ospf &lt;process&gt;</code>（唔使夾）+ <code>network &lt;net&gt; &lt;wildcard&gt; area 0</code></li>
+<li>Hello 10 / dead 40；要夾：timers、area、subnet、auth、stub；MTU 唔夾 → 卡 EXSTART</li>
+<li>Down → Init → 2-Way → Exstart → Exchange → Loading → Full</li>
+<li>Router ID：manual → 最高 loopback → 最高 interface；改完要 <code>clear ip ospf process</code></li>
+<li>Cost = 100 Mbps ÷ bandwidth；10M = 10、100M 起全部 = 1、T1 = 64</li>
+<li>DR：最高 priority（default 1，0 唔選）→ 最高 router ID；冇 preempt；P2P 冇 DR</li>
+<li>224.0.0.5 全部；224.0.0.6 DR / BDR</li>
+<li>Hello、DBD、LSR、LSU、LSAck；LSA 喺 LSU 入面</li>
+<li>O 同 area、O IA 跨 area、O E2 external；ABR 跨 area、ASBR 跨 AS</li>
+<li><code>passive-interface</code>、<code>default-information originate</code></li>
+<li>OSPFv3：喺 interface <code>ipv6 ospf 1 area 0</code>、FF02::5 / ::6、link-local next hop、router ID 仍然 32-bit</li>
+</ul></div>
+</main>
+</body>
+</html>

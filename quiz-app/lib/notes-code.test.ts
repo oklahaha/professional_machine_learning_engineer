@@ -21,8 +21,10 @@ test("only fenced blocks are touched, and their text survives", () => {
   assert.equal(highlightCode("<pre><code>a &lt; 1</code></pre>"), `<pre><code>a &lt; <span class="tk-n">1</span></code></pre>`);
 });
 
-test("every code block in the bank reads the same once highlighted", () => {
-  const notes: { html: string }[] = JSON.parse(readFileSync(new URL("../data/notes.json", import.meta.url), "utf8"));
+test("every code block in the banks reads the same once highlighted", () => {
+  const notes: { html: string }[] = ["notes.json", "ccna-notes.json"].flatMap((name) =>
+    JSON.parse(readFileSync(new URL(`../data/${name}`, import.meta.url), "utf8")),
+  );
   const text = (html: string) =>
     [...html.matchAll(/<pre><code>([\s\S]*?)<\/code><\/pre>/g)].map((m) => decodeEntities(m[1].replace(/<[^>]+>/g, "")));
   let blocks = 0;

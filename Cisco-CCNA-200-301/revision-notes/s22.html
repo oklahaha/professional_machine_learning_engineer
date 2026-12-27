@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 22</title></head>
+<body>
+<span class="crumb">2.0 Switching and Network Access › Section 22</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 22 · Topic 2.1 · Source: 22-02 至 22-04 (14 slides)</p>
+<h1>Inter-VLAN Routing：三種方法</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>解釋點解 VLAN 之間要 Layer 3 設備</li>
+    <li>設定 separate interfaces、router on a stick、Layer 3 switch 三種方法</li>
+    <li>比較三者的 port 用量、bandwidth 同適用情況</li>
+    <li>排查 inter-VLAN routing 唔通的常見原因</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li>Separate interfaces：每個 VLAN 用一個 physical interface；switch port 係 <b>access</b></li>
+    <li>Router on a stick：一條線，每個 VLAN 一個 <b>sub-interface</b> + <code>encapsulation dot1q &lt;VLAN&gt;</code>；switch port 係 <b>trunk</b></li>
+    <li>Layer 3 switch：<b><code>ip routing</code></b> + 每個 VLAN 一個 <b>SVI</b>（<code>interface vlan x</code>）</li>
+    <li><b><code>no switchport</code></b> 將 L3 switch 的 port 變成 router port，可以直接設 IP</li>
+    <li>每部 PC 的 <b>default gateway</b> = 自己 VLAN 嗰個 L3 interface 的 IP</li>
+  </ol>
+</div>
+
+<h2>1. 問題</h2>
+<p>LAN 入面通常一個 VLAN 對一個 IP subnet，例如 Engineering 係 VLAN 10 / 10.10.10.0/24，Sales 係 VLAN 20 / 10.10.20.0/24。兩邊喺 L2（VLAN）同 L3（subnet）都分開咗，要互通就要有設備 <b>route</b>。以下三種方法都用呢兩個 VLAN 做例子。</p>
+
+<h2>2. 方法一：Router with separate interfaces</h2>
+<pre class="plain"><code>        F0/1 .10.1 ------- F0/1 (access VLAN 10)
+[ R1 ]                                          [ SW1 ] --- hosts
+        F0/2 .20.1 ------- F0/2 (access VLAN 20)
+
+R1(config)#<b>interface FastEthernet 0/1</b>
+R1(config-if)#<b>ip address 10.10.10.1 255.255.255.0</b>
+R1(config-if)#<b>no shutdown</b>
+R1(config)#<b>interface FastEthernet 0/2</b>
+R1(config-if)#<b>ip address 10.10.20.1 255.255.255.0</b>
+R1(config-if)#<b>no shutdown</b>
+
+SW1(config)#<b>interface FastEthernet 0/1</b>
+SW1(config-if)#<b>switchport mode access</b>
+SW1(config-if)#<b>switchport access vlan 10</b>
+SW1(config)#<b>interface FastEthernet 0/2</b>
+SW1(config-if)#<b>switchport mode access</b>
+SW1(config-if)#<b>switchport access vlan 20</b></code></pre>
+<p>Router 完全唔知有 VLAN，佢只見到兩個 subnet。<b>缺點</b>：每個 VLAN 食一個 router interface，好快用晒；traffic 要經實體線上落 router。</p>
+
+<h2>3. 方法二：Router on a stick (RoaS)</h2>
+<pre class="plain"><code>[ R1 ] F0/1 ============= F0/1 [ SW1 ] --- hosts
+       F0/1.10  10.10.10.1      trunk
+       F0/1.20  10.10.20.1
+
+R1(config)#<b>interface FastEthernet 0/1</b>
+R1(config-if)#<b>no ip address</b>
+R1(config-if)#<b>no shutdown</b>
+R1(config-if)#<b>interface FastEthernet 0/1.10</b>
+R1(config-subif)#<b>encapsulation dot1q 10</b>
+R1(config-subif)#<b>ip address 10.10.10.1 255.255.255.0</b>
+R1(config-subif)#<b>interface FastEthernet 0/1.20</b>
+R1(config-subif)#<b>encapsulation dot1q 20</b>
+R1(config-subif)#<b>ip address 10.10.20.1 255.255.255.0</b>
+
+SW1(config)#<b>interface FastEthernet 0/1</b>
+SW1(config-if)#<b>switchport mode trunk</b></code></pre>
+<div class="box exam"><span class="label">⭐ 考試重點：RoaS 細節</span>
+<ul>
+<li>Router 靠 frame 的 <b>Dot1Q tag</b> 決定交俾邊個 sub-interface</li>
+<li><code>encapsulation dot1q</code> 後面的數字係 <b>VLAN ID</b>，一定要啱</li>
+<li><code>F0/1.10</code> 的 <b>.10 只係 sub-interface number</b>，唔使同 VLAN 一樣，但習慣上會一樣，易睇好多</li>
+<li>Physical interface <b>冇 IP</b>，但要 <b><code>no shutdown</code></b></li>
+<li>Native VLAN 的 sub-interface 要加 <code>native</code>：<code>encapsulation dot1q 199 native</code></li>
+</ul>
+</div>
+<p><b>優點</b>：只用一個 interface。<b>缺點</b>：VLAN 之間的 traffic 喺<b>同一條線上去又落嚟</b>，bandwidth 有爭奪。適合細 network。</p>
+
+<h2>4. 方法三：Layer 3 switch</h2>
+<pre class="plain"><code>hosts --- [ SW1  (Layer 3) ] F0/1 -------- F0/1 [ R1 ] --- WAN
+            VLAN 10 SVI 10.10.10.1
+            VLAN 20 SVI 10.10.20.1
+                       10.10.100.1        10.10.100.2
+
+SW1(config)#<b>ip routing</b>
+SW1(config)#<b>interface vlan 10</b>
+SW1(config-if)#<b>ip address 10.10.10.1 255.255.255.0</b>
+SW1(config-if)#<b>interface vlan 20</b>
+SW1(config-if)#<b>ip address 10.10.20.1 255.255.255.0</b></code></pre>
+<p>Routing 喺 switch 的 <b>backplane</b> 完成，唔使行出去 router，所以<b>最快</b>。去 WAN 仍然可能要 router（WAN interface、NAT、VPN 等服務）。</p>
+<h3>由 L3 switch 去 WAN router</h3>
+<pre class="plain"><code>SW1(config)#<b>interface FastEthernet 0/1</b>
+SW1(config-if)#<b>no switchport</b>
+SW1(config-if)#<b>ip address 10.10.100.1 255.255.255.0</b>
+SW1(config)#<b>ip route 0.0.0.0 0.0.0.0 10.10.100.2</b>
+SW1(config)#<b>ip route 10.10.0.0 255.255.0.0 Null0</b>
+
+R1(config)#<b>interface FastEthernet 0/1</b>
+R1(config-if)#<b>ip address 10.10.100.2 255.255.255.0</b>
+R1(config-if)#<b>no shutdown</b>
+R1(config)#<b>ip route 0.0.0.0 0.0.0.0 203.0.113.2</b>
+R1(config)#<b>ip route 10.10.0.0 255.255.0.0 10.10.100.1</b></code></pre>
+<ul>
+<li><code>no switchport</code>：將個 port 由 L2 switchport 變成 <b>routed port</b>，先可以直接設 IP</li>
+<li>唔好漏咗 R1 的<b>回程 route</b>：10.10.0.0/16 指返 SW1，一條 summary 包晒所有內部 VLAN</li>
+<li>SW1 的 <code>Null0</code> route 防 <b>routing loop</b>：去一個冇用的 subnet（例如 10.10.30.1），R1 會照 summary 交俾 SW1，SW1 冇呢個 subnet，就會照 default route 交返 R1，不停來回直到 TTL 完。有咗 <code>Null0</code>，SW1 會直接丟棄；真正存在的 VLAN 有更長的 prefix，唔受影響</li>
+</ul>
+<div class="box warn"><span class="label">⚠️ SVI 點解係 down/down</span><p>SVI 要 up，需要：(1) VLAN 真係存在（<code>show vlan brief</code>）；(2) 最少有一個屬於呢個 VLAN 的 port 係 up，而且 STP 係 <b>forwarding</b>（access port，或者 allowed 呢個 VLAN 的 trunk）；(3) SVI 冇 shutdown。</p></div>
+
+<h2>5. 比較</h2>
+<div class="box exam"><span class="label">⭐ 考試重點</span>
+<table>
+<tr><th></th><th>Separate interfaces</th><th>Router on a stick</th><th>Layer 3 switch</th></tr>
+<tr><td>Router interface 數目</td><td>每個 VLAN 一個</td><td>一個</td><td>內部唔需要</td></tr>
+<tr><td>Switch port mode</td><td>Access</td><td>Trunk</td><td>—</td></tr>
+<tr><td>Gateway 設喺</td><td>Physical interface</td><td>Sub-interface</td><td>SVI</td></tr>
+<tr><td>Traffic 路徑</td><td>經兩條線</td><td>同一條線上落</td><td>Switch 內部</td></tr>
+<tr><td>Performance</td><td>中</td><td>最低</td><td><b>最高</b></td></tr>
+<tr><td>適合</td><td>得一兩個 VLAN</td><td>細 office</td><td>校園、企業</td></tr>
+</table>
+</div>
+<h3>排錯清單</h3>
+<table>
+<tr><th>檢查</th><th>點解</th></tr>
+<tr><td>PC 的 default gateway 啱唔啱</td><td>最常見錯誤</td></tr>
+<tr><td>RoaS：switch port 係咪 trunk，VLAN 有冇 allowed</td><td>否則 tag 去唔到 router</td></tr>
+<tr><td>RoaS：<code>encapsulation dot1q</code> 的 VLAN 號</td><td>寫錯就入錯 sub-interface</td></tr>
+<tr><td>L3 switch：有冇打 <code>ip routing</code></td><td>冇打就唔會 route，<code>show ip route</code> 會係空</td></tr>
+<tr><td>SVI 或 interface 係咪 up/up</td><td><code>show ip interface brief</code></td></tr>
+</table>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 用 router on a stick，喺 Fa0/5 建立 VLAN 15、gateway 10.10.15.1/24。寫指令。</summary><p><code>interface fa0/5.15</code>、<code>encapsulation dot1q 15</code>、<code>ip address 10.10.15.1 255.255.255.0</code>；再確保 <code>interface fa0/5</code> 有 <code>no shutdown</code>。</p></details>
+<details class="q"><summary>Q2. <code>interface GigabitEthernet 0/0/1.3</code> 的 3 係乜？一定要同 VLAN 一樣嗎？</summary><p>Sub-interface number。唔一定；真正決定 VLAN 的係 <code>encapsulation dot1q</code> 後面的數字。</p></details>
+<details class="q"><summary>Q3. L3 switch 設好兩個 SVI 都 up/up，但兩個 VLAN 仍然唔通。最可能漏咗乜？</summary><p><code>ip routing</code>；或者 PC 的 default gateway 冇設成 SVI 的 IP。</p></details>
+<details class="q"><summary>Q4. 要喺 L3 switch 的 Gi1/0/1 直接設 IP，連去 router。先打乜？</summary><p><code>no switchport</code>。</p></details>
+<details class="q"><summary>Q5. 公司有 20 個 VLAN，VLAN 之間流量好大。揀邊個方法？</summary><p>Layer 3 switch。Separate interfaces 冇咁多 router ports；RoaS 一條線會塞。</p></details>
+<details class="q"><summary>Q6. RoaS 之中，VLAN 10 的 PC 送 1 GB 檔案俾 VLAN 20 的 PC。Router 同 switch 之間的線實際載幾多？</summary><p>上去 1 GB、落返嚟 1 GB，同一條線行兩次。</p></details>
+<details class="q"><summary>Q7. <code>interface vlan 30</code> 顯示 up/down 或 down/down。兩個常見原因？</summary><p>VLAN 30 未建立；或者冇任何 up 兼 STP forwarding 的 port 屬於 VLAN 30。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li>跨 VLAN = 跨 subnet = 一定要 L3</li>
+<li>RoaS：<code>int x.y</code> → <code>encapsulation dot1q VLAN</code> → <code>ip address</code>；physical <code>no shutdown</code>；switch trunk</li>
+<li>L3 switch：<code>ip routing</code>、<code>interface vlan x</code>、<code>ip address</code></li>
+<li>Routed port：<code>no switchport</code></li>
+<li>SVI up 條件：VLAN 存在 + 有 port up 兼 STP forwarding + 冇 shutdown</li>
+<li>PC gateway = 自己 VLAN 的 L3 interface</li>
+<li>外面 router 要有回程 route 去內部 subnets</li>
+</ul></div>
+</main>
+</body>
+</html>

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 13</title></head>
+<body>
+<span class="crumb">1.0 Network Infrastructure and Connectivity › Section 13</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 13 · Topics 1.6, 2.4 · Source: 13-02 (5 slides) ＋ Cisco 文件</p>
+<h1>The Cisco Troubleshooting Methodology</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>順次序講出 Cisco troubleshooting methodology 的七個步驟</li>
+    <li>分清 top down、bottom up、divide and conquer，知道幾時用邊個</li>
+    <li>用 ping、traceroute、telnet 將故障收窄到某一層、某一部設備</li>
+    <li>喺 Windows、macOS、Linux 上面，由近到遠查 client 點解上唔到網</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li>七步：<b>Define → Gather → Analyze → Eliminate → Propose → Test → Solve and Document</b></li>
+    <li>Top down 由 L7 落去；bottom up 由 L1 上去；divide and conquer 由中間開始</li>
+    <li>Ping 測 <b>L3 雙向</b> connectivity；traceroute 搵<b>邊一跳</b>出事；telnet 去指定 port 測 <b>L4 或以上</b></li>
+    <li>Ping 通 = L1、L2、L3 正常，向上搵；ping 唔通 = 向下搵，但先排除 firewall 擋咗 ICMP</li>
+    <li>Test hypothesis 失敗，要返去前面的步驟，唔係亂試</li>
+  </ol>
+</div>
+
+<h2>1. 七個步驟</h2>
+<pre class="plain"><code>1. Define Problem
+        |
+2. Gather Information  &lt;-------------------+
+        |                                  |
+3. Analyze Information                     |
+        |                                  |
+4. Eliminate Potential Causes              |  test failed:
+        |                                  |  go back
+5. Propose Hypothesis                      |
+        |                                  |
+6. Test Hypothesis  -----------------------+
+        |  test passed
+7. Solve Problem and Document Solution</code></pre>
+<div class="box exam"><span class="label">⭐ 考試重點：每步做乜</span>
+<table>
+<tr><th>步驟</th><th>做乜</th><th>例子</th></tr>
+<tr><td>1. <b>Define problem</b></td><td>將模糊的投訴變成清楚的問題</td><td>「上唔到網」→「三樓全部 PC 去唔到 Internet，但內部 server 正常，由 9:10 開始」</td></tr>
+<tr><td>2. <b>Gather information</b></td><td>問用戶、睇 log、行 <code>show</code></td><td><code>show ip interface brief</code></td></tr>
+<tr><td>3. <b>Analyze information</b></td><td>同正常情況比較</td><td>三樓 switch 的 uplink 係 down</td></tr>
+<tr><td>4. <b>Eliminate potential causes</b></td><td>剔走唔可能的原因</td><td>其他樓層正常，所以唔係 router 或 ISP</td></tr>
+<tr><td>5. <b>Propose hypothesis</b></td><td>提出最可能的原因</td><td>Uplink 條線壞咗</td></tr>
+<tr><td>6. <b>Test hypothesis</b></td><td>一次改一樣嘢去驗證</td><td>換線</td></tr>
+<tr><td>7. <b>Solve and document</b></td><td>確認解決，寫低原因同做法</td><td>更新記錄，下次有得查</td></tr>
+</table>
+</div>
+<p>圖入面仲有幾條捷徑：gather 同 analyze 可以來回幾次；經驗夠的話，可以由 gather 直接跳去 propose。但係 <b>test 失敗</b>就要返去收集更多資料，或者重新排除原因。</p>
+<div class="box warn"><span class="label">⚠️ 常見錯誤</span><p>一次改幾樣嘢。就算好返，都唔知係邊樣有用；如果更差，亦唔知要還原邊樣。<b>一次改一樣，冇用就改返轉頭</b>。</p></div>
+
+<h2>2. 由邊一層開始</h2>
+<table>
+<tr><th>方法</th><th>方向</th><th>適合</th></tr>
+<tr><td><b>Top down</b></td><td>L7 → L1</td><td>只有一個 application 有問題，其他正常</td></tr>
+<tr><td><b>Bottom up</b></td><td>L1 → L7</td><td>完全冇 connectivity，懷疑線或者 interface</td></tr>
+<tr><td><b>Divide and conquer</b></td><td>由中間（通常 L3）開始，再決定向上定向下</td><td>未有頭緒，想最快收窄</td></tr>
+</table>
+<div class="box tip"><span class="label">💡 Divide and conquer 點解快</span><p>一個 ping 就將七層分成兩半。<b>通</b>：L1 至 L3 冇事，淨係睇 L4 至 L7。<b>唔通</b>：問題喺 L3 或以下。同估數字遊戲由中間估起一樣道理。</p></div>
+<h3>其他三招</h3>
+<ul>
+<li><b>Compare configurations</b>：同一部正常的設備比較設定，搵分別</li>
+<li><b>Trace the path</b>：由 source 跟住 packet 行，逐部設備檢查</li>
+<li><b>Swap out components</b>：換線、換 port、換網卡，睇問題會唔會跟住走</li>
+</ul>
+
+<h2>3. 三件 connectivity 工具</h2>
+<div class="box exam"><span class="label">⭐ 考試重點</span>
+<table>
+<tr><th>工具</th><th>測邊層</th><th>點運作</th><th>答到乜</th></tr>
+<tr><td><b>Ping</b></td><td>L3</td><td>送 <b>ICMP</b> echo request，對方回 echo reply</td><td>來回兩個方向通唔通</td></tr>
+<tr><td><b>Traceroute</b></td><td>L3</td><td>送出 <b>TTL 由 1 開始逐個加</b>的 packets，每一跳會回覆</td><td>行邊條路、停喺邊部 router</td></tr>
+<tr><td><b>Telnet</b> 去指定 port</td><td>L4 或以上</td><td>嘗試同嗰個 TCP port 建立 connection</td><td>Service 有冇開、有冇被 firewall 擋</td></tr>
+</table>
+</div>
+<p><b>TTL（Time To Live）</b>：每過一部 router 減 1，變 0 就丟棄並通知 sender。Traceroute 就係利用呢點：TTL = 1 的 packet 死喺第一部 router，TTL = 2 死喺第二部，如此類推，於是逐部現形。</p>
+<h3>例題：邊部 router 最可疑？</h3>
+<pre class="plain"><code>PC1 --- Router1 --- Router2 --- Router3 --- PC2
+              10.10.20.0/30  10.10.30.0/30   10.10.0.0/24
+
+Router1#<b>ping 10.10.30.2</b>
+!!!!!
+Success rate is 100 percent (5/5)
+Router1#<b>ping 10.10.0.10</b>
+.....
+Success rate is 0 percent (0/5)</code></pre>
+<p>10.10.30.2 係 Router3 向住 Router2 嗰邊的 interface，去到，即係 Router1、Router2 同中間的線都正常。去 PC2 就唔得。如果 routing 設定冇錯，最可疑就係 <b>Router3</b>（例如佢向住 PC2 嗰個 interface），或者 <b>PC2</b> 自己：熄咗、gateway 設錯，或者佢的 firewall 擋 ping。</p>
+<h3>例題：用 telnet 測 port</h3>
+<pre class="plain"><code>C:\&gt; <b>ping 10.10.0.20</b>             reply, so Layers 1-3 are fine
+C:\&gt; <b>telnet 10.10.0.20 80</b>        connects: web service is listening
+C:\&gt; <b>telnet 10.10.0.20 443</b>       fails: service down or port blocked</code></pre>
+<div class="box link"><span class="label">🔗 跨章連繫</span><p>Ping 的結果符號（<code>!</code>、<code>.</code>、<code>U</code>）、extended ping 同 traceroute 的例子喺 <a href="s18.html">Section 18</a>；Layer 1 同 Layer 2 排錯喺 <a href="s14.html">Section 14</a>。</p></div>
+
+<h2>4. Client 上唔到網：由近到遠</h2>
+<p>有線無線都係同一個次序，邊步唔得就喺嗰步停低查：</p>
+<pre class="plain"><code>link up?  --&gt;  own IP?  --&gt;  gateway?  --&gt;  remote IP?  --&gt;  name?
+cable/Wi-Fi    DHCP          VLAN, ARP      routing, NAT     DNS</code></pre>
+<div class="box exam"><span class="label">⭐ 考試重點：同一件事，三個 OS</span>
+<table>
+<tr><th>想知</th><th>Windows</th><th>macOS</th><th>Linux</th></tr>
+<tr><td>IP、mask</td><td><code>ipconfig</code></td><td><code>ifconfig en0</code></td><td><code>ip addr</code></td></tr>
+<tr><td>Gateway</td><td><code>ipconfig</code></td><td><code>netstat -rn</code></td><td><code>ip route</code></td></tr>
+<tr><td>DNS server</td><td><code>ipconfig /all</code></td><td><code>scutil --dns</code></td><td><code>cat /etc/resolv.conf</code></td></tr>
+<tr><td>ARP cache</td><td><code>arp -a</code></td><td><code>arp -a</code></td><td><code>ip neigh</code></td></tr>
+<tr><td>重新攞 DHCP</td><td><code>ipconfig /renew</code></td><td>Wi-Fi 設定 → Details → TCP/IP → Renew</td><td><code>dhclient</code></td></tr>
+<tr><td>行邊條路</td><td><code>tracert</code></td><td><code>traceroute</code></td><td><code>traceroute</code></td></tr>
+<tr><td>Wi-Fi 狀態</td><td><code>netsh wlan show interfaces</code></td><td>撳住 Option 再撳 Wi-Fi icon</td><td><code>iw dev wlan0 link</code></td></tr>
+</table>
+</div>
+<h3>Wi-Fi 獨有的問題</h3>
+<table>
+<tr><th>徵狀</th><th>最可能</th></tr>
+<tr><td>見唔到 SSID</td><td>太遠、AP 關咗、SSID 收埋咗，或者裝置唔支援 5 / 6 GHz</td></tr>
+<tr><td><b>不停問密碼</b></td><td>Pre-shared key 錯，或者 security type（WPA2、WPA3）兩邊唔夾</td></tr>
+<tr><td>連到但 IP 係 169.254.x.x</td><td>WLAN 對錯 VLAN，或者去唔到 DHCP server</td></tr>
+<tr><td>好慢、時斷時續</td><td>RSSI 太弱、SNR 太低、干擾，見 <a href="s37.html">Section 37</a></td></tr>
+<tr><td>同事得，你唔得（Enterprise）</td><td>你的帳戶、certificate，或者 RADIUS 拒絕</td></tr>
+</table>
+<pre class="plain"><code>C:\&gt; <b>netsh wlan show interfaces</b>
+    SSID              : Corporate
+    Radio type        : 802.11ax
+    Authentication    : WPA2-Personal
+    Channel           : 36
+    Signal            : 84%</code></pre>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 順次序寫出七個步驟。</summary><p>Define problem、gather information、analyze information、eliminate potential causes、propose hypothesis、test hypothesis、solve problem and document solution。</p></details>
+<details class="q"><summary>Q2. 成層樓都冇 network，interface 燈全部熄。你會用邊個方法？</summary><p>Bottom up。明顯係 L1 問題，由電源、線、interface 狀態開始。</p></details>
+<details class="q"><summary>Q3. 用戶可以上任何網站，但公司 HR system 登入唔到。用邊個方法？</summary><p>Top down。Connectivity 冇問題，由 application 開始睇。</p></details>
+<details class="q"><summary>Q4. Ping server 成功，但 browser 連唔到。下一步用乜工具？</summary><p>Telnet 去 server 的 80 或 443。連到就代表 service 有開，問題喺 application；連唔到就係 service 冇開，或者 port 被 firewall／ACL 擋。</p></details>
+<details class="q"><summary>Q5. Traceroute 點樣知道每一跳係邊部 router？</summary><p>逐次增加 TTL。TTL 減到 0 的 router 會丟棄 packet 並回一個 ICMP time exceeded，source 係自己的 IP。</p></details>
+<details class="q"><summary>Q6. 你試咗一個 hypothesis，問題仍然存在。應該點做？</summary><p>先還原個改動，再返去 gather information 或者重新排除可能原因，提出新的 hypothesis。</p></details>
+<details class="q"><summary>Q7. 點解最後一步包括 document？</summary><p>下次同樣問題可以快啲解決，同事都知道改過乜，亦方便審計同埋搵出重複發生的根本原因。</p></details>
+<details class="q"><summary>Q8. Laptop 有 IP 10.1.1.50、ping 到 gateway 同 8.8.8.8，但開唔到任何網站。問題喺邊步？</summary><p>最後一步：DNS。用 <code>ipconfig /all</code> 睇 DNS server，再用 <code>nslookup</code> 試。</p></details>
+<details class="q"><summary>Q9. Linux server 想睇 IP 同 default gateway，用邊兩個指令？</summary><p><code>ip addr</code> 同 <code>ip route</code>。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li>Define、Gather、Analyze、Eliminate、Propose、Test、Solve + Document</li>
+<li>Top down L7→L1；bottom up L1→L7；divide and conquer 由中間</li>
+<li>Ping 通 → 向上搵；唔通 → 向下搵（留意有冇擋 ICMP）</li>
+<li>Ping = ICMP，雙向；traceroute = 遞增 TTL，逐跳</li>
+<li>Telnet IP port = 測 L4 或以上</li>
+<li>一次改一樣；冇用就還原</li>
+<li>仲有：compare configurations、trace the path、swap components</li>
+<li>Client：link → IP → gateway → 遠端 IP → 名；Windows <code>ipconfig</code>、macOS <code>ifconfig</code> / <code>netstat -rn</code>、Linux <code>ip addr</code> / <code>ip route</code></li>
+</ul></div>
+</main>
+</body>
+</html>

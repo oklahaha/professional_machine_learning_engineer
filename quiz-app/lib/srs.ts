@@ -109,6 +109,13 @@ export function seedFrom(id: string, salt = 0): number {
   return h >>> 0 || 1;
 }
 
+/** MurmurHash3's finalizer: spreads a change in any bit over the whole number. */
+function mix(h: number): number {
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
 const clampEase = (e: number) => Math.max(MIN_EASE, Math.round(e * 100) / 100);
 const clampInterval = (i: number) => Math.min(MAX_INTERVAL, Math.max(1, Math.round(i)));
 
@@ -297,7 +304,8 @@ export function buildQueue(deck: Card[], states: States, opts: QueueOptions, now
 
   const seed = opts.shuffleSeed ?? 0;
   const bySeed = (ids: string[]) => {
-    const key = new Map(ids.map((id) => [id, seedFrom(id, seed)]));
+    // Mixed once more: seedFrom alone gives ids that differ only at the end nearly the same key.
+    const key = new Map(ids.map((id) => [id, mix(seedFrom(id, seed))]));
     return ids.sort((a, b) => key.get(a)! - key.get(b)! || (a < b ? -1 : 1));
   };
   if (seed) bySeed(fresh);

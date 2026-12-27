@@ -28,9 +28,10 @@ test("a formula that spans a tag is not guessed at", () => {
   assert.equal(renderMath(html, fake), html);
 });
 
-test("every formula in the bank typesets without a KaTeX error", () => {
-  const notes: { slug: string; html: string }[] = JSON.parse(
-    readFileSync(new URL("../data/notes.json", import.meta.url), "utf8"),
+// Both banks: the DSAI lectures and the CCNA sections.
+test("every formula in the banks typesets without a KaTeX error", () => {
+  const notes: { slug: string; html: string }[] = ["notes.json", "ccna-notes.json"].flatMap((name) =>
+    JSON.parse(readFileSync(new URL(`../data/${name}`, import.meta.url), "utf8")),
   );
   let count = 0;
   for (const n of notes)
@@ -41,5 +42,5 @@ test("every formula in the bank typesets without a KaTeX error", () => {
         `${n.slug}: ${f.tex}`,
       );
     }
-  assert.ok(count > 500, `expected the bank's formulas, found ${count}`);
+  assert.ok(count > 500, `expected the banks' formulas, found ${count}`);
 });

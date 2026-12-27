@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 18</title></head>
+<body>
+<span class="crumb">2.0 Switching and Network Access › Section 18</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 18 · Topic 2.4 · Source: 18-02 (19 slides) ＋ Cisco 文件</p>
+<h1>Basic Connectivity Troubleshooting：Ping 同 Traceroute</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>睇懂 ping 結果的 <code>!</code>、<code>.</code>、<code>U</code></li>
+    <li>用 extended ping 改 source address，搵出回程 route 的問題</li>
+    <li>解釋 traceroute 點樣用 TTL 逐跳現形，由結果定位故障</li>
+    <li>每一層揀啱工具</li>
+    <li>由 packet capture 判斷 packet 喺邊度出事</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li><code>!</code> = 收到 reply；<code>.</code> = timeout；<code>U</code> = unreachable</li>
+    <li>Router 自己發出的 ping，source 係<b>出口 interface 的 IP</b></li>
+    <li>由 router ping 到但 PC ping 唔到 → 用 <b>extended ping</b>，source 設成 PC 嗰邊的 interface</li>
+    <li>Traceroute：TTL 由 1 開始遞增，router 回 <b>ICMP Time Exceeded</b></li>
+    <li>Traceroute 開始出 <code>* * *</code>，由<b>最後一個有回應的 hop</b> 開始查</li>
+  </ol>
+</div>
+
+<h2>1. Ping</h2>
+<p>Ping 用 <b>ICMP</b>：source 送 <b>echo request</b>，destination 回 <b>echo reply</b>。收到 reply，證明<b>去程同回程</b>的 L3 都通。</p>
+<pre class="plain"><code>R1 ---------- R2 ---------- R3
+10.0.0.1                    10.1.0.1
+
+Echo request   SRC 10.0.0.1   DST 10.1.0.1   ----&gt;
+Echo reply     SRC 10.1.0.1   DST 10.0.0.1   &lt;----</code></pre>
+<div class="box exam"><span class="label">⭐ 考試重點：三種結果</span>
+<table>
+<tr><th>符號</th><th>意思</th><th>常見原因</th></tr>
+<tr><td><code>!!!!!</code></td><td>成功</td><td>—</td></tr>
+<tr><td><code>.!!!!</code></td><td>第一個 timeout，之後成功</td><td><b>正常</b>：第一個 packet 等 ARP</td></tr>
+<tr><td><code>.....</code></td><td>2 秒內冇 reply</td><td>冇 route、對方冇開機、回程有問題、firewall 靜靜丟咗</td></tr>
+<tr><td><code>UUUUU</code></td><td>Destination unreachable</td><td>中途 router 主動拒絕，例如被 <b>ACL</b> 擋</td></tr>
+</table>
+</div>
+<pre class="plain"><code>R1#<b>ping 10.1.0.1</b>
+Type escape sequence to abort.
+Sending 5, 100-byte ICMP Echos to 10.1.0.1, timeout is 2 seconds:
+.!!!!
+Success rate is 80 percent (4/5), round-trip min/avg/max = 68/322/1076 ms</code></pre>
+<p>Cisco default：送 <b>5</b> 個、每個 <b>100 bytes</b>、timeout <b>2 秒</b>。</p>
+<div class="box tip"><span class="label">💡 <code>.</code> 同 <code>U</code> 的分別</span><p><code>.</code> 係「冇人應」，<code>U</code> 係「有人話我知唔得」。見到 <code>U</code> 反而係好消息，因為有 router 明確拒絕，範圍即刻收窄。</p></div>
+
+<h2>2. Extended ping</h2>
+<p>情境：PC1（10.0.1.10）話連唔到 PC3（10.1.2.10）。</p>
+<pre class="plain"><code>PC1 ---- [R1] ---- [R2] ---- [R3] ---- [R4] ---- PC3
+10.0.1.0/24  10.0.0.0/24                    10.1.2.0/24
+             R1 = .1
+
+PC1&gt; <b>ping 10.1.2.10</b>         timeout, timeout, timeout ...
+R1#<b>ping 10.1.2.10</b>           !!!!!</code></pre>
+<p>點解由 R1 就得？因為 R1 自己發出的 packet，source 係<b>出口 interface 10.0.0.1</b>，而 R4 有 route 返 10.0.0.0/24。但 <b>R4 冇 route 返 10.0.1.0/24</b>，PC1 的 reply 就返唔到。</p>
+<p>用 extended ping 扮成 PC1 嗰邊發出：</p>
+<pre class="plain"><code>R1#<b>ping</b>
+Protocol [ip]:
+Target IP address: <b>10.1.2.10</b>
+Repeat count [5]:
+Datagram size [100]:
+Timeout in seconds [2]:
+Extended commands [n]: <b>y</b>
+Source address or interface: <b>10.0.1.1</b>
+...
+Packet sent with a source address of 10.0.1.1
+.....</code></pre>
+<p>今次失敗，即刻知道問題同 <b>source subnet 10.0.1.0/24</b> 有關，去 R4 檢查回程 route。一行寫法：<code>ping 10.1.2.10 source 10.0.1.1</code>。</p>
+<div class="box warn"><span class="label">⚠️ 常見錯誤</span><p>由 router ping 通就報「network 冇問題」。Router 的 source IP 同用戶唔同，回程 route 同 ACL 都可能唔同。測試用戶問題，就要用<b>用戶嗰邊的 source</b>。</p></div>
+
+<h2>3. Traceroute</h2>
+<p>利用 <b>TTL</b>：每過一部 router 減 1，去到 0 就丟棄，兼回一個 <b>ICMP Time Exceeded</b>，令 source 知道佢係邊部。</p>
+<pre class="plain"><code>TTL 1   R1 ----&gt; R2 (TTL 0) ----  "Time Exceeded" from 10.0.0.2
+TTL 2   R1 ----&gt; R2 ----&gt; R3 ---  reply from 10.1.0.1, done</code></pre>
+<pre class="plain"><code>R1#<b>traceroute 10.1.2.1</b>
+  1 10.0.0.2 20 msec 16 msec 16 msec
+  2 10.1.0.1 36 msec 40 msec 40 msec
+  3 10.1.1.1 60 msec 64 msec 60 msec
+
+R1#<b>traceroute 10.1.2.10</b>
+  1 10.0.0.2 28 msec 16 msec 16 msec
+  2 10.1.0.1 36 msec 36 msec 40 msec
+  3  *  *  *
+  4  *  *  *</code></pre>
+<p>第二個例子：去到 <b>10.1.0.1</b> 之後就冇回應，所以由嗰部 router（同佢下一跳）開始查。撳 <b>Ctrl-Shift-6</b> 停止。如果只係中間一個 hop 出 <code>* * *</code>，後面仲有回應，就只係嗰部 router 唔回覆，唔係斷咗。</p>
+<div class="box note"><span class="label">📝 用咩 protocol</span><p>Slide 用 ICMP echo 解釋。實際上 <b>Windows</b> 的 <code>tracert</code> 用 ICMP；<b>Cisco IOS 同 Linux</b> 的 <code>traceroute</code> default 送 <b>UDP</b>，回來的仍然係 ICMP。Firewall 只放行 ICMP 時，兩者結果可以唔同。</p></div>
+
+<h2>4. 每一層用咩工具</h2>
+<table>
+<tr><th>Layer</th><th>工具</th><th>睇乜</th></tr>
+<tr><td>1</td><td><code>show ip interface brief</code>、<code>show interfaces</code></td><td>up/down、error counters</td></tr>
+<tr><td>2</td><td><code>show arp</code>、<code>show mac address-table</code></td><td>有冇學到對方的 MAC</td></tr>
+<tr><td>3</td><td><code>ping</code>、<code>traceroute</code>、<code>show ip route</code></td><td>有冇 route、停喺邊</td></tr>
+<tr><td>4</td><td><code>telnet &lt;IP&gt; &lt;port&gt;</code></td><td>TCP port 有冇開</td></tr>
+<tr><td>DNS</td><td><code>nslookup</code>、<code>ping &lt;FQDN&gt;</code></td><td>名 resolve 唔 resolve 到</td></tr>
+</table>
+<h3>例題：由徵狀推理</h3>
+<table>
+<tr><th>結果</th><th>結論</th></tr>
+<tr><td>Ping default gateway 失敗</td><td>本地問題：線、VLAN、IP 設定</td></tr>
+<tr><td>Ping gateway 得，ping 遠端 IP 唔得</td><td>Routing 問題，用 traceroute</td></tr>
+<tr><td>Ping 遠端 IP 得，ping 佢個名唔得</td><td>DNS</td></tr>
+<tr><td>Ping 得，telnet 443 唔得</td><td>Service 冇開或者 port 被擋</td></tr>
+</table>
+
+<h2>5. 睇 packet capture</h2>
+<p><code>show</code> 話你知設備點諗；capture 話你知<b>線上真係發生過乜</b>。攞 capture 有三個方法：</p>
+<table>
+<tr><th>方法</th><th>點做</th></tr>
+<tr><td>Host 上面</td><td>Wireshark、<code>tcpdump</code></td></tr>
+<tr><td><b>SPAN</b>（Switched Port Analyzer）</td><td>Switch 將一個 port 的 traffic <b>複製</b>去另一個 port，插部 PC 行 Wireshark</td></tr>
+<tr><td><b>Embedded Packet Capture</b></td><td>IOS XE 自己捉，直接睇或者 export 做 .pcap</td></tr>
+</table>
+<pre class="plain"><code>SW1(config)#<b>monitor session 1 source interface g1/0/3 both</b>
+SW1(config)#<b>monitor session 1 destination interface g1/0/24</b>
+
+R1#<b>monitor capture CAP interface g0/0/1 both</b>
+R1#<b>monitor capture CAP match ipv4 any any</b>
+R1#<b>monitor capture CAP start</b>
+R1#<b>monitor capture CAP stop</b>
+R1#<b>show monitor capture CAP buffer brief</b>
+R1#<b>monitor capture CAP export tftp://10.0.0.100/cap.pcap</b></code></pre>
+<div class="box exam"><span class="label">⭐ 考試重點：見到乜 → 係乜</span>
+<table>
+<tr><th>Capture 入面</th><th>意思</th></tr>
+<tr><td><b>ARP request</b> 重複，冇 reply</td><td>對方唔喺呢個 segment：線、VLAN、IP 錯，或者關咗機</td></tr>
+<tr><td>SYN → SYN-ACK → ACK</td><td>TCP 通，去查 application</td></tr>
+<tr><td><b>SYN 重複</b>，冇回應</td><td>去程或者回程丟咗：routing，或者 firewall / ACL <b>靜靜丟棄</b></td></tr>
+<tr><td>SYN → <b>RST</b></td><td>被<b>拒絕</b>：通常係去到部機，但嗰個 <b>port 冇開</b>。中途的 firewall 都可以代佢回 RST</td></tr>
+<tr><td>ICMP destination unreachable</td><td>Router 冇 route，或者 ACL 擋咗（administratively prohibited）</td></tr>
+<tr><td>DHCP Discover 重複，冇 Offer</td><td>只知道收唔到回覆。可能去唔到 server（relay、VLAN），亦可能 server 收到但 pool 派晒，或者 Offer 返嚟時俾 DHCP snooping 丟咗。喺 server 嗰邊再睇（Section 23）</td></tr>
+<tr><td>DNS query 有，response 冇</td><td>只知道收唔到回覆。可能去唔到 server、server 冇開 DNS service，或者回程被擋。先 ping server，再試第二部 DNS server</td></tr>
+<tr><td>好多 TCP retransmission</td><td>掉 packet：塞車、duplex mismatch、線壞</td></tr>
+</table>
+</div>
+<h3>例題：係 routing 定 firewall？</h3>
+<pre class="plain"><code>No.  Time   Source      Destination  Info
+1    0.000  10.1.1.10   10.2.2.20    TCP 51544 &gt; 443 [SYN]
+2    1.002  10.1.1.10   10.2.2.20    TCP retransmission [SYN]
+3    3.005  10.1.1.10   10.2.2.20    TCP retransmission [SYN]
+4    8.100  10.1.1.10   10.2.2.20    ICMP echo request
+5    8.112  10.2.2.20   10.1.1.10    ICMP echo reply</code></pre>
+<p>Ping 有來有回，即係兩個方向的 <b>routing 都冇問題</b>。但 TCP 443 連 RST 都冇，即係有嘢<b>丟咗</b>佢：查沿路的 ACL 同 firewall，連 server 自己的 firewall。</p>
+<p>想知<b>當時</b>發生過乜，睇 <code>show logging</code>：有冇 interface up / down、OSPF neighbor 斷咗。讀法見 <a href="s34.html">Section 34</a>。</p>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. R1 ping 新設定的 R2，見到 <code>.!!!!</code>。要唔要排錯？</summary><p>唔使。第一個 packet 等 ARP 而 timeout，屬正常。</p></details>
+<details class="q"><summary>Q2. Router2 有兩個 interface：10.10.1.1（向 Router1）同 10.10.3.1（向 Router3）。佢 ping Router3 後面的 PC2，source IP 係邊個？</summary><p>10.10.3.1，即係出口 interface 的 IP。</p></details>
+<details class="q"><summary>Q3. Ping 結果係 <code>UUUUU</code>，最可能係乜？</summary><p>中途有 router 回覆 destination unreachable，常見係被 ACL 擋，或者嗰部 router 冇 route。</p></details>
+<details class="q"><summary>Q4. 用戶 ping 唔到 server，但佢的 default gateway router ping 到。點樣進一步證實？</summary><p>喺 router 用 extended ping，source 設為用戶 subnet 的 interface IP。如果失敗，就係回程冇 route 去用戶的 subnet，或者有 ACL。</p></details>
+<details class="q"><summary>Q5. Traceroute 顯示 hop 1 至 4 正常，hop 5 開始 <code>* * *</code>。由邊度開始查？</summary><p>Hop 4 嗰部 router：佢有冇 route 去目的地、佢去 hop 5 的 link 有冇問題；同時檢查 hop 5 有冇 route 返嚟。</p></details>
+<details class="q"><summary>Q6. Cisco IOS 的 traceroute default 用咩 protocol 送出？Windows 呢？</summary><p>IOS 用 UDP；Windows <code>tracert</code> 用 ICMP。</p></details>
+<details class="q"><summary>Q7. 點樣停止一個等緊 timeout 的 traceroute？</summary><p>Ctrl-Shift-6。</p></details>
+<details class="q"><summary>Q8. Capture 見到 client 送 SYN 去 server TCP 22，即刻收到 RST。Server 去唔去到？</summary><p>多數去到，只係 port 22 冇 service 聽緊（例如 SSH 未開）。但中途的 firewall 都可以代 server 回 RST。想肯定，就喺 server 嗰邊再 capture，睇下 SYN 有冇到。</p></details>
+<details class="q"><summary>Q9. 想用 laptop 捉低 server（接喺 g1/0/3）的 traffic，laptop 接喺 g1/0/24。Switch 要設乜？</summary><p>SPAN：<code>monitor session 1 source interface g1/0/3</code> 同 <code>monitor session 1 destination interface g1/0/24</code>。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li><code>!</code> 得、<code>.</code> 冇人應、<code>U</code> 有人拒絕</li>
+<li>Default：5 個、100 bytes、timeout 2 秒</li>
+<li><code>.!!!!</code> 正常（ARP）</li>
+<li>Router 發的 packet，source = 出口 interface</li>
+<li><code>ping x.x.x.x source y.y.y.y</code> 測回程</li>
+<li>Traceroute：TTL 遞增 + ICMP Time Exceeded；IOS 用 UDP、Windows 用 ICMP</li>
+<li><code>* * *</code> → 由最後有回應的 hop 開始查</li>
+<li>Ctrl-Shift-6 停止</li>
+<li>Gateway → 遠端 IP → FQDN → port，逐步 test</li>
+<li>Capture：SYN 冇回應 = 被丟；RST = 被拒絕，多數係 port 冇開；ARP 冇 reply = L1/L2</li>
+</ul></div>
+</main>
+</body>
+</html>

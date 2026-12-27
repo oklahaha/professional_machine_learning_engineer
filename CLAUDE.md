@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-`quiz-app/` (Next.js App Router + TypeScript + Tailwind) serves **three question sources** that
+`quiz-app/` (Next.js App Router + TypeScript + Tailwind) serves **four study sources** that
 share a build, a theme and a Docker image. `/` is a home page that picks one:
 
 - **PMLE** — `/pmle`: a responsive multiple-choice quiz for the **Google Professional Machine Learning
@@ -15,6 +15,10 @@ share a build, a theme and a Docker image. `/` is a home page that picks one:
   `/dsai/flashcards` — **Anki-style spaced repetition** built from `DSAI/*.csv`; `/dsai/quiz` —
   **multiple choice** built from `DSAI/*.json`; and `/dsai/notes` — **revision notes**, one page per
   lecture, built from `DSAI/revision-notes/*.html`. `/flashcards` 308-redirects to `/dsai/flashcards`.
+- **CCNA** — `/ccna` (a hub) with two modes for the **Cisco CCNA 200-301** exam, **version 2.0** (from
+  3 February 2027): `/ccna/flashcards`, mostly from an Anki deck, and `/ccna/notes`, an exam guide and one
+  page per course section. They are the DSAI flashcards and notes with other data — see "CCNA" below. **There is no quiz yet**: it waits for
+  the exam dump, and the UI deliberately shows no placeholder for it.
 
 PMLE and AIF-C01 share the whole quiz UI (see below) but no data and no localStorage key.
 PMLE and DSAI share no data, no localStorage key and no components beyond `ModeSwitch` and `Tile`. A
@@ -37,6 +41,8 @@ npm run extract:aif   # re-extract the AIF-C01 bank from its PDF (guarded; needs
 npm run cards      # rebuild data/cards.json from DSAI/*.csv (safe to re-run)
 npm run mcq        # rebuild data/dsai-questions.json from DSAI/*.json (safe to re-run; validates)
 npm run notes      # rebuild data/notes.json from DSAI/revision-notes/*.html (safe to re-run; validates)
+npm run cards:ccna # rebuild data/ccna-cards.json and public/ccna-cards/ from the Anki .apkg and v2-cards.json (safe to re-run)
+npm run notes:ccna # rebuild data/ccna-notes.json from Cisco-CCNA-200-301/revision-notes/*.html (same builder)
 npm run validate:cards  # structural integrity check of data/cards.json
 npm test           # unit tests (node:test; Node strips the TS, no test deps)
 ```
@@ -223,7 +229,9 @@ and the `ModeSwitch` pill.
 - **Data.** `scripts/build-cards.mjs` (zero-dep) reads every `*.csv` in `DSAI/` — two columns,
   Front,Back, **no header and no tags** (both still accepted if present; a `COURSE::UNIT::topic` tag
   overrides the file name) — and writes `quiz-app/data/cards.json` — **1,813 cards**, 4 courses,
-  42 units. `topic` is `""` and `tag` is `COURSE::UNIT` for tagless rows. Unlike `npm run extract`, it is **safe to re-run**: the CSVs are the source of truth and
+  42 units. `topic` is `""` and `tag` is `COURSE::UNIT` for tagless rows. Any other third column stops the
+  build: it is a comma without quotes that cut a question or answer in two. Unlike `npm run extract`, it is
+  **safe to re-run**: the CSVs are the source of truth and
   nothing in `cards.json` is hand-edited. Courses and units in `lib/cards.ts` are derived from the data,
   never hardcoded, which is the whole reason a new CSV needs no code change.
 - **Card ids are content hashes, not row numbers** — this is the load-bearing decision. SRS state lives
@@ -322,7 +330,9 @@ and the `ModeSwitch` pill.
   the numbered contents, which only matches bare `<h2>`), a table whose corner cell is empty gets
   `<th scope="row">` row labels, and any empty `<th>` becomes `<td>`. Only header cells holding
   nothing but a formula still fail axe `empty-table-header` — a checker limit: KaTeX's MathML is read.
-- **Server-only.** `lib/notes.ts` imports the ~800 KB bank; only the server pages may import it.
+- **Server-only.** `lib/notes.ts` imports both notes banks (DSAI's and CCNA's, 2.4 MB); only
+  server code may import it. The pages are thin wrappers over `NotesIndex` and `NotePage`, which take a
+  `NoteSource`.
   Every lecture is prerendered (`generateStaticParams`, `dynamicParams = false`), and math
   (`$$…$$`, `\(…\)` — a lone `$` is prose) is typeset by KaTeX at build time via `renderMath`
   (`lib/notes-math.ts`), skipping `<pre>`/`<code>`. No KaTeX CDN, no auto-render script.
@@ -343,6 +353,62 @@ and the `ModeSwitch` pill.
   stale `dsai-notes-v1` key in a browser is simply never read.
 - Callout colours keep the app's meanings: exam = amber, common mistake (`box warn`) = rose, tip =
   iris, cross-course link = cyan. Green never appears in a callout.
+
+## CCNA (`/ccna`)
+
+- **The DSAI screens, two decks.** `FlashcardApp` takes a `bank` (`CardBank` in `lib/cards.ts`: cards,
+  storage key, names, what its two levels are called, which courses start picked); `DsaiCardsApp` and `CcnaCardsApp` are the thin
+  client modules that own a deck's JSON, so neither route ships the other's. `NotesIndex` and `NotePage`
+  take a `NoteSource` the same way. A change to any of those, `Flashcard` or `DeckPanel` changes both
+  subjects. Storage key `ccna-cards-srs-v1`.
+- **Source material is untracked.** `Cisco-CCNA-200-301/` holds Flackbox's slides and Anki deck, which are
+  not ours to redistribute; `.gitignore` lets through only `revision-notes/` and `v2-cards.json`. The
+  `PDF/` folder in it is a second, older course: its OSPFv3 and wireless slides fed the notes. The card
+  pictures are slides as well, so `quiz-app/public/ccna-cards/` is ignored too: a build from git shows each
+  picture's alt text instead (`Picture` in `Flashcard.tsx`). A Docker image built where the pictures are does
+  contain them, so do not push one to a public registry.
+- **Cards.** `scripts/extract-ccna-cards.mjs` (zero-dep: `unzip`, plus Node's own zstd and `node:sqlite`,
+  so it needs a recent Node) writes **899 cards**: the deck's 814, and 85 written here for topics v2.0
+  added, which the deck lacks. Those live in `Cisco-CCNA-200-301/v2-cards.json` (hand-edited; section,
+  front, back) and carry the topic "added for v2.0" in the card's header. A test compares them with the
+  built bank, so an edit there without `npm run cards:ccna` fails.
+- **Filing.** `course` is the exam domain (`3.0 IP Routing`), `unit` the course section (`25_…`). The deck
+  names no domain: the `SECTIONS` table in the script assigns one to each section, by judgment, and `MOVED`
+  the cards that differ. 130 cards on topics outside the v2.0 list (QoS, PAgP, RIP and EIGRP, WAN links, cloud
+  models, REST and JSON…) are in **`Extra (not in v2.0)`**, which is off until picked: `CcnaCardsApp`
+  passes the five domains as `start`, and an empty filter means those (`orStart` in `lib/deck.ts`), on a
+  first visit, after Clear and after switching off the last domain.
+- **Card ids are `<Anki note id>-<cloze number>`**, and for the added cards a hash of the front alone, so
+  moving a card to another section or domain keeps its history. `npm run validate:cards` is DSAI-only; the
+  CCNA bank is checked by `lib/ccna-cards.test.ts`.
+- **The question side shows "Section 25", not the section's title** (`unitTitle` in `lib/deck.ts`): the
+  title is often the answer. The answer side shows it in full.
+- **The wording is the deck's own.** Do not correct it in the JSON (a rebuild would undo it). Five cards
+  are doubtful: GETVPN "transport mode", a hub on Rapid PVST+ taking "15 seconds", solicited-node
+  multicast reaching "all hosts", asymmetric encryption working "vice versa" (a private key signs, it
+  does not encrypt), and PVST+ being "the default on Cisco switches" (Rapid PVST+ on current ones). The
+  notes say so where it matters.
+- **Pictures.** 87 cards have one, in `public/ccna-cards/` (not in git). A label the card hides is a
+  `Mask`, placed in percent of the picture; `ask` marks the one being asked for. The front's `alt` text
+  must describe the picture **without naming the hidden label**. In the script, `REDRAWN` replaces four
+  masks that were drawn for an older picture and left the answers showing, and `REPEATED` covers labels a
+  picture prints a second time. A picture that shrinks too far to read also shows its alt text
+  underneath: over 480px wide on a phone, over 900px on a desktop.
+- **Notes.** 38 hand-written pages in `Cisco-CCNA-200-301/revision-notes/`: `guide.html`, which maps the 29
+  exam topics to pages and sorts first, and `sNN.html` per section, in the DSAI template and through the
+  same builder, which files a page by its crumb (`3.0 IP Routing › Section 20`). Written in Traditional
+  Chinese with English terms and commands; a mistake in the slides is corrected openly in a `box note`.
+  The meta line lists the page's v2.0 topic numbers; a test fails if a topic is on no page, or if the guide
+  does not link every page that claims it. Parts the v2.0 list leaves out are named in one line under the
+  overview ("v2.0 冇列出"), not deleted: Cisco says related topics may still appear. Their boxes are marked
+  📘 課程重點; ⭐ 考試重點 is for listed topics only, and so are the Top-5 and the ⭐ cheat sheet.
+  Checked against Cisco's documentation on 2026-12-27, sources and gaps in `quiz-app/REVIEW-CCNA.md`.
+- **Device output, commands and ASCII diagrams go in `<pre class="plain"><code>`.** The highlighter colours
+  only a bare `<pre><code>` and would read `R1#show …` as a Python comment; a test fails if a prompt lands
+  in a coloured block. Diagrams are plain ASCII, since the monospace font has no CJK, and fit the desktop
+  column at 69 characters (64 inside a box).
+- **The quiz.** `PracticeApp` already takes a `bank` (see AIF-C01). When the dump arrives, add its JSON, a
+  `/ccna/quiz` route, a `ModeSwitch` entry and a tile on the hub.
 
 ## Working notes
 

@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 4</title></head>
+<body>
+<span class="crumb">2.0 Switching and Network Access › Section 4</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 4 · Topic 2.4 · Source: 04-02 至 04-05 (22 slides)</p>
+<h1>The IOS Operating System：連入設備同操作 CLI</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>分清 IOS、IOS-XE、IOS-XR、NX-OS 用喺邊類設備</li>
+    <li>知道幾時用 console、SSH、Telnet，同 in-band / out-of-band management 的分別</li>
+    <li>睇 prompt 就知自己喺邊個 mode，識得上落各級 mode</li>
+    <li>用 <code>?</code>、縮寫、快捷鍵同 pipe 快速搵到要睇的 output</li>
+    <li>分清 IOS image、startup-config、running-config 各自放喺邊，識儲存同清除設定</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li>Prompt：<code>&gt;</code> User EXEC、<code>#</code> Privileged EXEC、<code>(config)#</code> Global、<code>(config-if)#</code> Interface</li>
+    <li><code>exit</code> 退一級；<code>end</code>（或 Ctrl-Z）由任何 config mode 直接返 Privileged EXEC</li>
+    <li>IOS image 喺 <b>Flash</b>、startup-config 喺 <b>NVRAM</b>、running-config 喺 <b>RAM</b></li>
+    <li>指令即時生效，但未 <code>copy running-config startup-config</code> 就 reload，會冇晒</li>
+    <li>新設備冇 IP，第一次一定要用 <b>console</b>；日常管理用 <b>SSH</b>，唔好用 Telnet（明文）</li>
+  </ol>
+</div>
+
+<h2>1. Cisco 有邊幾種 OS</h2>
+<table>
+<tr><th>OS</th><th>用喺邊度</th></tr>
+<tr><td><b>IOS</b></td><td>大部分 enterprise router 同 switch。Cisco 1984 年由 router 起家</td></tr>
+<tr><td><b>IOS-XE</b></td><td>Slide 講 ASR1000 系列；今日的 Catalyst 9000 switch 同 ISR 4000 router 都係行 IOS-XE</td></tr>
+<tr><td><b>IOS-XR</b></td><td>Service provider router：NCS、CRS、ASR9000、XR12000</td></tr>
+<tr><td><b>NX-OS</b></td><td>Data center switch：Nexus、MDS</td></tr>
+<tr><td><b>CatOS</b></td><td>最早的 Catalyst switch（1993 年收購 Crescendo 得來），<b>已淘汰</b></td></tr>
+</table>
+<p>四種現役 OS 的 CLI 好似，識 IOS 就識到大部分基本操作。最大分別係 IOS-XR：改完設定要打 <code>commit</code> 先生效。</p>
+
+<h2>2. 點樣連入設備</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：Console、SSH、Telnet</span>
+<table>
+<tr><th></th><th>Console</th><th>SSH</th><th>Telnet</th></tr>
+<tr><td>點連</td><td>用線直接插落設備</td><td>經 network 連去 management IP</td><td>經 network 連去 management IP</td></tr>
+<tr><td>需要設備有 IP？</td><td><b>唔需要</b></td><td>需要</td><td>需要</td></tr>
+<tr><td>加密？</td><td>—</td><td><b>有</b></td><td><b>冇，密碼都係明文</b></td></tr>
+<tr><td>Port</td><td>—</td><td>TCP 22</td><td>TCP 23</td></tr>
+<tr><td>幾時用</td><td>第一次設定、IP 連唔到、睇開機過程</td><td>日常管理</td><td>避免使用</td></tr>
+</table>
+</div>
+<h3>2.1 點解一定要有 console</h3>
+<p>Cisco 設備出廠通常<b>冇 default IP address</b>，未設定 IP 就冇得 SSH，所以第一次要插 console 線。另外兩個情況都要靠佢：IP 設定錯咗連唔返入去；或者想睇 <b>bootup process</b>，因為要開完機 IP 先會生效，SSH 睇唔到開機過程。</p>
+<ul>
+<li>傳統 console 線：<b>DB9（電腦）去 RJ45（設備）</b>，又叫 <b>rollover cable</b></li>
+<li>較新設備：<b>USB 去 Mini-USB</b></li>
+<li>用 PuTTY 之類的 terminal program 開 serial 連線，Cisco default 係 <b>9600 baud、8 data bits、no parity、1 stop bit</b></li>
+</ul>
+<h3>2.2 In-band 同 out-of-band management</h3>
+<pre class="plain"><code>In band:      Admin PC ---- [ Production network ] ---- Router
+              same links as the users' traffic
+
+Out of band:  Admin PC ---- [ Management network ] ---- Router
+              separate links, used only for management</code></pre>
+<p><b>In-band</b>：管理流量同用戶流量行同一個 network，平啲，但 production network 一斷，你都連唔到設備去修。<b>Out-of-band</b>：另起一個獨立的 management network，貴啲，但 production 出事時仍然入得到。</p>
+<div class="box tip"><span class="label">💡 企業點樣管登入</span><p>設備多的公司唔會逐部開 local account，而係接去中央 <b>AAA server</b>（Authentication、Authorization、Accounting）。詳見 <a href="s33.html">Section 33</a>。</p></div>
+
+<h2>3. IOS command modes</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：睇 prompt 認 mode</span>
+<table>
+<tr><th>Prompt</th><th>Mode</th><th>點入</th><th>做到乜</th></tr>
+<tr><td><code>Router&gt;</code></td><td><b>User EXEC</b></td><td>登入後的第一個 mode</td><td>好有限的查看指令</td></tr>
+<tr><td><code>Router#</code></td><td><b>Privileged EXEC</b>（"enable mode"）</td><td><code>enable</code></td><td>全部 <code>show</code>、<code>debug</code>、<code>copy</code>、<code>reload</code></td></tr>
+<tr><td><code>Router(config)#</code></td><td><b>Global Configuration</b></td><td><code>configure terminal</code></td><td>改影響成部設備的設定</td></tr>
+<tr><td><code>Router(config-if)#</code></td><td><b>Interface Configuration</b></td><td><code>interface &lt;name&gt;</code></td><td>改某一個 interface</td></tr>
+</table>
+</div>
+<pre class="plain"><code>Router&gt;<b>enable</b>
+Router#<b>configure terminal</b>
+Router(config)#<b>interface GigabitEthernet0/0</b>
+Router(config-if)#<b>exit</b>
+Router(config)#<b>interface GigabitEthernet0/1</b>
+Router(config-if)#<b>end</b>
+Router#<b>disable</b>
+Router&gt;</code></pre>
+<ul>
+<li><code>exit</code>：退<b>一級</b></li>
+<li><code>end</code>：由任何 config mode 直接返 <b>Privileged EXEC</b></li>
+<li>由 interface mode 可以直接打第二個 <code>interface</code> 指令跳過去，唔使先 <code>exit</code></li>
+</ul>
+<div class="box warn"><span class="label">⚠️ 常見錯誤</span><p>喺 <code>(config)#</code> 打 <code>show ip route</code> 會出 <code>% Invalid input detected</code>，因為 <code>show</code> 屬於 EXEC mode。加個 <code>do</code> 就得：<code>do show ip route</code>。</p></div>
+
+<h2>4. CLI 操作技巧</h2>
+<h3>4.1 縮寫同 help</h3>
+<p>指令可以縮寫，條件係<b>只得一個可能</b>。<code>en</code> 等於 <code>enable</code>，但 <code>e</code> 唔得，因為仲有 <code>exit</code>、<code>erase</code> 等。</p>
+<table>
+<tr><th>打法</th><th>顯示</th></tr>
+<tr><td><code>sh?</code>（冇空格）</td><td>所有以 <b>sh</b> 開頭的指令</td></tr>
+<tr><td><code>show ?</code>（有空格）</td><td><code>show</code> 後面可以接的所有 keyword</td></tr>
+<tr><td><code>show ip ?</code></td><td><code>show ip</code> 後面可以接的所有 keyword</td></tr>
+</table>
+<p>三種常見 error message：</p>
+<table>
+<tr><th>Message</th><th>意思</th></tr>
+<tr><td><code>% Ambiguous command</code></td><td>縮得太短，有多過一個可能</td></tr>
+<tr><td><code>% Incomplete command</code></td><td>指令未打完，後面仲要 keyword 或者值</td></tr>
+<tr><td><code>% Invalid input detected at '^' marker</code></td><td><code>^</code> 指住的位置打錯，或者喺錯 mode</td></tr>
+</table>
+<h3>4.2 快捷鍵</h3>
+<table>
+<tr><th>按鍵</th><th>作用</th></tr>
+<tr><td>Ctrl-A</td><td>游標去行首</td></tr>
+<tr><td>Ctrl-U</td><td>刪走游標左邊的全部；游標喺行尾，即係刪成行</td></tr>
+<tr><td>上 / 下箭咀</td><td>同一 mode 之前打過的指令</td></tr>
+<tr><td>Tab</td><td>補全指令</td></tr>
+<tr><td>Enter / Spacebar</td><td><code>--More--</code> 時，落一行 / 落一頁</td></tr>
+<tr><td>Ctrl-C</td><td>停止 output，返去 prompt</td></tr>
+</table>
+<h3>4.3 用 pipe 過濾 output</h3>
+<pre class="plain"><code>Router#<b>show running-config interface FastEthernet0/0</b>
+Router#<b>show running-config | begin FastEthernet0/0</b>
+Router#<b>show running-config | include FastEthernet0/0</b>
+Router#<b>show running-config | exclude FastEthernet0/0</b>
+Router#<b>show running-config | section interface</b></code></pre>
+<table>
+<tr><th>Filter</th><th>顯示</th></tr>
+<tr><td><code>begin</code></td><td>由第一個符合的行開始，到尾</td></tr>
+<tr><td><code>include</code></td><td>只有符合的<b>行</b></td></tr>
+<tr><td><code>exclude</code></td><td>除咗符合的行之外全部</td></tr>
+<tr><td><code>section</code></td><td>符合的<b>整段</b>，連埋下面縮排的設定</td></tr>
+</table>
+<div class="box warn"><span class="label">⚠️ include 同 section</span><p><code>| include interface</code> 淨係列出 interface 名，冇下面的 IP address。想連設定一齊睇，要用 <code>| section interface</code>。另外 filter <b>分大細楷</b>：<code>include fastethernet</code> 搵唔到 <code>FastEthernet</code>。</p></div>
+
+<h2>5. 設定放喺邊、點樣儲存</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：三樣嘢、三個位置</span>
+<table>
+<tr><th>內容</th><th>位置</th><th>熄機後</th></tr>
+<tr><td>IOS system image</td><td><b>Flash</b></td><td>仍在</td></tr>
+<tr><td>Startup configuration</td><td><b>NVRAM</b></td><td>仍在</td></tr>
+<tr><td>Running configuration</td><td><b>RAM</b></td><td><b>消失</b></td></tr>
+</table>
+</div>
+<pre class="plain"><code>        boot: startup-config is loaded into RAM
+NVRAM  ------------------------------------------&gt;  RAM
+startup-config                            running-config
+       &lt;------------------------------------------
+        copy running-config startup-config</code></pre>
+<ul>
+<li>你打的指令<b>即時生效</b>，改的係 running-config</li>
+<li>想重開機之後仲喺度：<code>copy running-config startup-config</code>（舊寫法 <code>write memory</code> 或 <code>wr</code>）</li>
+<li>Factory reset：<code>write erase</code> 或 <code>erase startup-config</code>，之後 <code>reload</code></li>
+</ul>
+<div class="box tip"><span class="label">💡 例題：改錯咗設定，仲未 save</span><p>你遙距改 interface IP，改完即刻斷線。因為冇 save 過，只要叫人喺現場熄機再開，router 就會由 NVRAM 載入舊的 startup-config，恢復正常。所以大改動時，<b>確認冇事先好 save</b>。</p></div>
+<div class="box link"><span class="label">🔗 跨章連繫</span><p>開機次序、password recovery、備份同升級 IOS 喺 <a href="s15.html">Section 15</a>；設定 SSH 同密碼喺 <a href="s33.html">Section 33</a>。</p></div>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 一部全新 router 啱啱拆箱，點解唔可以直接 SSH 入去？</summary><p>佢未有 IP address，亦未設定 SSH。要先用 console 線做初始設定。</p></details>
+<details class="q"><summary>Q2. 你而家喺 <code>Router(config-if)#</code>。打 <code>exit</code> 同打 <code>end</code> 分別去到邊？</summary><p><code>exit</code> 返 <code>Router(config)#</code>；<code>end</code> 直接返 <code>Router#</code>。</p></details>
+<details class="q"><summary>Q3. <code>sh?</code> 同 <code>sh ?</code> 有咩分別？</summary><p>冇空格：列出所有以 sh 開頭的指令。有空格：將 <code>sh</code> 當係 <code>show</code>，列出後面可以接的 keyword。</p></details>
+<details class="q"><summary>Q4. 你改完設定，用咗兩日都冇事，但停電之後全部冇晒。點解？</summary><p>改動只喺 running-config（RAM）。冇用 <code>copy running-config startup-config</code> 存入 NVRAM，斷電後 router 載入返舊的 startup-config。</p></details>
+<details class="q"><summary>Q5. 想喺 running-config 入面睇晒所有 interface 連埋佢哋的設定，用邊個 filter？</summary><p><code>show running-config | section interface</code>。用 <code>include</code> 只會見到有 "interface" 字眼的行。</p></details>
+<details class="q"><summary>Q6. Production network 全面癱瘓，但工程師仍然可以遙距登入 router。佢哋用緊邊種 management？</summary><p>Out-of-band management，管理流量行獨立的 network。</p></details>
+<details class="q"><summary>Q7. Nexus switch 行咩 OS？ASR9000 呢？</summary><p>Nexus 行 NX-OS；ASR9000 行 IOS-XR。</p></details>
+<details class="q"><summary>Q8. 點解 SSH 睇唔到 router 的開機過程？</summary><p>SSH 要 IP 生效先連到，而 IP 要開完機先生效。Console 係直接的 serial 連線，由通電一刻就有 output。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li><code>&gt;</code> User、<code>#</code> Privileged、<code>(config)#</code> Global、<code>(config-if)#</code> Interface</li>
+<li><code>enable</code> → <code>configure terminal</code> → <code>interface x</code>；<code>exit</code> 退一級，<code>end</code> 返 <code>#</code></li>
+<li>Flash = IOS image；NVRAM = startup-config；RAM = running-config</li>
+<li>儲存：<code>copy run start</code>；清除：<code>erase startup-config</code> + <code>reload</code></li>
+<li>Console：冇 IP 都得、睇到開機、rollover cable（DB9 去 RJ45）、9600 8N1</li>
+<li>SSH TCP 22 加密；Telnet TCP 23 明文</li>
+<li>Out-of-band = 獨立 management network</li>
+<li><code>begin</code> 由此開始、<code>include</code> 只要呢啲行、<code>exclude</code> 唔要呢啲行、<code>section</code> 成段</li>
+<li>Ctrl-A 行首、Ctrl-U 刪走游標左邊、Ctrl-C 停、Space 落一頁</li>
+<li>IOS-XR = service provider；NX-OS = data center</li>
+</ul></div>
+</main>
+</body>
+</html>

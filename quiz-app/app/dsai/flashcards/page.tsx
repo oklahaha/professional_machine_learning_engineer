@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import FlashcardApp from "@/components/FlashcardApp";
+import DsaiCardsApp from "@/components/DsaiCardsApp";
 
 export const metadata: Metadata = {
   title: "DSAI Flashcards",
@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <FlashcardApp />;
+  return <DsaiCardsApp />;
 }

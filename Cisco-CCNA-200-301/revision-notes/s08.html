@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 8</title></head>
+<body>
+<span class="crumb">1.0 Network Infrastructure and Connectivity › Section 8</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 8 · Topic 1.3 · Source: 08-02 至 08-14 (77 slides) ＋ Cisco 文件</p>
+<h1>Subnetting：CIDR、Magic Number 同 VLSM</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>解釋 CIDR 解決咗 classful addressing 的咩問題，同 route summarisation 的好處</li>
+    <li>由 prefix 計到 subnet 數目同每個 subnet 的 host 數目</li>
+    <li>一分鐘內由任何 IP + mask 搵到 network address、broadcast address、可用 host 範圍</li>
+    <li>由「要幾多 subnets / hosts」倒推應該用邊個 mask</li>
+    <li>用 VLSM 將一段地址分俾唔同大細的部門</li>
+    <li>見到 host 唔通，由 IP、mask、gateway 捉到錯處</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li>Subnets = \( 2^{\text{borrowed bits}} \)；hosts = \( 2^{\text{host bits}} - 2 \)</li>
+    <li>Magic number = <b>256 − mask 喺嗰個 octet 的值</b>，network address 就係佢的倍數</li>
+    <li>Broadcast = 下一個 network address 減 1</li>
+    <li>Router 之間的 point-to-point link 用 <b>/30</b>（題目指明先用 /31）</li>
+    <li>VLSM：由<b>最大</b>的 subnet 開始分，由地址範圍的開頭派起</li>
+  </ol>
+</div>
+
+<h2>1. CIDR：點解要打破 class 的界線</h2>
+<p>Classful 年代，有 300 部 host 的公司一個 Class C（254）唔夠，就要攞成個 Class B（65,534），浪費超過 99%。<b>CIDR（Classless Inter-Domain Routing）</b>1993 年推出，取消咗 /8、/16、/24 的固定界線，prefix 可以係任何長度，派地址就貼近真正需要。</p>
+<h3>Route summarisation</h3>
+<p>另一個好處係可以將一大堆相連的 networks，用一條 <b>summary route</b> 向外宣布：</p>
+<pre class="plain"><code>ISP A                              ISP B
+175.10.0.0/24 ... 175.10.255.0/24  175.11.0.0/24 ... 175.11.255.0/24
+      advertises 175.10.0.0/16 ----&gt;
+                               &lt;---- advertises 175.11.0.0/16</code></pre>
+<ul>
+<li>ISP A 的 routing table 只需<b>一條</b> route，唔使 256 條，慳 memory</li>
+<li>ISP B 入面斷咗一條線，summary route <b>唔變</b>，ISP A 唔使重新計，慳 CPU，問題亦唔會擴散</li>
+</ul>
+<p>前提係地址要<b>連續（contiguous）</b>。如果 10.1.3.0/24 放咗喺 Region A，10.0.3.0/24 放咗喺 Region B，兩邊就冇辦法乾淨咁 summarise。所以分地址時要按地區規劃。</p>
+
+<h2>2. 兩條公式</h2>
+<p>Subnetting 就係向 host portion <b>借 bits</b>，加落 network portion。條線向右移得越多，subnet 越多，每個 subnet 的 host 越少。</p>
+<div class="box exam"><span class="label">⭐ 考試重點</span>
+<div class="formula">$$ \text{subnets} = 2^{\,\text{borrowed bits}} \qquad \text{hosts per subnet} = 2^{\,\text{host bits}} - 2 $$</div>
+<p>Borrowed bits = 新 prefix 減 class 的 default prefix。Host bits = 32 減 prefix。減 2 係扣走 network address 同 broadcast address。</p>
+</div>
+<table>
+<tr><th>例子</th><th>借幾多 bits</th><th>Subnets</th><th>Host bits</th><th>Hosts</th></tr>
+<tr><td>Class C 用 /28</td><td>28 − 24 = 4</td><td>16</td><td>4</td><td>14</td></tr>
+<tr><td>Class B 用 /28</td><td>28 − 16 = 12</td><td>4,096</td><td>4</td><td>14</td></tr>
+<tr><td>Class B 用 /29</td><td>29 − 16 = 13</td><td>8,192</td><td>3</td><td>6</td></tr>
+<tr><td>Class A 用 /28</td><td>28 − 8 = 20</td><td>1,048,576</td><td>4</td><td>14</td></tr>
+<tr><td>Class A 用 /19</td><td>19 − 8 = 11</td><td>2,048</td><td>13</td><td>8,190</td></tr>
+</table>
+<p>留意：<b>host 數目只睇 prefix</b>，同邊個 class 無關；<b>subnet 數目先要睇由邊度開始借</b>。</p>
+<h3>第四個 octet 的 mask 一覽</h3>
+<table>
+<tr><th>Prefix</th><th>Mask</th><th>Block size</th><th>一個 /24 切到幾多個</th><th>Hosts</th></tr>
+<tr><td>/25</td><td>255.255.255.128</td><td>128</td><td>2</td><td>126</td></tr>
+<tr><td>/26</td><td>255.255.255.192</td><td>64</td><td>4</td><td>62</td></tr>
+<tr><td>/27</td><td>255.255.255.224</td><td>32</td><td>8</td><td>30</td></tr>
+<tr><td>/28</td><td>255.255.255.240</td><td>16</td><td>16</td><td>14</td></tr>
+<tr><td>/29</td><td>255.255.255.248</td><td>8</td><td>32</td><td>6</td></tr>
+<tr><td>/30</td><td>255.255.255.252</td><td>4</td><td>64</td><td>2</td></tr>
+<tr><td>/31</td><td>255.255.255.254</td><td>2</td><td>128</td><td>2（特例）</td></tr>
+</table>
+<div class="box note"><span class="label">📝 /31 同 ip subnet-zero</span>
+<p><b>/31</b> 只剩 1 個 host bit，冇 network 同 broadcast address，照規則唔合法，但 Cisco router 支援用喺 <b>point-to-point link</b>，慳地址。考試要 2 部 host 的 subnet，<b>用 /30</b>，除非題目指明 /31。</p>
+<p>舊標準唔准用全 0 同全 1 的 subnet，所以以前 subnet 數目都要減 2。<code>ip subnet-zero</code> 取消咗呢個限制，而且係 <b>default 開啟</b>，所以今日<b>唔使</b>減。</p></div>
+
+<h2>3. 由 IP + mask 搵 subnet：四步法</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：Magic number method</span>
+<ol>
+<li><b>搵 octet</b>：mask 入面唔係 255 又唔係 0 的嗰個。/9–/16 係第二、/17–/24 係第三、/25–/32 係第四</li>
+<li><b>Block size = 256 − 嗰個 octet 的 mask 值</b></li>
+<li><b>Network address</b>：最接近而又唔大過 IP 嗰個 octet 的 block 倍數，後面的 octet 全部 0</li>
+<li><b>Broadcast</b> = 下一個 network address 減 1；<b>hosts</b> = network + 1 至 broadcast − 1</li>
+</ol>
+</div>
+<h3>例 1（第四個 octet）：198.22.45.173/26</h3>
+<pre class="plain"><code>Mask   255.255.255.192      block = 256 - 192 = 64
+Multiples of 64:  0   64   128   192
+173 is between 128 and 192
+
+Network     198.22.45.128
+Next        198.22.45.192
+Broadcast   198.22.45.191
+Hosts       198.22.45.129 - 198.22.45.190</code></pre>
+<h3>例 2（第三個 octet）：60.15.10.75/19</h3>
+<pre class="plain"><code>Mask   255.255.224.0        block = 256 - 224 = 32
+Multiples of 32 in octet 3:  0   32   64 ...
+10 is between 0 and 32
+
+Network     60.15.0.0
+Next        60.15.32.0
+Broadcast   60.15.31.255
+Hosts       60.15.0.1 - 60.15.31.254</code></pre>
+<h3>例 3（第三個 octet，block 好細）：172.19.216.50/23</h3>
+<pre class="plain"><code>Mask   255.255.254.0        block = 256 - 254 = 2
+Multiples of 2 in octet 3:  ... 214   216   218 ...
+
+Network     172.19.216.0
+Next        172.19.218.0
+Broadcast   172.19.217.255
+Hosts       172.19.216.1 - 172.19.217.254</code></pre>
+<div class="box warn"><span class="label">⚠️ 常見錯誤：broadcast 的尾 octet</span><p>喺第三個 octet subnet 時，broadcast 的第四個 octet 係 <b>255</b>，唔係 0。例 3 的 broadcast 係 172.19.217.<b>255</b>。而 172.19.217.0 同 172.19.216.255 睇落似 network / broadcast，其實係<b>可以派俾 host 的正常地址</b>。</p></div>
+<h3>更多例子，自己計一次先睇</h3>
+<table>
+<tr><th>IP</th><th>Block</th><th>Network</th><th>Broadcast</th><th>Hosts</th></tr>
+<tr><td>135.15.10.138/29</td><td>8</td><td>135.15.10.136</td><td>135.15.10.143</td><td>.137 – .142</td></tr>
+<tr><td>60.15.10.75/28</td><td>16</td><td>60.15.10.64</td><td>60.15.10.79</td><td>.65 – .78</td></tr>
+<tr><td>172.19.216.50/28</td><td>16</td><td>172.19.216.48</td><td>172.19.216.63</td><td>.49 – .62</td></tr>
+<tr><td>172.80.250.148/19</td><td>32（第三）</td><td>172.80.224.0</td><td>172.80.255.255</td><td>172.80.224.1 – 172.80.255.254</td></tr>
+<tr><td>10.64.250.14/10</td><td>64（第二）</td><td>10.64.0.0</td><td>10.127.255.255</td><td>10.64.0.1 – 10.127.255.254</td></tr>
+</table>
+
+<h2>4. 由需求倒推 mask</h2>
+<h3>問 subnets：「將 134.65.0.0 分成最少六個 networks」</h3>
+<p>Class B，default /16。\( 2^2 = 4 \) 唔夠，\( 2^3 = 8 \) 夠，所以借 3 bits：<b>/19，255.255.224.0</b>。Network address 係 134.65.0.0、134.65.32.0、134.65.64.0…，每個有 \( 2^{13} - 2 = 8{,}190 \) 部 hosts。</p>
+<h3>問 hosts：「每個 subnet 要容納 7 部 hosts」</h3>
+<p>3 個 host bits 得 \( 2^3 - 2 = 6 \)，<b>唔夠</b>。4 個 host bits 得 14，所以用 <b>/28</b>。</p>
+<div class="box warn"><span class="label">⚠️ 常見錯誤</span><p>見到 7 或 8 部 host 就揀 /29，因為諗住 \( 2^3 = 8 \)。唔好唔記得減 2，亦唔好唔記得 <b>router interface 都要佔一個地址</b>：13 部 PC 加 router 就係 14 部 hosts。</p></div>
+
+<h2>5. VLSM：唔同大細的 subnet</h2>
+<p>早期 routing protocol 只支援 <b>FLSM（Fixed Length Subnet Masking）</b>，所有 subnet 要一樣大。今日的都支援 <b>VLSM（Variable Length Subnet Masking）</b>，按每個部門的 host 數目揀大細。</p>
+<div class="box exam"><span class="label">⭐ 考試重點：設計步驟</span>
+<ol>
+<li>列出每個 segment 要幾多 hosts，記得計埋 router interface 同 router 之間的 link</li>
+<li>由<b>最大</b>的開始，揀啱啱夠的 mask</li>
+<li>由地址範圍的<b>開頭</b>派起，一個接一個</li>
+</ol>
+</div>
+<p>例題：公司有 <code>200.15.10.0/24</code>，New York 同 Boston 各有 Engineering（28 hosts）同 Sales（14 同 7 hosts），中間一條 point-to-point link。用最細的 subnets：</p>
+<table>
+<tr><th>次序</th><th>Segment</th><th>需要</th><th>Prefix</th><th>Network</th><th>Broadcast</th><th>Hosts</th></tr>
+<tr><td>1</td><td>NY Engineering</td><td>28</td><td>/27（30）</td><td>200.15.10.0</td><td>.31</td><td>.1 – .30</td></tr>
+<tr><td>2</td><td>Boston Engineering</td><td>28</td><td>/27（30）</td><td>200.15.10.32</td><td>.63</td><td>.33 – .62</td></tr>
+<tr><td>3</td><td>NY Sales</td><td>14</td><td>/28（14）</td><td>200.15.10.64</td><td>.79</td><td>.65 – .78</td></tr>
+<tr><td>4</td><td>Boston Sales</td><td>7</td><td>/28（14）</td><td>200.15.10.80</td><td>.95</td><td>.81 – .94</td></tr>
+<tr><td>5</td><td>NY–Boston link</td><td>2</td><td>/30（2）</td><td>200.15.10.96</td><td>.99</td><td>.97 – .98</td></tr>
+</table>
+<pre class="plain"><code>   200.15.10.0/27                          200.15.10.32/27
+   NY Engineering                          Boston Engineering
+         |                                       |
+         | .1                                    | .33
+    [ NY router ] .97 ---------------- .98 [ Boston router ]
+         | .65       200.15.10.96/30             | .81
+         |                                       |
+   200.15.10.64/28                         200.15.10.80/28
+   NY Sales                                Boston Sales</code></pre>
+<p>每個 subnet 的第一個可用地址派俾 router，做嗰個 subnet 的 <b>default gateway</b>。</p>
+<div class="box tip"><span class="label">💡 點解由最大開始</span><p>Network address 一定要係 block size 的倍數。如果先派 /30 用咗 .0 至 .3，之後 /27 就唔可以由 .4 開始，要跳去 .32，中間嗰段會變成碎片。由大到細就自然對齊。</p></div>
+<p>現實設計會預留增長空間同備用 subnets；<b>考試就照題目要求做，唔使理 best practice</b>。</p>
+
+<h2>6. Private address 同今日的 network</h2>
+<table>
+<tr><th>Range (RFC 1918)</th><th>Prefix</th><th>Mask</th></tr>
+<tr><td>10.0.0.0 – 10.255.255.255</td><td>10.0.0.0/8</td><td>255.0.0.0</td></tr>
+<tr><td>172.16.0.0 – 172.31.255.255</td><td>172.16.0.0/12</td><td>255.240.0.0</td></tr>
+<tr><td>192.168.0.0 – 192.168.255.255</td><td>192.168.0.0/16</td><td>255.255.0.0</td></tr>
+</table>
+<ul>
+<li>Private address 喺 Internet 唔會被 route，所以唔同公司可以<b>重複使用</b>同一段</li>
+<li>內部 host 要上 Internet，就靠 <b>NAT</b> 轉成 public address；好多部 host 可以共用一個 public IP</li>
+<li>IPv4 約有 43 億個地址，中央的備用地址 2011 年派完。長遠係 IPv6（128 bits），但因為冇 seamless 的過渡方法，大部分企業仍然用 RFC 1918 + NAT</li>
+<li>因為 private 空間好大，內部通常<b>齊頭用 /24 俾 end hosts、/30 俾 point-to-point、/32 俾 loopback</b>，複雜 VLSM 反而少見</li>
+</ul>
+<div class="box note"><span class="label">📝 Slide 更正</span><p>08-02 用 <code>175.10.10.0/20</code> 做 CIDR 例子。/20 的 block 係 16，第三個 octet 的 10 落喺 0 至 15，所以真正的 network address 係 <code>175.10.0.0/20</code>。</p></div>
+
+<h2>7. IPv4 排錯</h2>
+<p>v2.0 唔止要識計，仲要識<b>捉錯</b>。Host 唔通，就用佢的 IP 同 mask 計返 subnet，再逐樣對：</p>
+<div class="box exam"><span class="label">⭐ 考試重點：常見錯處</span>
+<table>
+<tr><th>錯處</th><th>點樣睇得出</th><th>徵狀</th></tr>
+<tr><td><b>Gateway 唔喺自己 subnet</b></td><td>10.1.1.200/25 屬於 10.1.1.128/25，gateway 卻係 10.1.1.1</td><td>同 subnet 通，去外面唔通</td></tr>
+<tr><td>兩邊 mask 唔同</td><td>A 用 /24，B 用 /25</td><td>部分 host 先通：A 當 B 喺本地，B 當 A 喺外面</td></tr>
+<tr><td>用咗 network 或 broadcast address</td><td>192.168.10.64/26、192.168.10.127/26</td><td>設備唔接受</td></tr>
+<tr><td>IP 重複</td><td>Log 有 <code>%IP-4-DUPADDR</code></td><td>時通時唔通</td></tr>
+<tr><td>Router 兩個 interfaces 重疊</td><td><code>% 10.1.1.0 overlaps with GigabitEthernet0/0</code></td><td>指令被拒絕</td></tr>
+<tr><td>Private IP 直接出 Internet</td><td>Source 係 10.x、172.16–31.x、192.168.x</td><td>出到去但冇回覆，欠 <b>NAT</b></td></tr>
+<tr><td>169.254.x.x</td><td>Host 自己派的地址</td><td>DHCP 失敗，見 <a href="s23.html">Section 23</a></td></tr>
+</table>
+</div>
+<div class="box tip"><span class="label">💡 睇返 mask</span><p><code>show ip interface brief</code> <b>唔會顯示 mask</b>。要用 <code>show ip interface g0/0</code> 或者 <code>show running-config interface g0/0</code>。</p></div>
+<h3>例題：邊部 PC 設錯？</h3>
+<pre class="plain"><code>PC1   172.16.20.130/26   gateway 172.16.20.129
+PC2   172.16.20.195/26   gateway 172.16.20.129
+R1    g0/0  172.16.20.129 255.255.255.192</code></pre>
+<p>/26 的 block 係 64，gateway .129 屬於 .128 – .191。PC1（.130）啱。PC2（.195）跌咗入下一個 subnet .192 – .255，gateway 唔喺佢度，所以<b>出唔到去</b>。改用 .131 – .190 其中一個就得。</p>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 192.168.50.100/27 的 network、broadcast、host 範圍？</summary><p>Block 32。100 喺 96 同 128 之間。Network 192.168.50.96，broadcast .127，hosts .97 – .126。</p></details>
+<details class="q"><summary>Q2. 172.16.77.200/20 呢？</summary><p>第三個 octet，mask 240，block 16。77 喺 64 同 80 之間。Network 172.16.64.0，broadcast 172.16.79.255，hosts 172.16.64.1 – 172.16.79.254。</p></details>
+<details class="q"><summary>Q3. 一個 Class B network 用 255.255.255.128，有幾多個 subnets？每個幾多 hosts？</summary><p>/25，借 9 bits：2⁹ = 512 個 subnets；7 個 host bits：126 部 hosts。</p></details>
+<details class="q"><summary>Q4. 每個 subnet 要 60 部 hosts，仲要 subnet 數目最多，用邊個 mask？</summary><p>5 個 host bits 得 30，唔夠；6 個得 62，夠。用 /26，255.255.255.192。</p></details>
+<details class="q"><summary>Q5. 10.1.3.255/22 可唔可以派俾一部 PC？</summary><p>唔可以。/22 的 block 係 4，10.1.3.x 屬於 10.1.0.0/22，broadcast 正正係 10.1.3.255。但 10.1.2.255 就可以派。</p></details>
+<details class="q"><summary>Q6. PC 係 192.168.1.70/26，default gateway 設成 192.168.1.1。有咩問題？</summary><p>PC 屬於 192.168.1.64/26（.65 – .126），gateway 192.168.1.1 屬於 192.168.1.0/26，唔同 subnet，PC 去唔到 gateway。Gateway 要改成 .65 至 .126 之間 router 真正用緊的地址。</p></details>
+<details class="q"><summary>Q7. 用 192.168.10.0/24 做 VLSM：A 要 50、B 要 25、C 要 10、兩條 router link。順序派點分？</summary><p>A：/26，192.168.10.0（.1 – .62）。B：/27，.64（.65 – .94）。C：/28，.96（.97 – .110）。Link 1：/30，.112（.113 – .114）。Link 2：/30，.116（.117 – .118）。</p></details>
+<details class="q"><summary>Q8. 點解 ISP 之間用 summary route 可以令 network 更穩定？</summary><p>細的 route 上落唔會影響 summary，對面唔使重新計 routing table，routing table 亦細啲。</p></details>
+<details class="q"><summary>Q9. 100.1.16.0 255.255.240.0 有幾多個 subnet bits？</summary><p>Class A，default /8；mask 係 /20。20 − 8 = 12 個 subnet bits。</p></details>
+<details class="q"><summary>Q10. PC 設 192.168.5.100/27，gateway 192.168.5.65。去唔去到外面？</summary><p>/27 的 block 係 32：.96 – .127。Gateway .65 屬於 .64 – .95，唔同 subnet，所以去唔到。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li>Block size：128、64、32、16、8、4、2 ↔ mask 128、192、224、240、248、252、254</li>
+<li>Subnets = 2 的借 bits 次方（唔使減 2）；hosts = 2 的 host bits 次方減 2</li>
+<li>/30 = 2、/29 = 6、/28 = 14、/27 = 30、/26 = 62、/25 = 126、/24 = 254、/23 = 510、/22 = 1,022</li>
+<li>四步：搵 octet → 256 減 mask → 向下搵倍數 → 下一個減 1</li>
+<li>第三個 octet subnet：network 尾係 .0，broadcast 尾係 .255</li>
+<li>Point-to-point 用 /30；/31 係特例</li>
+<li>VLSM：最大先，由頭派起；router interface 要計</li>
+<li>CIDR 1993：取消 class 界線 + 容許 summarisation；地址要連續</li>
+<li>Private：10/8、172.16/12、192.168/16</li>
+<li>排錯：gateway 要喺自己 subnet；兩邊 mask 要一樣；IP 唔可以重複</li>
+</ul></div>
+</main>
+</body>
+</html>

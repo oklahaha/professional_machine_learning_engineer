@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 16</title></head>
+<body>
+<span class="crumb">3.0 IP Routing › Section 16</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 16 · Topics 3.1, 3.2 · Source: 16-02 至 16-06 (16 slides) ＋ Cisco 文件</p>
+<h1>Routing Fundamentals：Routing Table 同 Static Route</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>講出 router 的兩大功能，同 routing table 入面有咩 routes</li>
+    <li>拆解 <code>show ip route</code> 每一行</li>
+    <li>設定 network route、summary route、default route</li>
+    <li>用 longest prefix match 判斷 packet 行邊條 route</li>
+    <li>識得檢查 routing 要<b>兩個方向</b>都通</li>
+    <li>解釋 static route 點解冇出現，或者出現咗都唔通</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li>設定 interface IP 兼 up，就自動有 <b>C</b>（connected，subnet 的 prefix）同 <b>L</b>（local，<b>/32</b>）兩條 route</li>
+    <li><code>ip route &lt;network&gt; &lt;mask&gt; &lt;next hop&gt;</code></li>
+    <li><b>Longest prefix match</b> 最優先，prefix 越長越贏</li>
+    <li>Default route：<code>ip route 0.0.0.0 0.0.0.0 &lt;next hop&gt;</code>，即 gateway of last resort</li>
+    <li>去程同回程的 routers 都要有 route，漏一邊就唔通</li>
+  </ol>
+</div>
+
+<h2>1. Router 做兩件事</h2>
+<ol>
+<li><b>決定</b>去每個 network 的最佳路徑（放入 routing table）</li>
+<li><b>轉發</b> packet 去嗰啲 network</li>
+</ol>
+<p>Routing table 的 routes 來自三處：直接連接的 network、管理員設定的 <b>static route</b>、由 <b>routing protocol</b> 學返嚟。</p>
+
+<h2>2. Connected 同 local routes</h2>
+<pre class="plain"><code>R1(config)#<b>interface FastEthernet0/0</b>
+R1(config-if)#<b>ip address 10.0.0.1 255.255.255.0</b>
+R1(config-if)#<b>no shutdown</b>
+
+R1#<b>show ip route</b>
+C   10.0.0.0/24 is directly connected, FastEthernet0/0
+L   10.0.0.1/32 is directly connected, FastEthernet0/0</code></pre>
+<div class="box exam"><span class="label">⭐ 考試重點：C 同 L</span>
+<table>
+<tr><th>Code</th><th>內容</th><th>用途</th></tr>
+<tr><td><b>C</b> connected</td><td>成個 subnet，例如 10.0.0.0/24</td><td>去呢個 subnet 的 packet，由呢個 interface 送出</td></tr>
+<tr><td><b>L</b> local</td><td>Interface 自己的 IP，<b>一定係 /32</b></td><td>送俾 router 自己的 packet（IOS 15 開始有）</td></tr>
+</table>
+</div>
+<p>Interface 一 down，C 同 L 就會由 table 消失。所以見唔到 connected route，第一時間檢查 <code>show ip interface brief</code>。</p>
+
+<h2>3. 拆解 show ip route</h2>
+<pre class="plain"><code>R1#<b>show ip route</b>
+Codes: L - local, C - connected, S - static, R - RIP, B - BGP
+       D - EIGRP, O - OSPF, IA - OSPF inter area, ...
+Gateway of last resort is 203.0.113.2 to network 0.0.0.0
+
+S*  0.0.0.0/0 [1/0] via 203.0.113.2
+C   10.0.0.0/24 is directly connected, FastEthernet0/0
+L   10.0.0.1/32 is directly connected, FastEthernet0/0
+S   10.1.0.0/24 [1/0] via 10.0.0.2
+R   10.1.1.0/24 [120/2] via 10.0.0.2, 00:00:16, FastEthernet0/0</code></pre>
+<div class="box exam"><span class="label">⭐ 考試重點：每一部分叫乜（topic 3.1）</span>
+<p>以最後一行為例：</p>
+<table>
+<tr><th>部分</th><th>名稱</th><th>意思</th></tr>
+<tr><td><code>R</code></td><td>Routing protocol code</td><td>由 RIP 學到</td></tr>
+<tr><td><code>10.1.1.0</code></td><td>Prefix</td><td>目的 network</td></tr>
+<tr><td><code>/24</code></td><td>Network mask</td><td>255.255.255.0</td></tr>
+<tr><td><code>120</code></td><td><b>Administrative distance</b></td><td>呢個來源有幾可信（越細越好）</td></tr>
+<tr><td><code>2</code></td><td><b>Metric</b></td><td>路徑成本（越細越好）</td></tr>
+<tr><td><code>via 10.0.0.2</code></td><td>Next hop</td><td>交俾邊部 router</td></tr>
+<tr><td><code>00:00:16</code></td><td>Age</td><td>幾耐之前收到更新</td></tr>
+<tr><td><code>FastEthernet0/0</code></td><td>Exit interface</td><td>由邊個 interface 送出</td></tr>
+</table>
+<p>方括號係 <b>[AD/metric]</b>。Static route 係 <code>[1/0]</code>。<code>S*</code> 的星號代表 candidate default route。</p>
+</div>
+
+<h2>4. Static routes</h2>
+<pre class="plain"><code>ip route &lt;destination network&gt; &lt;subnet mask&gt; &lt;next hop IP&gt;</code></pre>
+<h3>例題：四部 router 連成一條線</h3>
+<pre class="plain"><code>10.0.1.0/24                                           10.1.2.0/24
+10.0.2.0/24
+    |                                                        |
+   [R1]--10.0.0.0/24--[R2]--10.1.0.0/24--[R3]--10.1.1.0/24--[R4]
+       .1           .2    .2           .1    .2           .1
+
+R1(config)#<b>ip route 10.1.0.0 255.255.255.0 10.0.0.2</b>
+R1(config)#<b>ip route 10.1.1.0 255.255.255.0 10.0.0.2</b>
+R1(config)#<b>ip route 10.1.2.0 255.255.255.0 10.0.0.2</b>
+
+R2(config)#<b>ip route 10.0.1.0 255.255.255.0 10.0.0.1</b>
+R2(config)#<b>ip route 10.0.2.0 255.255.255.0 10.0.0.1</b>
+R2(config)#<b>ip route 10.1.1.0 255.255.255.0 10.1.0.1</b>
+R2(config)#<b>ip route 10.1.2.0 255.255.255.0 10.1.0.1</b>
+
+R3(config)#<b>ip route 10.0.0.0 255.255.255.0 10.1.0.2</b>
+R3(config)#<b>ip route 10.0.1.0 255.255.255.0 10.1.0.2</b>
+R3(config)#<b>ip route 10.0.2.0 255.255.255.0 10.1.0.2</b>
+R3(config)#<b>ip route 10.1.2.0 255.255.255.0 10.1.1.1</b>
+
+R4(config)#<b>ip route 10.0.0.0 255.255.255.0 10.1.1.2</b>
+R4(config)#<b>ip route 10.0.1.0 255.255.255.0 10.1.1.2</b>
+R4(config)#<b>ip route 10.0.2.0 255.255.255.0 10.1.1.2</b>
+R4(config)#<b>ip route 10.1.0.0 255.255.255.0 10.1.1.2</b></code></pre>
+<ul>
+<li>每部 router 只需要知道<b>下一跳</b>，唔使知道全程。R1 去 10.1.2.0/24 都係交俾 R2</li>
+<li>直接連接的 network 唔使寫 static route</li>
+</ul>
+<div class="box warn"><span class="label">⚠️ 常見錯誤：只設去程</span><p>R1 有 route 去 10.1.2.0/24，但 R4 冇 route 返 10.0.1.0/24，ping 一樣失敗，因為 reply 返唔到。排錯時由 source 行到 destination，<b>再由 destination 行返轉頭</b>，逐部 router 睇 <code>show ip route</code>。</p></div>
+<h3>Static route 的幾種樣</h3>
+<table>
+<tr><th>類型</th><th>例子</th></tr>
+<tr><td>Network route</td><td><code>ip route 10.1.2.0 255.255.255.0 10.0.0.2</code></td></tr>
+<tr><td>Host route（只去一部機）</td><td><code>ip route 10.1.2.50 255.255.255.255 10.0.0.2</code></td></tr>
+<tr><td>Summary route</td><td><code>ip route 10.1.0.0 255.255.0.0 10.0.0.2</code></td></tr>
+<tr><td>Default route</td><td><code>ip route 0.0.0.0 0.0.0.0 203.0.113.2</code></td></tr>
+<tr><td>Floating static（後備）</td><td><code>ip route 10.1.2.0 255.255.255.0 10.0.3.2 115</code>（<a href="s17.html">Section 17</a>）</td></tr>
+</table>
+
+<h2>5. Summary routes</h2>
+<p>R1 去 10.1.0.0、10.1.1.0、10.1.2.0 的 next hop 都係 10.0.0.2，三條可以合成一條。好處：設定少啲、routing table 細啲、慳 memory。</p>
+<pre class="plain"><code>R1(config)#<b>ip route 10.1.0.0 255.255.0.0 10.0.0.2</b></code></pre>
+<p>Summary 唔使喺 classful 邊界。只包 10.1.0.0 至 10.1.3.0：</p>
+<pre class="plain"><code>third octet   0 = 000000|00
+              1 = 000000|01
+              2 = 000000|10
+              3 = 000000|11
+                  first 6 bits are the same: 16 + 6 = /22
+
+R1(config)#<b>ip route 10.1.0.0 255.255.252.0 10.0.0.2</b></code></pre>
+<div class="box tip"><span class="label">💡 計 summary 的方法</span><p>搵出由左數起有幾多個 bits 完全一樣，就係 prefix。或者用 block size：4 個連續 /24 = block 4 = 252 = /22；8 個 = 248 = /21；16 個 = 240 = /20。起點要係 block 的倍數，例如 10.1.<b>1</b>.0 至 10.1.<b>4</b>.0 就合唔到一條乾淨的 /22。</p></div>
+
+<h2>6. Longest prefix match</h2>
+<div class="box exam"><span class="label">⭐ 考試重點</span><p>有幾條 route 都包括目的地時，router 揀 <b>prefix 最長（最 specific）</b>嗰條，<mark class="k">唔理 AD 同 metric</mark>。</p></div>
+<pre class="plain"><code>R1(config)#<b>ip route 10.1.0.0 255.255.0.0 10.0.0.2</b>
+R1(config)#<b>ip route 10.1.3.0 255.255.255.0 10.0.3.2</b></code></pre>
+<table>
+<tr><th>Destination</th><th>符合邊條</th><th>行邊度</th></tr>
+<tr><td>10.1.3.20</td><td>/16 同 /24 都符合</td><td><b>/24</b> → 10.0.3.2</td></tr>
+<tr><td>10.1.1.20</td><td>只有 /16</td><td>10.0.0.2</td></tr>
+<tr><td>8.8.8.8</td><td>都唔符合</td><td>有 default route 就行佢，冇就丟棄</td></tr>
+</table>
+<p>應用：大部分 traffic 行 summary route，個別 network 用一條更長的 route 指去另一條路。</p>
+
+<h2>7. Load balancing 同 default route</h2>
+<p>同一個 network、同一個 prefix 長度，設兩條 static route，<b>AD 一樣</b>（default 都係 1），兩個 next hop 又都用得，router 就會<b>兩條都放入</b> routing table，並 load balance。AD 唔同的話，只會用 AD 較低嗰條，另一條做 floating static：</p>
+<pre class="plain"><code>R1(config)#<b>ip route 10.1.0.0 255.255.0.0 10.0.0.2</b>
+R1(config)#<b>ip route 10.1.0.0 255.255.0.0 10.0.3.2</b></code></pre>
+<p><b>Default route</b> 係 <code>0.0.0.0/0</code>：乜都符合，但 prefix 最短，所以<b>其他全部唔符合先會用佢</b>。通常指去 ISP，咁就唔使知道 Internet 上所有 network。</p>
+<pre class="plain"><code>R1(config)#<b>ip route 0.0.0.0 0.0.0.0 203.0.113.2</b></code></pre>
+
+<h2>8. Static route 排錯</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：打咗指令但唔 work</span>
+<table>
+<tr><th>徵狀</th><th>原因</th><th>點查</th></tr>
+<tr><td>Route <b>冇出現</b>喺 table</td><td>Next hop 去唔到，或者 exit interface down</td><td><code>show ip interface brief</code></td></tr>
+<tr><td>同上，但 interface 係 up</td><td>有同一個 prefix、<b>AD 更低</b>的 route 喺度（floating static 平時就係咁）</td><td><code>show ip route 10.1.2.0</code></td></tr>
+<tr><td>Route 喺度，但 ping 冇回覆</td><td>最常見係對面<b>冇 return route</b>；亦可能係 ACL、firewall，或者對方熄咗</td><td>去對面睇 <code>show ip route</code></td></tr>
+<tr><td>有啲 host 通，有啲唔通</td><td>Mask 打錯，或者有條<b>更長的 prefix</b> 帶咗去第二度</td><td>Longest prefix match</td></tr>
+<tr><td>Traceroute 不停重複兩部 router</td><td><b>Routing loop</b>：兩邊的 next hop 互指</td><td>兩邊的 <code>show ip route</code></td></tr>
+<tr><td>主線壞咗，floating static 冇接手</td><td>自己個 interface 仲 up，所以主 route 仲喺度</td><td><code>show ip route</code> 睇 AD</td></tr>
+</table>
+</div>
+<h3>例題</h3>
+<pre class="plain"><code>R1#<b>show running-config | include ip route</b>
+ip route 10.1.2.0 255.255.255.0 10.0.9.2
+ip route 10.1.2.0 255.255.255.0 10.0.3.2 115
+
+R1#<b>show ip route static</b>
+S        10.1.2.0/24 [115/0] via 10.0.3.2</code></pre>
+<p>Table 入面係 AD <b>115</b> 嗰條後備，即係 AD 1 的主 route <b>裝唔到</b>：10.0.9.2 去唔到。查連去 10.0.9.0 嗰個 interface，或者係咪打錯咗 next hop。IPv6 static route 一樣咁查，見 <a href="s30.html">Section 30</a>。</p>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 你設定 <code>ip address 172.16.5.1 255.255.255.0</code> 同 <code>no shutdown</code>，link 係 up。Routing table 會多咗邊兩條？</summary><p>C 172.16.5.0/24 同 L 172.16.5.1/32。</p></details>
+<details class="q"><summary>Q2. <code>O 10.2.0.0/16 [110/20] via 10.0.0.9</code> 的 110 同 20 係乜？</summary><p>110 係 administrative distance（OSPF），20 係 metric（cost）。</p></details>
+<details class="q"><summary>Q3. Table 有 192.168.10.0/24、192.168.10.0/28、192.168.0.0/16。去 192.168.10.9 同 192.168.10.50 各行邊條？</summary><p>.9 喺 /28（.0–.15）入面，行 /28；.50 唔喺 /28，行 /24。</p></details>
+<details class="q"><summary>Q4. 寫指令：去 172.16.0.0/16，next hop 172.17.1.1。</summary><p><code>ip route 172.16.0.0 255.255.0.0 172.17.1.1</code></p></details>
+<details class="q"><summary>Q5. 將 10.4.8.0/24 至 10.4.15.0/24 合成一條 summary。</summary><p>8 個連續 /24，由 8 開始（8 的倍數）。10.4.8.0 255.255.248.0，即 /21。</p></details>
+<details class="q"><summary>Q6. PC-A ping 唔到 PC-B。沿途每部 router 都有 route 去 PC-B 的 subnet。下一步查乜？</summary><p>查回程：每部 router（由 PC-B 嗰邊開始）有冇 route 返 PC-A 的 subnet。</p></details>
+<details class="q"><summary>Q7. 點解 default route 唔會搶走其他 traffic？</summary><p>因為佢係 /0，prefix 最短。Longest prefix match 之下，任何更 specific 的 route 都會先被用。</p></details>
+<details class="q"><summary>Q8. 設定咗 static route，但 <code>show ip route</code> 見唔到。可能原因？</summary><p>Next hop 去唔到（例如連去 next hop 的 interface down 咗），route 就唔會放入 table。或者有另一條同 prefix 但 AD 更細的 route。</p></details>
+<details class="q"><summary>Q9. R1 有 route 去 R3 的 LAN，ping 去到 R3 但冇回覆。最先查乜？</summary><p>R3 有冇 route 返去 R1 的 network。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li>C = 成個 subnet；L = 自己 IP /32；S = static；R RIP；D EIGRP；O OSPF；B BGP</li>
+<li>[AD/metric]；static 係 [1/0]</li>
+<li><code>ip route network mask next-hop</code></li>
+<li>Host route = /32；default = 0.0.0.0/0；gateway of last resort</li>
+<li>Longest prefix match 先過一切</li>
+<li>2 個 /24 = /23、4 個 = /22、8 個 = /21、16 個 = /20（起點要對齊）</li>
+<li>Prefix 同 AD 都一樣的兩條 static → load balance；AD 唔同 → 高嗰條做後備</li>
+<li>去程、回程都要有 route</li>
+<li>Static 冇出現：next hop 或 interface；有出現但唔通：return route</li>
+</ul></div>
+</main>
+</body>
+</html>

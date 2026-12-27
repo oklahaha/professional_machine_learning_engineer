@@ -5,7 +5,9 @@ import {
   EMPTY_FILTER,
   courseSelection,
   filterCards,
+  isStart,
   isUnitOn,
+  orStart,
   pruneFilter,
   toggleCourse,
   toggleUnit,
@@ -93,6 +95,23 @@ test("a narrowed course reports only the picked units as on", () => {
 test("a filter that matches nothing falls back to the whole deck", () => {
   // The course still exists but its units were renamed by a CSV edit.
   assert.deepEqual(ids({ courses: [], units: ["C1::Gone"] }), DECK.map((c) => c.id));
+});
+
+test("with nothing picked, a deck that starts on some of its courses goes back to them", () => {
+  const start = ["C2"];
+  const c2: DeckFilter = { courses: ["C2"], units: [] };
+  assert.deepEqual(orStart(EMPTY_FILTER, start), c2);
+  assert.deepEqual(orStart(toggleCourse(c2, "C2"), start), c2); // the last course picked, switched off
+  assert.deepEqual(orStart({ courses: ["C1"], units: [] }, start), { courses: ["C1"], units: [] });
+  assert.deepEqual(orStart(EMPTY_FILTER), EMPTY_FILTER); // DSAI has no start: empty is still the whole deck
+});
+
+test("there is nothing to clear on the courses a deck starts with, in whatever order", () => {
+  assert.equal(isStart({ courses: ["C2", "C1"], units: [] }, ["C1", "C2"]), true);
+  assert.equal(isStart({ courses: ["C1"], units: [] }, ["C1", "C2"]), false);
+  assert.equal(isStart({ courses: ["C1"], units: ["C2::Ch1"] }, ["C1"]), false);
+  assert.equal(isStart(EMPTY_FILTER), true);
+  assert.equal(isStart({ courses: ["C1"], units: [] }), false);
 });
 
 test("pruneFilter drops courses and units the deck no longer has", () => {

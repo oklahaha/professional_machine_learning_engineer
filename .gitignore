@@ -11,3 +11,11 @@ AIF-C01/*.pdf
 # Course lecture notes (source material, not for the repo)
 /DSAI/Lecture notes/
 /DSAI/Lecture-notes/
+
+# CCNA course material (Flackbox slides and Anki deck): not redistributed, like the exam dumps.
+# Only the revision pages written from it, and the flashcards written here, are tracked.
+/Cisco-CCNA-200-301/*
+!/Cisco-CCNA-200-301/revision-notes/
+!/Cisco-CCNA-200-301/v2-cards.json
+# The deck's pictures are those slides too. `npm run cards:ccna` extracts them here.
+/quiz-app/public/ccna-cards/

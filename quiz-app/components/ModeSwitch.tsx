@@ -6,12 +6,17 @@ import { usePathname } from "next/navigation";
 type Mode = { href: string; label: string; title: string };
 
 // The study modes inside each source. PMLE has one, so it gets no switch — just the way home.
-const MODES: Record<"pmle" | "dsai", Mode[]> = {
+const MODES: Record<"pmle" | "dsai" | "ccna", Mode[]> = {
   pmle: [],
   dsai: [
     { href: "/dsai/flashcards", label: "Cards", title: "DSAI flashcards with spaced repetition" },
     { href: "/dsai/quiz", label: "Quiz", title: "DSAI multiple-choice questions" },
     { href: "/dsai/notes", label: "Notes", title: "DSAI revision notes, one page per lecture" },
+  ],
+  // No quiz until there is a question bank for it.
+  ccna: [
+    { href: "/ccna/flashcards", label: "Cards", title: "CCNA flashcards with spaced repetition" },
+    { href: "/ccna/notes", label: "Notes", title: "CCNA revision notes, one page per section" },
   ],
 };
 
@@ -20,7 +25,7 @@ const MODES: Record<"pmle" | "dsai", Mode[]> = {
  * page wraps it in a `.seg` of its own, apart from its toggles — it says where you are, which is
  * not a setting. A source with a single mode renders nothing.
  */
-export default function ModeSwitch({ source }: { source: "pmle" | "dsai" }) {
+export default function ModeSwitch({ source }: { source: keyof typeof MODES }) {
   const pathname = usePathname();
   const modes = MODES[source];
   if (modes.length === 0) return null;

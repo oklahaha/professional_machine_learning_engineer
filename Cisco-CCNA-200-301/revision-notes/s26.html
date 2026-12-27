@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 26</title></head>
+<body>
+<span class="crumb">2.0 Switching and Network Access › Section 26</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 26 · Topics 2.1, 2.2 · Source: 26-02 至 26-07 (45 slides)</p>
+<h1>EtherChannel：LACP、PAgP、Static 同 Layer 3</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>解釋 oversubscription，同點解 STP 令兩條 uplink 得一條用</li>
+    <li>解釋 EtherChannel 按 flow 分流，唔係逐個 packet 分</li>
+    <li>設定 LACP、PAgP、static，判斷兩邊 mode 夾唔夾</li>
+    <li>列出 member interfaces 必須一致的設定，睇懂 <code>show etherchannel summary</code></li>
+    <li>設定 Layer 3 EtherChannel，認得 StackWise、VSS、vPC</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li>LACP（open，IEEE 802.3ad）：<b>active / passive</b>；static：<b>on</b></li>
+    <li><b>Passive + passive</b> 唔會成；<code>on</code> 只可以配 <code>on</code></li>
+    <li>一個 flow 只行<b>一條</b> physical link，最高速度 = 單一 link 的速度</li>
+    <li>STP 將成個 EtherChannel 當<b>一個 interface</b>，所以唔會 block 其中一條</li>
+    <li><code>show etherchannel summary</code>：<b>SU</b> = L2 用緊、<b>RU</b> = L3 用緊、<b>(P)</b> = 成功加入</li>
+  </ol>
+  <p><b>⏭️ v2.0 冇列出：</b>PAgP（desirable、auto）。Topic 2.1 只點名 LACP，PAgP 認得就夠。Flashcards 喺 Extra 組。</p>
+</div>
+
+<h2>1. 點解要 EtherChannel</h2>
+<h3>Oversubscription</h3>
+<p>PC 大部分時間都閒，所以唔使預足全部 bandwidth。起步的 rule of thumb：</p>
+<table>
+<tr><th>Link</th><th>建議比例</th></tr>
+<tr><td>Access → distribution</td><td><b>20:1</b></td></tr>
+<tr><td>Distribution → core</td><td><b>4:1</b></td></tr>
+</table>
+<p>例：48 個 1 Gbps port、兩條 10 Gbps uplink：48 ÷ 20 = <b>2.4:1</b>，非常寬裕。但有個問題：</p>
+<pre class="plain"><code>Without EtherChannel              With EtherChannel
+
+[Access] ===T0/1=== [Dist]        [Access] === Po1 === [Dist]
+         ---T0/2--- blocked by STP          T0/1 + T0/2
+usable: 10 Gbps                   usable: 20 Gbps</code></pre>
+<p>兩條平行線會形成 loop，<b>STP block 咗其中一條</b>，實際只得 10 Gbps。EtherChannel 將幾條 physical links 合成<b>一個 logical interface</b>，STP 只見到一條，兩條都用得。</p>
+<ul>
+<li><b>Load balancing</b>：流量分散到所有 links</li>
+<li><b>Redundancy</b>：一條斷咗，流量轉去剩低的，唔使等 STP</li>
+</ul>
+<p>別名：Port Channel、LAG（Link Aggregation Group）、link bundle。Server 嗰邊叫 <b>NIC teaming</b> 或 bonding。</p>
+
+<h2>2. 點樣分流</h2>
+<div class="box exam"><span class="label">⭐ 考試重點</span><p>EtherChannel 按 <b>flow</b> 分流：同一個 flow（例如 PC-1 去 Server-1）的<b>所有 packets 行同一條 link</b>。<b>唔係 round robin</b>，因為咁會令 packets 次序亂咗，搞壞部分 applications。</p></div>
+<p>所以 4 × 1 Gbps 的 EtherChannel：總共 4 Gbps，但<b>任何單一 flow 最多 1 Gbps</b>。好似四條行車線的公路，每架車唔會行得快啲，但係整體過到多啲車。</p>
+<p>Switch 用 hash 決定 flow 行邊條，可以按 source / destination 的 MAC、IP 或 port 計：</p>
+<pre class="plain"><code>SW1(config)#<b>port-channel load-balance src-dst-ip</b>
+SW1#<b>show etherchannel load-balance</b></code></pre>
+<div class="box tip"><span class="label">💡 分得唔平均</span><p>如果按 source MAC hash，而所有流量都來自同一部 router，source MAC 永遠一樣，就全部塞喺一條 link。改用 <code>src-dst-ip</code> 通常平均好多。</p></div>
+
+<h2>3. 三種 protocol</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：邊個組合會成</span>
+<table>
+<tr><th>Protocol</th><th>標準</th><th>Modes</th><th>會成</th><th>唔會成</th></tr>
+<tr><td><b>LACP</b>（首選）</td><td>Open</td><td>active、passive</td><td>active + active、active + passive</td><td><b>passive + passive</b></td></tr>
+<tr><td>PAgP（v2.0 冇列出）</td><td>Cisco</td><td>desirable、auto</td><td>desirable + desirable、desirable + auto</td><td><b>auto + auto</b></td></tr>
+<tr><td><b>Static</b></td><td>冇 negotiation</td><td>on</td><td>on + on</td><td>on + 任何其他</td></tr>
+</table>
+<p>唔同 protocol 之間（例如 active 配 desirable）一定唔成。</p>
+</div>
+<p>建議兩邊都設 <b>active</b>，唔使諗邊邊係邊邊。Static 只喺對方唔支援 LACP 時先用，因為設定錯咗冇人提你，可能造成 loop。</p>
+
+<h2>4. 設定</h2>
+<pre class="plain"><code>SW1(config)#<b>interface range f0/23 - 24</b>
+SW1(config-if-range)#<b>channel-group 1 mode active</b>
+SW1(config)#<b>interface port-channel 1</b>
+SW1(config-if)#<b>switchport mode trunk</b>
+
+SW2(config)#<b>interface range f0/23 - 24</b>
+SW2(config-if-range)#<b>channel-group 1 mode active</b>
+SW2(config)#<b>interface port-channel 1</b>
+SW2(config-if)#<b>switchport mode trunk</b></code></pre>
+<ul>
+<li><code>channel-group</code> 會自動建立 <code>interface port-channel 1</code></li>
+<li>之後的設定（trunk、VLAN…）<b>喺 port-channel 改</b>，會自動落去 member interfaces</li>
+<li>Group number 只喺本機有意義，兩邊唔使一樣</li>
+</ul>
+<div class="box exam"><span class="label">⭐ 考試重點：一定要一致</span>
+<ul>
+<li>Speed 同 duplex</li>
+<li>Access 或 trunk mode</li>
+<li>Access VLAN（access port）</li>
+<li>Native VLAN 同 allowed VLANs（trunk）</li>
+</ul>
+<p><b>同一部 switch</b> 的同一組 members 要一致，唔一致嗰條會被 suspend。<b>兩部 switch 之間</b>都要夾，但 LACP <b>唔會</b>比較對面的 allowed VLANs：一邊准 10,20，另一邊只准 10，兩條線照樣顯示 <code>(P)</code>，但 VLAN 20 唔通。所以見到 <code>(P)</code> 之後，仲要兩邊都打 <code>show interfaces trunk</code>。</p>
+</div>
+<h3>驗證</h3>
+<pre class="plain"><code>SW1#<b>show etherchannel summary</b>
+Flags:  D - down        P - bundled in port-channel
+        I - stand-alone s - suspended
+        R - Layer3      S - Layer2
+        U - in use
+
+Group  Port-channel  Protocol    Ports
+------+-------------+-----------+----------------------
+1      Po1(SU)         LACP      Fa0/23(P)  Fa0/24(P)</code></pre>
+<table>
+<tr><th>見到</th><th>意思</th></tr>
+<tr><td><code>Po1(SU)</code> + <code>(P)</code></td><td>正常，Layer 2</td></tr>
+<tr><td><code>Po1(RU)</code> + <code>(P)</code></td><td>正常，Layer 3</td></tr>
+<tr><td><code>Po1(SD)</code></td><td>成個 channel down：mode 唔夾、members 全部 down，或者設定唔一致</td></tr>
+<tr><td><code>Fa0/24(s)</code></td><td>呢條設定唔一致，被 suspend</td></tr>
+<tr><td><code>Fa0/24(I)</code></td><td>獨立運作，對面冇講 LACP</td></tr>
+</table>
+<p>再用 <code>show spanning-tree</code> 核對：設定前見到 Fa0/23 同 Fa0/24 兩行（一條 blocking）；設定後只見到 <b>Po1</b> 一行。</p>
+
+<h2>5. Layer 3 EtherChannel</h2>
+<p>兩部 Layer 3 switch 之間行 routing，將 IP 設喺 port-channel：</p>
+<pre class="plain"><code>SW1(config)#<b>interface range GigabitEthernet 1/0/1 - 2</b>
+SW1(config-if-range)#<b>no switchport</b>
+SW1(config-if-range)#<b>channel-group 1 mode active</b>
+SW1(config)#<b>interface port-channel 1</b>
+SW1(config-if)#<b>ip address 192.168.0.1 255.255.255.252</b>
+SW1(config-if)#<b>no shutdown</b></code></pre>
+<div class="box warn"><span class="label">⚠️ 次序重要</span><p>先 <code>no switchport</code>，再 <code>channel-group</code>。如果 port-channel 已經以 Layer 2 建立，再將 member 改成 routed port，兩邊類型唔同，指令會被拒絕。</p></div>
+
+<h2>6. Multi-chassis EtherChannel</h2>
+<p>普通 EtherChannel 的兩端只可以各係<b>一部</b> switch。一部 access switch 連去兩部 distribution switch，就要做兩個 port channels，STP 又會 block 其中一個。以下技術令兩部 switch 睇落似一部，可以共用一個 EtherChannel：</p>
+<table>
+<tr><th>技術</th><th>平台</th></tr>
+<tr><td><b>StackWise</b></td><td>Catalyst 3750、3850、9000</td></tr>
+<tr><td><b>VSS</b>（Virtual Switching System）</td><td>Catalyst 4500、6500</td></tr>
+<tr><td><b>vPC</b>（Virtual Port Channel）</td><td>Nexus</td></tr>
+</table>
+<p>STP 仍然開住做後備，但偵測唔到 loop，所以全部 links 都用得。</p>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. SW1 設 <code>mode passive</code>，SW2 設 <code>mode passive</code>。結果？點改？</summary><p>唔會成，兩邊都等對方開口。將任何一邊（最好兩邊）改成 active。</p></details>
+<details class="q"><summary>Q2. SW1 設 <code>mode on</code>，SW2 設 <code>mode active</code>。成唔成？</summary><p>唔成。<code>on</code> 唔講 LACP，只可以配 <code>on</code>。</p></details>
+<details class="q"><summary>Q3. 4 條 1 Gbps 做 EtherChannel。一部 PC 由一部 server 下載一個大檔案，最快幾多？</summary><p>1 Gbps，因為單一 flow 只行一條 link。</p></details>
+<details class="q"><summary>Q4. <code>show etherchannel summary</code> 見到 <code>Po2(SD) Gi0/1(I) Gi0/2(I)</code>。可能係乜？</summary><p>對面冇設定 EtherChannel，或者 mode / protocol 唔夾，所以兩條各自獨立運作。</p></details>
+<details class="q"><summary>Q5. 寫指令：將 Gi0/1–2 用 LACP 主動建立 port channel 5。</summary><p><code>interface range gi0/1 - 2</code>、<code>channel-group 5 mode active</code>。</p></details>
+<details class="q"><summary>Q6. 想改 EtherChannel 的 allowed VLANs，應該喺 physical interface 定 port-channel 改？</summary><p>喺 <code>interface port-channel</code> 改，會套用到所有 member，避免唔一致。</p></details>
+<details class="q"><summary>Q7. 24 部 1 Gbps PC 接落一部 switch，uplink 係 2 × 1 Gbps EtherChannel。Oversubscription ratio 係幾多？符唔符合建議？</summary><p>24 : 2 = 12:1，好過 20:1，符合。</p></details>
+<details class="q"><summary>Q8. 兩部 Nexus switch 想令下面嘅 server 用一個 port channel 同時接兩部。用咩技術？</summary><p>vPC。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li>LACP open：active / passive；static：on</li>
+<li>兩個被動唔成；on 只配 on</li>
+<li><code>channel-group x mode …</code> → <code>interface port-channel x</code> 設定</li>
+<li>一致：speed、duplex、mode、VLAN、native、allowed</li>
+<li>按 flow 分流；單一 flow ≤ 一條 link</li>
+<li>STP 當佢一條 link</li>
+<li>SU、RU、(P) 好；SD、(s)、(I) 有問題</li>
+<li>L3：<code>no switchport</code> → <code>channel-group</code> → port-channel 設 IP</li>
+<li>20:1 access、4:1 distribution</li>
+<li>StackWise / VSS（Catalyst）、vPC（Nexus）</li>
+</ul></div>
+</main>
+</body>
+</html>

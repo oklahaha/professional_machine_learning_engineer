@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 19</title></head>
+<body>
+<span class="crumb">Extra (not in v2.0) › Section 19</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 19 · v2.0 冇列出 · Source: 19-02 至 19-05 (32 slides)</p>
+<h1>IGP Fundamentals：RIP 同 EIGRP</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>比較 RIPv1 同 RIPv2</li>
+    <li>明白 <code>network</code> 指令真正做乜，計到 wildcard mask</li>
+    <li>解釋 auto-summary 點解要關</li>
+    <li>講出 EIGRP 的特點、AS number、router ID 點揀</li>
+    <li>由 <code>show</code> output 驗證鄰居同 routes</li>
+  </ul>
+  <h3>📘 課程重點 Top-5（v2.0 冇列出）</h3>
+  <ol>
+    <li>RIP：distance vector、hop count、最多 15、AD 120、RIPv2 用 <b>224.0.0.9</b></li>
+    <li>RIPv2 支援 <b>VLSM 同 authentication</b>，RIPv1 都唔支援</li>
+    <li>EIGRP：advanced distance vector、AD 90、可以 <b>unequal cost</b> load balance</li>
+    <li>EIGRP 鄰居要有<b>同一個 AS number</b></li>
+    <li>Wildcard mask = 255.255.255.255 減 subnet mask</li>
+  </ol>
+  <p><b>⏭️ v2.0 冇列出：</b>成頁可以跳過，只留低<b>第 2 節 wildcard mask</b>（OSPF 同 ACL 都要用）。Flashcards 喺 Extra 組。</p>
+</div>
+<div class="box tip"><span class="label">💡 溫習時間點分配</span><p>兩個版本的 exam topics 都只列明要<b>設定 OSPF</b>，冇列 RIP 同 EIGRP 的設定。所以呢章重點放喺特性、AD、metric 同 route code，指令睇得明就夠。但 wildcard mask 同 <code>network</code> 指令的概念，OSPF 同 ACL 會再用。</p></div>
+
+<h2>1. RIP</h2>
+<ul>
+<li><b>Distance vector</b>，metric 係 <b>hop count</b>，最多 <b>15</b>，16 = unreachable</li>
+<li>Default 做 ECMP，最多 <b>4</b> 條路</li>
+<li>每 <b>30 秒</b>送一次成張 table</li>
+</ul>
+<div class="box exam"><span class="label">📘 課程重點：RIPv1 對 RIPv2</span>
+<table>
+<tr><th></th><th>RIPv1</th><th>RIPv2</th></tr>
+<tr><td>送出方式</td><td><b>Broadcast</b></td><td><b>Multicast 224.0.0.9</b></td></tr>
+<tr><td>Update 有冇 subnet mask</td><td>冇（classful）</td><td>有（classless）</td></tr>
+<tr><td>VLSM</td><td>唔支援</td><td><b>支援</b></td></tr>
+<tr><td>Authentication</td><td>唔支援</td><td><b>支援</b></td></tr>
+</table>
+</div>
+<p>IPv6 版本叫 <b>RIPng</b>，唔喺 CCNA 範圍。</p>
+<h3>設定</h3>
+<pre class="plain"><code>R1(config)#<b>router rip</b>
+R1(config-router)#<b>version 2</b>
+R1(config-router)#<b>no auto-summary</b>
+R1(config-router)#<b>network 10.0.0.0</b></code></pre>
+<p>RIP 的 <code>network</code> 只寫 <b>classful network</b>，唔寫 mask。</p>
+<div class="box warn"><span class="label">⚠️ Auto-summary</span><p>RIP default 會將 routes 合到 classful 邊界：<code>172.16.10.0/30</code> 會被宣布成 <code>172.16.0.0/16</code>，<code>192.168.10.0/30</code> 變成 <code>192.168.10.0/24</code>。如果兩部 router 各有 172.16 的一部分，就會各自宣布成個 /16，traffic 去錯地方。所以幾乎一定要 <code>no auto-summary</code>。</p></div>
+<h3>Manual summarisation</h3>
+<p>想自己控制點樣合，就喺<b>送出 update 的 interface</b> 設定。個別 routes 唔再宣布，只宣布 summary：</p>
+<pre class="plain"><code>R2(config)#<b>interface f1/0</b>
+R2(config-if)#<b>ip summary-address rip 10.0.0.0 255.255.0.0</b></code></pre>
+<h3>注入 default route</h3>
+<p>只有 R4 連住 Internet。喺 R4 設 static default route，再叫 RIP 宣布俾其他 router：</p>
+<pre class="plain"><code>R4(config)#<b>ip route 0.0.0.0 0.0.0.0 203.0.113.2</b>
+R4(config)#<b>router rip</b>
+R4(config-router)#<b>default-information originate</b>
+
+R1#<b>show ip route</b>
+Gateway of last resort is 10.0.3.2 to network 0.0.0.0
+R*  0.0.0.0/0 [120/2] via 10.0.3.2, 00:00:25, FastEthernet3/0</code></pre>
+<h3>驗證</h3>
+<table>
+<tr><th>指令</th><th>睇乜</th></tr>
+<tr><td><code>show ip protocols</code></td><td>Version、timer（30 / 180 / 180 / 240）、auto-summary、networks、鄰居</td></tr>
+<tr><td><code>show ip rip database</code></td><td>RIP 知道的所有 routes 同 hops</td></tr>
+<tr><td><code>show ip route</code></td><td><code>R</code> 開頭，<code>[120/hops]</code></td></tr>
+</table>
+
+<h2>2. Wildcard mask</h2>
+<p>Subnet mask 的相反：<b>0 = 要一樣，1 = 唔理</b>。每個 octet 用 255 減。</p>
+<table>
+<tr><th>Subnet mask</th><th>Wildcard mask</th></tr>
+<tr><td>255.255.0.0 (/16)</td><td>0.0.255.255</td></tr>
+<tr><td>255.255.255.0 (/24)</td><td>0.0.0.255</td></tr>
+<tr><td>255.255.248.0 (/21)</td><td>0.0.7.255</td></tr>
+<tr><td>255.192.0.0 (/10)</td><td>0.63.255.255</td></tr>
+<tr><td>255.255.255.252 (/30)</td><td>0.0.0.3</td></tr>
+<tr><td>255.255.255.255 (/32)</td><td>0.0.0.0（淨係呢一個 IP）</td></tr>
+</table>
+
+<h2>3. EIGRP</h2>
+<div class="box exam"><span class="label">📘 課程重點：EIGRP 特點</span>
+<ul>
+<li><b>Advanced distance vector</b>，前身係 IGRP</li>
+<li>支援大 network，<b>convergence 極快</b></li>
+<li><b>Bounded updates</b>：有變先送，而且只送俾受影響的 routers</li>
+<li>用 <b>multicast 224.0.0.10</b></li>
+<li>Metric 用 <b>bandwidth 同 delay</b>；AD internal <b>90</b>、external <b>170</b></li>
+<li>Default ECMP <b>4</b> 條（最多 32，視乎平台），亦可以設定 <b>unequal cost</b> load balancing</li>
+</ul>
+</div>
+<pre class="plain"><code>R1(config)#<b>router eigrp 100</b>
+R1(config-router)#<b>network 10.0.0.0 0.0.255.255</b></code></pre>
+<p><b>100</b> 係 <b>Autonomous System (AS) number</b>。兩邊唔同就唔會做鄰居。</p>
+<h3>network 指令真正的意思</h3>
+<div class="box exam"><span class="label">📘 課程重點：最多人誤會的一點</span>
+<p><code>network 10.0.0.0 0.0.255.255</code> <b>唔係</b>「宣布 10.0.0.0/16」，而係：</p>
+<ol>
+<li>搵出 IP 落喺呢個範圍的 <b>interfaces</b></li>
+<li>喺嗰啲 interfaces 開 EIGRP：送同聽 hello、建立鄰居</li>
+<li>宣布<b>嗰啲 interfaces 自己設定的 network 同 mask</b></li>
+</ol>
+</div>
+<p>例：R1 有 Fa0/0 <code>10.1.0.1/24</code>、Fa1/0 <code>10.0.1.1/24</code>、Fa2/0 <code>10.0.2.1/24</code>。</p>
+<table>
+<tr><th>指令</th><th>開咗 EIGRP 的 interface</th><th>宣布</th></tr>
+<tr><td><code>network 10.0.0.0</code><br>（冇寫 wildcard = classful，即 0.255.255.255）</td><td>三個都係</td><td>10.1.0.0/24、10.0.1.0/24、10.0.2.0/24。<b>唔係</b> 10.0.0.0/8</td></tr>
+<tr><td><code>network 10.0.0.0 0.0.255.255</code></td><td>Fa1/0、Fa2/0</td><td>10.0.1.0/24、10.0.2.0/24。冇 10.1.0.0/24</td></tr>
+<tr><td><code>network 10.0.1.1 0.0.0.0</code></td><td>只有 Fa1/0</td><td>10.0.1.0/24</td></tr>
+</table>
+
+<h2>4. EIGRP router ID</h2>
+<p>Router 用一個似 IP 的 <b>router ID</b> 識別自己。優先次序（OSPF 都一樣）：</p>
+<ol>
+<li>人手設定：<code>eigrp router-id 2.2.2.2</code></li>
+<li>最高的 <b>loopback</b> IP</li>
+<li>冇 loopback 就用最高的其他 interface IP</li>
+</ol>
+<p>Best practice 係用 loopback 或者人手設定，因為 loopback 唔會 down，ID 唔會變。之後先加 loopback，要等 EIGRP <b>重新啟動</b> router ID 先會改。</p>
+
+<h2>5. 驗證 EIGRP</h2>
+<pre class="plain"><code>R2#<b>show ip eigrp neighbors</b>
+EIGRP-IPv4 Neighbors for AS(100)
+H   Address      Interface   Hold  Uptime    SRTT  RTO  Q   Seq
+                             (sec)           (ms)       Cnt Num
+1   10.0.0.1     Fa0/0         13  01:55:26    18  108  0   51
+
+R2#<b>show ip route</b>
+D   10.0.1.0/24 [90/30720] via 10.0.0.1, 01:23:44, FastEthernet0/0</code></pre>
+<table>
+<tr><th>指令</th><th>答到乜</th></tr>
+<tr><td><code>show ip eigrp neighbors</code></td><td>同邊個建立咗 adjacency</td></tr>
+<tr><td><code>show ip eigrp interfaces</code></td><td>邊啲 interfaces 開咗，各有幾多個 peers</td></tr>
+<tr><td><code>show ip protocols</code></td><td>AS number、router ID、networks、maximum path、AD</td></tr>
+<tr><td><code>show ip route</code></td><td><code>D</code> 開頭，<code>[90/metric]</code>；external 係 <code>D EX</code> <code>[170/…]</code></td></tr>
+</table>
+<div class="box warn"><span class="label">⚠️ Route code</span><p>EIGRP 係 <b>D</b>（來自 DUAL algorithm），唔係 E。<code>E1</code>、<code>E2</code> 係 OSPF external。</p></div>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. RIPv2 比 RIPv1 多咗邊三樣？</summary><p>支援 VLSM（update 有 subnet mask）、支援 authentication、用 multicast 224.0.0.9 代替 broadcast。</p></details>
+<details class="q"><summary>Q2. /21 的 wildcard mask 係乜？255.192.0.0 呢？</summary><p>0.0.7.255；0.63.255.255。</p></details>
+<details class="q"><summary>Q3. <code>router eigrp 20</code> 的 20 係乜？兩部 router 一部 20、一部 30 會點？</summary><p>Autonomous System number。唔同就唔會建立鄰居關係。</p></details>
+<details class="q"><summary>Q4. R1 的 interface 係 10.5.5.1/24。打 <code>network 10.0.0.0</code> 之後，EIGRP 宣布 10.0.0.0/8 定 10.5.5.0/24？</summary><p>10.5.5.0/24。<code>network</code> 只係揀 interfaces，宣布的係 interface 自己的 network 同 mask。</p></details>
+<details class="q"><summary>Q5. Router 有 loopback 1.1.1.1 同 Gi0/0 10.10.10.1，冇人手設定。EIGRP router ID 係乜？</summary><p>1.1.1.1。有 loopback 就用最高的 loopback，唔理 physical interface 有幾高。</p></details>
+<details class="q"><summary>Q6. 點解要打 <code>no auto-summary</code>？</summary><p>否則會合到 classful 邊界。同一個 classful network 分散喺唔同地方時，各 router 都宣布成個 network，traffic 會送錯。</p></details>
+<details class="q"><summary>Q7. 只有一部 router 連 Internet，用 RIP。點樣令其他 router 都有 default route？</summary><p>喺嗰部設 <code>ip route 0.0.0.0 0.0.0.0 …</code>，再喺 <code>router rip</code> 入面打 <code>default-information originate</code>。</p></details>
+<details class="q"><summary>Q8. <code>D 10.0.1.0/24 [90/30720]</code> 係邊個 protocol？兩個數字代表乜？</summary><p>EIGRP；AD 90，metric 30720。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">📘 課程速記</span><ul>
+<li>RIP：hop count、max 15、AD 120、30 秒、code R；v2 = VLSM + auth + 224.0.0.9</li>
+<li>EIGRP：bandwidth + delay、AD 90（external 170）、AS number 要一樣、224.0.0.10、code D</li>
+<li>兩個 default 都係 4 條 ECMP；只有 EIGRP 可以 unequal cost</li>
+<li>Wildcard = 255 減每個 octet；0 = 要一樣</li>
+<li><code>network</code> = 揀 interfaces，唔係直接宣布嗰段</li>
+<li><code>no auto-summary</code> 幾乎必打</li>
+<li>Router ID：manual → 最高 loopback → 最高 interface</li>
+<li><code>default-information originate</code> 宣布 default route</li>
+</ul></div>
+</main>
+</body>
+</html>

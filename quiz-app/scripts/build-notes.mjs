@@ -4,6 +4,10 @@
 // template (see that folder's TEMPLATE in the original notes project): a topbar with a
 // `.crumb`, then `<main>` holding a `.meta` line, the `<h1>`, the content and a `.pager`.
 //
+// With `ccna`, build data/ccna-notes.json the same way from ../Cisco-CCNA-200-301/revision-notes/:
+// one page per course section (s25.html), whose crumb files it under an exam domain
+// ("3.0 IP Routing › Section 20"), and guide.html, which comes first.
+//
 // Only the content is kept. The topbar, the pager and the page's own scripts are dropped:
 // the app draws its own chrome and generates prev/next from the order here, so the pages'
 // relative `.html` links never reach the browser. Math stays as `$$…$$` / `\(…\)` source and
@@ -13,15 +17,19 @@
 // Anything that would execute or load in the browser (a script, an inline handler, an
 // image, a stray link) is a hard failure — the body is injected with dangerouslySetInnerHTML.
 //
-// Usage: node scripts/build-notes.mjs [--dir <path>]   (default ../DSAI/revision-notes)
+// Usage: node scripts/build-notes.mjs [ccna] [--dir <path>]
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { dataPath, sourceDir } from "./dsai-common.mjs";
 
-const at = process.argv.indexOf("--dir");
-const DIR = at !== -1 ? sourceDir() : resolve(sourceDir(), "revision-notes");
-const OUT = dataPath("notes.json");
+const CCNA = process.argv[2] === "ccna";
+const DIR = process.argv.includes("--dir")
+  ? sourceDir()
+  : resolve(sourceDir(), ...(CCNA ? ["..", "Cisco-CCNA-200-301"] : []), "revision-notes");
+const PAGE = CCNA ? /^(guide|s\d+)\.html$/ : /^[A-Z]+\d+-[a-z0-9]+\.html$/i;
+const ROUTE = CCNA ? "/ccna/notes/" : "/dsai/notes/";
+const OUT = CCNA ? "ccna-notes.json" : "notes.json";
 
 if (!existsSync(DIR)) {
   console.error(`FAILED — source directory not found: ${DIR}`);
@@ -38,7 +46,7 @@ const decode = (s) =>
 const text = (html) => decode(html.replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim();
 
 const files = readdirSync(DIR)
-  .filter((f) => /^[A-Z]+\d+-[a-z0-9]+\.html$/i.test(f))
+  .filter((f) => PAGE.test(f))
   // A course's exam revision guide (COM6001-revision, COM6002-exam) closes its course instead of sorting before w1.
   .sort((a, b) => {
     const [ca, cb] = [a.split("-")[0], b.split("-")[0]];
@@ -47,7 +55,7 @@ const files = readdirSync(DIR)
   });
 
 if (files.length === 0) {
-  console.error(`FAILED — no COURSE-unit.html pages in ${DIR}`);
+  console.error(`FAILED — no ${CCNA ? "sNN" : "COURSE-unit"}.html pages in ${DIR}`);
   process.exit(1);
 }
 
@@ -74,7 +82,7 @@ for (const file of files) {
     continue;
   }
   const [, course, courseTitle, unitLabel] = cm;
-  if (!slug.startsWith(course + "-")) fail(`file name says ${slug.split("-")[0]}, crumb says ${course}`);
+  if (!CCNA && !slug.startsWith(course + "-")) fail(`file name says ${slug.split("-")[0]}, crumb says ${course}`);
 
   let body = main[1];
   const h1 = body.match(/<h1>([\s\S]*?)<\/h1>/);
@@ -115,7 +123,7 @@ for (const file of files) {
 
   // A cross-reference to a sibling page ("see Week 3") becomes that page's route.
   body = body.replace(/(<a\b[^>]*href=")([^"#]+)\.html(#[^"]*)?"/gi, (m, pre, name, hash = "") =>
-    slugs.has(name) ? `${pre}/dsai/notes/${name}${hash}"` : m,
+    slugs.has(name) ? `${pre}${ROUTE}${name}${hash}"` : m,
   );
 
   if (/<(script|style|link|iframe|img|object|embed|form|input|svg)\b/i.test(body))
@@ -123,7 +131,7 @@ for (const file of files) {
   if (/\son[a-z]+\s*=/i.test(body)) fail("body contains an inline event handler");
   if (/javascript:/i.test(body)) fail("body contains a javascript: URL");
   for (const [, href] of body.matchAll(/<a\b[^>]*href="([^"]*)"/gi))
-    if (!/^(https?:\/\/|#|\/dsai\/notes\/)/.test(href)) fail(`relative link ${href} would not resolve inside the app`);
+    if (!/^(https?:\/\/|#)/.test(href) && !href.startsWith(ROUTE)) fail(`relative link ${href} would not resolve inside the app`);
   for (const tag of ["div", "details", "table", "pre", "ul", "ol"]) {
     const open = (body.match(new RegExp(`<${tag}\\b`, "g")) ?? []).length;
     const close = (body.match(new RegExp(`</${tag}>`, "g")) ?? []).length;
@@ -157,6 +165,11 @@ if (hard.length) {
   process.exit(1);
 }
 
-writeFileSync(OUT, JSON.stringify(out, null, 2) + "\n");
-console.log(`\nWrote ${out.length} pages to data/notes.json`);
+// The CCNA files are numbered across domains; group them, as previous/next stay within a course.
+// A no-op for DSAI, whose file names start with the course.
+const first = (n) => (n.slug === "guide" ? 0 : 1);
+out.sort((a, b) => first(a) - first(b) || a.course.localeCompare(b.course));
+
+writeFileSync(dataPath(OUT), JSON.stringify(out, null, 2) + "\n");
+console.log(`\nWrote ${out.length} pages to data/${OUT}`);
 console.log(`  courses: ${titles.size} [${[...titles].map(([c, t]) => `${c} ${t}`).join(", ")}]`);

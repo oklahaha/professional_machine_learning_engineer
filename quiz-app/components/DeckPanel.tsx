@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import type { CardBank } from "@/lib/cards";
 import { courseSelection, isUnitOn, type DeckFilter } from "@/lib/deck";
 import type { Counts } from "@/lib/srs";
 
@@ -19,10 +20,11 @@ export type CourseStat = {
 
 type Props = {
   stats: CourseStat[];
+  words: CardBank["words"]; // what this deck calls the two levels: course and unit, domain and section
   filter: DeckFilter;
   onToggleCourse: (course: string) => void;
   onToggleUnit: (course: string, unit: string) => void;
-  onClear: () => void;
+  onClear?: () => void; // absent when there is nothing to clear
 };
 
 /**
@@ -36,6 +38,7 @@ type Props = {
  */
 export default function DeckPanel({
   stats,
+  words,
   filter,
   onToggleCourse,
   onToggleUnit,
@@ -78,9 +81,9 @@ export default function DeckPanel({
           <span>Decks</span>
           <span className="hud-label">
             {active.length === 0
-              ? `all ${stats.length} courses`
-              : `${active.length} course${active.length === 1 ? "" : "s"}${
-                  narrowed > 0 ? ` · ${narrowed} unit${narrowed === 1 ? "" : "s"}` : ""
+              ? `all ${stats.length} ${words.group}s`
+              : `${active.length} ${words.group}${active.length === 1 ? "" : "s"}${
+                  narrowed > 0 ? ` · ${narrowed} ${words.unit}${narrowed === 1 ? "" : "s"}` : ""
                 }`}
           </span>
         </button>
@@ -91,7 +94,7 @@ export default function DeckPanel({
           </span>
         )}
 
-        {active.length > 0 && (
+        {onClear && (
           <button
             type="button"
             onClick={onClear}
@@ -106,7 +109,7 @@ export default function DeckPanel({
         <div id={bodyId} className={`border-t border-signal/15 px-2 pb-2 pt-2 ${auto ? "hidden lg:block" : ""}`}>
           {/* Column heads for the eye; each row names its figures in sr-only words (see Figures). */}
           <div aria-hidden className="hud-label flex items-center gap-3 px-2.5 pb-1">
-            <span className="flex-1">Course and maturity</span>
+            <span className="flex-1 first-letter:uppercase">{words.group} and maturity</span>
             <span className="w-20 text-right">Due / new</span>
             <span className="w-12 text-right">Cards</span>
           </div>
@@ -137,13 +140,13 @@ export default function DeckPanel({
                   >
                     <span className="min-w-0 flex-1">
                       <span
-                        className={`flex items-center gap-1.5 font-sans text-sm ${
+                        className={`flex flex-wrap items-center gap-x-1.5 font-sans text-sm ${
                           on ? "text-paper" : "text-paperdim"
                         }`}
                       >
-                        <span translate="no" className="truncate">{d.label}</span>
+                        <span translate="no" className="min-w-0">{d.label}</span>
                         {sel === "some" && (
-                          <span className="shrink-0 text-[13px] text-signal/80">some units</span>
+                          <span className="shrink-0 text-[13px] text-signal/80">some {words.unit}s</span>
                         )}
                       </span>
                       <span
@@ -164,8 +167,8 @@ export default function DeckPanel({
                     type="button"
                     onClick={() => toggleExpanded(d.course)}
                     aria-expanded={showUnits}
-                    aria-label={`${showUnits ? "Hide" : "Show"} the ${d.units.length} units of ${d.label}`}
-                    title={`${d.units.length} lectures / labs / tutorials`}
+                    aria-label={`${showUnits ? "Hide" : "Show"} the ${d.units.length} ${words.unit}s of ${d.label}`}
+                    title={`${d.units.length} ${words.unit}s`}
                     className="self-stretch px-3 text-base text-mist transition hover:text-paper"
                   >
                     <span aria-hidden className={`block transition-transform ${showUnits ? "rotate-90" : ""}`}>
@@ -199,7 +202,7 @@ export default function DeckPanel({
                             {unitOn ? "◆" : "◇"}
                           </span>
                           <span
-                            className={`min-w-0 flex-1 truncate font-sans text-sm ${
+                            className={`min-w-0 flex-1 font-sans text-sm ${
                               unitOn ? "text-paper" : "text-paperdim"
                             }`}
                           >

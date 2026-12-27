@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 24</title></head>
+<body>
+<span class="crumb">3.0 IP Routing › Section 24</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 24 · Topic 3.4 · Source: 24-02 至 24-05 (23 slides) ＋ Cisco 文件</p>
+<h1>HSRP 同 First Hop Redundancy Protocols</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>搵出 single point of failure，解釋點解 default gateway 需要特別處理</li>
+    <li>比較 HSRP、VRRP、GLBP</li>
+    <li>解釋 virtual IP、virtual MAC、active、standby 點運作</li>
+    <li>設定 HSRP，控制邊部係 active，睇懂 <code>show standby</code></li>
+    <li>解釋 pre-emption 同 active/active 設計</li>
+    <li>睇懂 <code>show standby brief</code> 同 <code>show vrrp brief</code>，判斷 group 正唔正常</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li>Hosts 的 default gateway 設成 <b>virtual IP</b>。HSRP 的 VIP 唔可以係任何一部 router 的真 IP；VRRP 就可以（address owner）</li>
+    <li>HSRP：Cisco、active / standby；VRRP：<b>open standard</b>、master / backup；GLBP（v2.0 冇列出）：Cisco、load balancing</li>
+    <li>Active = <b>最高 priority</b>（default 100），打和就<b>最高 IP</b></li>
+    <li>HSRP <b>preempt default 關</b>，舊 active 返嚟唔會自動搶返</li>
+    <li>HSRP hello <b>3 秒</b>、hold <b>10 秒</b>；v1 virtual MAC <b>0000.0C07.ACxx</b></li>
+  </ol>
+  <p><b>⏭️ v2.0 冇列出：</b>GLBP。知道佢會 load balance 就夠。</p>
+</div>
+
+<h2>1. Network redundancy</h2>
+<p>細 branch office 每樣設備得一部，任何一部壞咗就全公司斷網，每部都係 <b>single point of failure</b>。Redundancy 就係加後備 switch、router、Internet link，去除呢啲弱點。</p>
+<ul>
+<li><b>Access layer</b> 通常冇 redundancy，因為 PC 得一塊網卡；有兩塊網卡的 server 係例外</li>
+<li><b>Layer 3 routing</b> 做 redundancy 好容易：routing protocol 自動改路，或者用 floating static</li>
+</ul>
+<pre class="plain"><code>ip route 0.0.0.0 0.0.0.0 203.0.113.1        ! main, via SP1
+ip route 0.0.0.0 0.0.0.0 10.10.20.2 5       ! backup, via R2 (AD 5)</code></pre>
+<p><b>難搞的係 hosts</b>：PC 通常只由 DHCP 攞到<b>一個</b> default gateway。就算有 R1（10.10.10.2）同 R2（10.10.10.3），R1 一壞，PC 自己條線仲係 up，所以會繼續將 traffic 送去 .2，直到有人改設定。設多個 gateway 都唔可靠，因為 PC 未必即刻知道第一個死咗。</p>
+
+<h2>2. First Hop Redundancy Protocols (FHRP)</h2>
+<p>兩部 router 共用一個 <b>virtual IP (VIP)</b> 同 <b>virtual MAC</b>。PC 的 gateway 設成 VIP，邊部 router 頂上都好，PC 完全唔知。</p>
+<div class="box exam"><span class="label">⭐ 考試重點：三種 FHRP</span>
+<table>
+<tr><th></th><th>HSRP</th><th>VRRP</th><th>GLBP</th></tr>
+<tr><td>標準</td><td>Cisco</td><td><b>Open standard</b></td><td>Cisco</td></tr>
+<tr><td>角色</td><td>Active / standby</td><td>Master / backup</td><td>AVG + 多個 AVF</td></tr>
+<tr><td>同時用幾多部</td><td>一部</td><td>一部</td><td><b>多部，load balancing</b></td></tr>
+<tr><td>Preempt default</td><td><b>關</b></td><td><b>開</b></td><td>關（AVG）</td></tr>
+<tr><td>Multicast</td><td>224.0.0.2（v1）、224.0.0.102（v2）</td><td>224.0.0.18</td><td>224.0.0.102</td></tr>
+<tr><td>Virtual MAC</td><td>0000.0C07.ACxx（v1）</td><td>0000.5E00.01xx</td><td>0007.B400.xxyy</td></tr>
+</table>
+</div>
+
+<h2>3. HSRP 點運作</h2>
+<pre class="plain"><code>              Virtual IP  10.10.10.1
+              Virtual MAC 0000.0C07.AC01
+        +---------------------------------+
+   [ R1  active ]                  [ R2  standby ]
+   10.10.10.2                      10.10.10.3
+        |                                 |
+   -----+--------- 10.10.10.0/24 ---------+-----
+              |          |          |
+             PC1        PC2        PC3     gateway = 10.10.10.1</code></pre>
+<ol>
+<li>每部 router 有<b>自己</b>的真 IP 同 MAC，另外共用一個 VIP 同 virtual MAC</li>
+<li>選出 <b>active</b> 同 <b>standby</b></li>
+<li><b>Active 回應 ARP</b>，將 virtual MAC 話俾 PC 知，所有去 VIP 的 traffic 經佢</li>
+<li>兩部互送 <b>hello</b>。Standby 收唔到，就接手 VIP 同 virtual MAC</li>
+</ol>
+<div class="box tip"><span class="label">💡 點解要共用 MAC，唔淨係 IP</span><p>PC 的 ARP cache 記住咗 gateway 的 MAC。如果 failover 之後 MAC 變咗，PC 要等 ARP cache 過期先識更新。共用 virtual MAC，新 active 接手後 PC 乜都唔使改，只需 switch 更新個 port。</p></div>
+
+<h2>4. 設定</h2>
+<pre class="plain"><code>R1(config)#<b>interface g0/1</b>
+R1(config-if)#<b>ip address 10.10.10.2 255.255.255.0</b>
+R1(config-if)#<b>no shutdown</b>
+R1(config-if)#<b>standby 1 ip 10.10.10.1</b>
+R1(config-if)#<b>standby 1 priority 110</b>
+R1(config-if)#<b>standby 1 preempt</b>
+
+R2(config)#<b>interface g0/1</b>
+R2(config-if)#<b>ip address 10.10.10.3 255.255.255.0</b>
+R2(config-if)#<b>no shutdown</b>
+R2(config-if)#<b>standby 1 ip 10.10.10.1</b>
+R2(config-if)#<b>standby 1 priority 90</b></code></pre>
+<p><code>standby &lt;group&gt; …</code>：兩邊的 <b>group number 同 VIP 要一樣</b>。VIP 要喺同一 subnet，而且冇其他人用緊。</p>
+<pre class="plain"><code>R1#<b>show standby</b>
+GigabitEthernet0/1 - Group 1
+  State is Active
+  Virtual IP address is 10.10.10.1
+  Active virtual MAC address is 0000.0C07.AC01
+  Hello time 3 sec, hold time 10 sec
+  Preemption enabled
+  Active router is local
+  Standby router is 10.10.10.3, priority 90 (expires in 7 sec)
+  Priority 110 (configured 110)</code></pre>
+<p><code>show standby brief</code> 一行睇晒。Virtual MAC 最尾兩個 digits 係 <b>group number 的 hex</b>：group 1 = 01，group 10 = <b>0A</b>。</p>
+
+<h2>5. Priority 同 pre-emption</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：故障同復原</span>
+<table>
+<tr><th>事件</th><th>R1 有 <code>preempt</code></th><th>冇 <code>preempt</code>（default）</th></tr>
+<tr><td>正常（R1 110、R2 90）</td><td>R1 active</td><td>R1 active</td></tr>
+<tr><td>R1 壞</td><td>R2 active</td><td>R2 active</td></tr>
+<tr><td>R1 修好返嚟</td><td><b>R1 搶返 active</b></td><td><b>R2 繼續 active</b></td></tr>
+</table>
+</div>
+<p>冇 preempt 未必係壞事：R1 如果不停壞壞好好（flapping），唔搶返反而穩定。</p>
+<div class="box warn"><span class="label">⚠️ 常見陷阱</span><p>(1) R2 先開機，做咗 active；R1 priority 較高但<b>冇</b> preempt，後開機都唔會做 active。(2) HSRP 只睇 hello，如果 R1 只係<b>上游 link</b> 斷咗，佢仍然係 active。可以用 interface tracking 自動降 priority，或者好似 slide 咁加 backup route 經 R2。</p></div>
+<h3>Version</h3>
+<p>Default 係 version 1；version 2 有少少改進（更多 group、支援 IPv6）。<b>兩邊 version 一定要一樣</b>：<code>standby version 2</code>。</p>
+
+<h2>6. Active/active 設計</h2>
+<p>一部 router 長期閒置好浪費。HSRP 本身唔做 load balancing，但可以用兩個 groups 分工：</p>
+<ul>
+<li><b>方法一：同一個 subnet，兩個 VIP</b>。Group 1（.1）R1 active，group 2（.254）R2 active；一半 PC 用 .1，一半用 .254</li>
+<li><b>方法二：每個 VLAN 一個 active</b>。10.10.10.0/24 由 R1 做 active，10.10.20.0/24 由 R2 做 active。最常見，因為唔使將同一個 VLAN 的 PC 分兩種設定</li>
+</ul>
+<div class="box link"><span class="label">🔗 跨章連繫</span><p>HSRP active 要同 Spanning Tree 的 root bridge 放喺同一部設備，否則 traffic 會兜遠路。見 <a href="s25.html">Section 25</a>。</p></div>
+
+<h2>7. VRRP 同判讀狀態</h2>
+<pre class="plain"><code>R1(config-if)#<b>vrrp 10 ip 10.10.10.1</b>
+R1(config-if)#<b>vrrp 10 priority 110</b>
+
+R1#<b>show vrrp brief</b>
+Interface  Grp  Pri  Time  Own  Pre  State   Master addr  Group addr
+Gi0/1      10   110  3570       Y    Master  10.10.10.2   10.10.10.1
+
+R2#<b>show vrrp brief</b>
+Interface  Grp  Pri  Time  Own  Pre  State   Master addr  Group addr
+Gi0/1      10   100  3609       Y    Backup  10.10.10.2   10.10.10.1
+
+R1#<b>show standby brief</b>
+Interface  Grp  Pri P State   Active   Standby      Virtual IP
+Gi0/1      1    110 P Active  local    10.10.10.3   10.10.10.1</code></pre>
+<ul>
+<li><b>Pre Y</b> / <b>P</b> = 有 preempt。VRRP default 就有，HSRP 要自己開</li>
+<li>VRRP <b>Own</b> = 個 VIP 就係自己 interface 的 IP，priority 自動係 <b>255</b></li>
+<li>VRRP 每 <b>1 秒</b>送 advertisement，約 3.6 秒冇收到就接手（上面 Time 3609 ms）；HSRP 係 3 秒同 10 秒</li>
+<li>VRRP group 10 的 virtual MAC：<b>0000.5E00.010A</b></li>
+</ul>
+<div class="box exam"><span class="label">⭐ 考試重點：睇到乜 → 係乜</span>
+<table>
+<tr><th>狀態</th><th>意思</th></tr>
+<tr><td>一部 Active + 一部 Standby（VRRP：一部 Master，其他 Backup）</td><td><b>正常</b></td></tr>
+<tr><td><b>兩部都係 Active / Master</b></td><td>收唔到對方 hello：中間的 VLAN 或 trunk、ACL，或者 group、HSRP version 唔同</td></tr>
+<tr><td><b>Init</b></td><td>Interface down，或者未有 IP</td></tr>
+<tr><td>Standby 顯示 <b>unknown</b></td><td>對面未設好，或者去唔到</td></tr>
+<tr><td>Priority 高嗰部冇做 Active</td><td>HSRP 漏咗 <code>preempt</code></td></tr>
+<tr><td>Speak、Listen</td><td>選緊；第三部 router 長期 Listen 係正常</td></tr>
+</table>
+</div>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. PC 的 default gateway 應該設成 R1 的真 IP、R2 的真 IP，定 VIP？</summary><p>VIP。</p></details>
+<details class="q"><summary>Q2. R1 priority 100、IP .2；R2 priority 100、IP .3。同時開機，邊個 active？</summary><p>Priority 打和，IP 較高的 R2（.3）。</p></details>
+<details class="q"><summary>Q3. 寫指令：group 10、VIP 172.16.1.1、priority 150、開 pre-emption。</summary><p><code>standby 10 ip 172.16.1.1</code>、<code>standby 10 priority 150</code>、<code>standby 10 preempt</code>。</p></details>
+<details class="q"><summary>Q4. 公司混用 Cisco 同其他廠的 router。用邊個 FHRP？</summary><p>VRRP，因為係 open standard。</p></details>
+<details class="q"><summary>Q5. HSRPv1 group 20 的 virtual MAC 係乜？</summary><p>20 的 hex 係 14，所以 0000.0C07.AC14。</p></details>
+<details class="q"><summary>Q6. R1 priority 200，修好返上線之後仍然係 standby。點解？</summary><p>冇設 <code>standby … preempt</code>，HSRP default 唔會搶返。</p></details>
+<details class="q"><summary>Q7. Standby 點樣知道 active 死咗？最多等幾耐？</summary><p>收唔到 hello。Hello 每 3 秒，hold time 10 秒過咗就接手。</p></details>
+<details class="q"><summary>Q8. 邊個 FHRP 可以令同一個 VIP 的 traffic 同時由多部 router 處理？</summary><p>GLBP。</p></details>
+<details class="q"><summary>Q9. <code>show vrrp brief</code> 喺兩部 router 都顯示 Master。最先查乜？</summary><p>兩部之間的 L2：同一個 VLAN、trunk 有冇放行、有冇 ACL 擋住 hello；再對 group number。</p></details>
+<details class="q"><summary>Q10. VRRP group 20 的 virtual MAC？</summary><p>20 的 hex 係 14，所以 0000.5E00.0114。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li>FHRP = 俾 hosts 一個唔會壞的 default gateway（VIP + virtual MAC）</li>
+<li>HSRP Cisco active/standby；VRRP open master/backup；GLBP（v2.0 冇列出）Cisco load balance</li>
+<li><code>standby &lt;group&gt; ip / priority / preempt</code>；<code>show standby [brief]</code></li>
+<li>Priority default 100，高贏；打和睇 IP 高</li>
+<li>Preempt：HSRP default 關、VRRP default 開</li>
+<li>Hello 3、hold 10</li>
+<li>v1 MAC 0000.0C07.ACxx（xx = group 的 hex）</li>
+<li>Active 回應 ARP；failover 之後 PC 唔使改任何嘢</li>
+<li>每個 VLAN 分配唔同 active = 用盡兩部 router</li>
+<li>VRRP：Master / Backup、preempt default 開、1 秒、owner = 255、0000.5E00.01xx；兩個 Active = 收唔到 hello</li>
+</ul></div>
+</main>
+</body>
+</html>

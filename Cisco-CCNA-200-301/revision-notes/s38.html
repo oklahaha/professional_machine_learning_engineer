@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 38</title></head>
+<body>
+<span class="crumb">5.0 AI, and Network Operations and Management › Section 38</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 38 · Topics 5.3, 5.5 · Source: 38-02 至 38-15 (136 slides) ＋ Cisco 文件</p>
+<h1>Network Automation：Ansible、管理方式同 SDN</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>解釋 automation 解決咩問題，比較傳統同 controller-based networking</li>
+    <li>睇得明 JSON，認得 XML 同 YAML</li>
+    <li>對應 CRUD 同 HTTP verbs，讀 REST status codes，比較認證方法</li>
+    <li>比較 NETCONF、RESTCONF，同 Ansible、Terraform</li>
+    <li>解釋 SDN 三個 planes、northbound / southbound、underlay / overlay / fabric</li>
+    <li>認得 Catalyst Center、SD-Access、SD-WAN、ACI、Meraki 各做乜</li>
+    <li>用 Ansible 喺多部設備跑指令，讀懂結果</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li>Ansible：<b>agentless、push、YAML、SSH</b>；inventory 列設備，playbook 列 tasks</li>
+    <li><code>ios_command</code> 跑 <code>show</code>，<b>唔改</b>設定；<code>ios_config</code> <b>改</b>設定</li>
+    <li>五種管理方式：<b>device、cloud、controller、automation、infrastructure as code</b>，睇設定放喺邊</li>
+    <li>三個 planes：<b>data</b> 轉送、<b>control</b> 決定、<b>management</b> 設定同監察</li>
+    <li><b>Northbound</b>：controller 對 applications；<b>southbound</b>：controller 對設備</li>
+  </ol>
+  <p><b>⏭️ v2.0 冇列出：</b>第 3–5 節（JSON、REST、NETCONF）、第 9–10 節（SD-Access、SD-WAN）。只溫<b>第 1、6、7、8、11 節</b>就夠。</p>
+</div>
+
+<h2>1. 點解要 automation</h2>
+<table>
+<tr><th></th><th>傳統（逐部 SSH）</th><th>Automation / controller-based</th></tr>
+<tr><td>設定</td><td>逐部打，或者由 text file copy-paste</td><td>一次過推去所有設備</td></tr>
+<tr><td>出錯</td><td>Typo 多</td><td>少咗人手，錯少咗</td></tr>
+<tr><td>一致性</td><td><b>Configuration drift</b></td><td>Template + version control</td></tr>
+<tr><td>Troubleshooting</td><td>逐部登入睇</td><td>成個 network 一齊睇，事件會關聯</td></tr>
+<tr><td>擴展</td><td>設備越多越慢</td><td>多幾百部都差唔多</td></tr>
+<tr><td>成本</td><td>OPEX 高</td><td>OPEX 低</td></tr>
+</table>
+<p><b>Configuration drift</b>：唔同工程師長年累月逐部改，又冇記錄，結果每部設定都唔同，冇人講得清點解。</p>
+<p>NMS（例如 SolarWinds、Cisco Prime）用 SNMP 同 NetFlow 監察，出現咗好耐，但改設定的能力有限。</p>
+
+<h2>2. Python、Git 同 CI/CD</h2>
+<table>
+<tr><th>工具</th><th>做乜</th></tr>
+<tr><td><b>Python</b></td><td>最普遍的 network automation 語言：易讀、免費、好多現成例子</td></tr>
+<tr><td><b>Git</b></td><td><b>Distributed</b> version control：每部電腦都有完整 repository 同歷史，多人可以同時改</td></tr>
+<tr><td><b>GitHub</b></td><td>放 Git repository 的網站，加埋權限、任務管理</td></tr>
+<tr><td><b>CI/CD</b></td><td>Continuous Integration + Continuous Delivery / Deployment：自動 build、test、deploy，細改動密密出。工具例如 Jenkins</td></tr>
+</table>
+
+<h2>3. 資料格式：JSON、XML、YAML</h2>
+<p><b>Data serialization</b>：將有結構的資料變成標準文字格式，等另一個系統可以還原。三種格式都係純文字，人同機都睇得明。同一份資料：</p>
+<h3>JSON（JavaScript Object Notation）</h3>
+<pre><code>{
+  "interfaces": [
+    {
+      "name": "GigabitEthernet1",
+      "description": "Internet link",
+      "enabled": true,
+      "input_errors": 3,
+      "last_error": null,
+      "ipv4": { "ip": "192.168.0.1", "netmask": "255.255.255.0" }
+    },
+    {
+      "name": "GigabitEthernet2",
+      "enabled": false,
+      "ipv4": { "ip": "10.255.255.1", "netmask": "255.255.255.0" }
+    }
+  ]
+}</code></pre>
+<div class="box exam"><span class="label">📘 課程重點：JSON 六種 data types</span>
+<table>
+<tr><th>Type</th><th>樣</th><th>例子</th></tr>
+<tr><td><b>Object</b></td><td><code>{ }</code>，key/value pairs，<b>冇次序</b></td><td><code>{"ip": "192.168.0.1"}</code></td></tr>
+<tr><td><b>Array</b></td><td><code>[ ]</code>，values，<b>有次序</b></td><td><code>["Zoe", "Eve"]</code></td></tr>
+<tr><td>String</td><td>雙引號</td><td><code>"GigabitEthernet1"</code></td></tr>
+<tr><td>Number</td><td>冇引號</td><td><code>3</code></td></tr>
+<tr><td>Boolean</td><td>細楷，冇引號</td><td><code>true</code>、<code>false</code></td></tr>
+<tr><td>Null</td><td>細楷，冇引號</td><td><code>null</code></td></tr>
+</table>
+<ul>
+<li>Key 一定係<b>雙引號 string</b>；key 同 value 之間用 <code>:</code>；每對之間用 <code>,</code>，<b>最後一對後面冇逗號</b></li>
+<li>空格同換行冇意義；JSON <b>冇 comment</b></li>
+<li>Array 由 <b>0</b> 開始數：<code>interfaces[1].ipv4.ip</code> = <code>"10.255.255.1"</code></li>
+</ul>
+</div>
+<div class="box warn"><span class="label">⚠️ 常見陷阱</span><p><code>"enabled": "true"</code> 係 <b>string</b>，<code>"enabled": true</code> 先係 <b>boolean</b>。IP address 永遠係 string。</p></div>
+<h3>XML（eXtensible Markup Language）</h3>
+<pre><code>&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;interface&gt;
+  &lt;name&gt;GigabitEthernet1&lt;/name&gt;
+  &lt;enabled&gt;true&lt;/enabled&gt;
+  &lt;ipv4&gt;
+    &lt;ip&gt;192.168.0.1&lt;/ip&gt;
+    &lt;netmask&gt;255.255.255.0&lt;/netmask&gt;
+  &lt;/ipv4&gt;
+&lt;/interface&gt;</code></pre>
+<h3>YAML（YAML Ain't Markup Language）</h3>
+<pre><code>---
+interfaces:
+  - name: GigabitEthernet1
+    enabled: true
+    ipv4:
+      ip: 192.168.0.1
+      netmask: 255.255.255.0
+  - name: GigabitEthernet2
+    enabled: false</code></pre>
+<table>
+<tr><th></th><th>JSON</th><th>XML</th><th>YAML</th></tr>
+<tr><td>認住</td><td><code>{ } [ ]</code></td><td><code>&lt;tag&gt;…&lt;/tag&gt;</code></td><td>開頭 <code>---</code>、<code>-</code> 係 list</td></tr>
+<tr><td>縮排有冇意義</td><td>冇</td><td>冇</td><td><b>有</b></td></tr>
+<tr><td>常用喺</td><td>REST API</td><td>NETCONF、SOAP</td><td>Ansible playbook</td></tr>
+</table>
+
+<h2>4. REST API</h2>
+<p><b>API</b>（Application Programming Interface）令一個程式直接同另一個程式溝通。Web 服務主要有兩種：</p>
+<table>
+<tr><th></th><th>SOAP</th><th>REST</th></tr>
+<tr><td>性質</td><td><b>Protocol</b>，規矩嚴格</td><td><b>Architecture</b>，只係一套指引</td></tr>
+<tr><td>資料格式</td><td><b>只有 XML</b></td><td>任何，通常 <b>JSON</b></td></tr>
+<tr><td>Transport</td><td>通常 HTTP(S)</td><td>通常 HTTP(S)</td></tr>
+<tr><td>用落</td><td>較重</td><td>較快、較易</td></tr>
+</table>
+<div class="box exam"><span class="label">📘 課程重點：CRUD 對 HTTP verbs</span>
+<table>
+<tr><th>CRUD</th><th>HTTP verb</th><th>例子</th></tr>
+<tr><td><b>C</b>reate</td><td><b>POST</b></td><td>新增一個 VLAN</td></tr>
+<tr><td><b>R</b>ead</td><td><b>GET</b></td><td>攞 interface 清單</td></tr>
+<tr><td><b>U</b>pdate</td><td><b>PUT</b>（成個換）/ <b>PATCH</b>（改一部分）</td><td>改 description</td></tr>
+<tr><td><b>D</b>elete</td><td><b>DELETE</b></td><td>刪走一個 user</td></tr>
+</table>
+</div>
+<pre class="plain"><code>GET https://demo.flackbox.com/api/running/aaa/users/neil?dryrun
+    |-----------------------||-------------------------||-----|
+              host                   resource          parameters
+
+Header:  Accept: application/json
+Body:    only for POST, PUT and PATCH</code></pre>
+<div class="box exam"><span class="label">📘 課程重點：Status codes</span>
+<table>
+<tr><th>類別</th><th>意思</th><th>要記</th></tr>
+<tr><td>1xx</td><td>Informational</td><td></td></tr>
+<tr><td><b>2xx</b></td><td>成功</td><td><b>200</b> OK、<b>201</b> Created、<b>204</b> No Content</td></tr>
+<tr><td>3xx</td><td>Redirection</td><td></td></tr>
+<tr><td><b>4xx</b></td><td><b>Client</b> 錯</td><td><b>400</b> Bad Request、<b>401</b> Unauthorized、<b>403</b> Forbidden、<b>404</b> Not Found</td></tr>
+<tr><td><b>5xx</b></td><td><b>Server</b> 錯</td><td><b>500</b> Internal Server Error</td></tr>
+</table>
+<p><b>401</b> = 未認到你係邊個；<b>403</b> = server 明白但拒絕，最常見係認到你但你冇權限；亦可能係 IP 被擋。</p>
+</div>
+<h3>REST 的 constraints</h3>
+<table>
+<tr><th>Constraint</th><th>意思</th></tr>
+<tr><td><b>Client-server</b></td><td>Client 問，server 答</td></tr>
+<tr><td><b>Stateless</b></td><td>Server <b>唔記住</b>之前的 request，每次要帶齊資料</td></tr>
+<tr><td><b>Cacheable</b></td><td>回覆要講明可唔可以 cache</td></tr>
+<tr><td>Uniform interface</td><td>統一格式</td></tr>
+<tr><td>Layered system</td><td>中間有 load balancer，兩邊都唔使知</td></tr>
+<tr><td>Code on demand</td><td>Server 可以送 code 俾 client 行（<b>可選</b>）</td></tr>
+</table>
+<h3>認證方法</h3>
+<table>
+<tr><th>方法</th><th>點運作</th><th>留意</th></tr>
+<tr><td><b>Basic</b></td><td>每次送 username + password</td><td>只係 Base64 編碼，<b>唔係加密</b>，一定要用 HTTPS</td></tr>
+<tr><td><b>API key</b></td><td>喺 admin portal 攞一條 key，每次帶住</td><td>可以分權限；通常<b>好耐先過期</b>；server 每次要查權限</td></tr>
+<tr><td><b>Bearer token</b></td><td>先用 basic 或 API key 登入，換一個 token</td><td>權限寫喺 token 入面；通常<b>好快過期</b>，較安全</td></tr>
+</table>
+<p>測試工具：<b>Postman</b>（GUI）、<code>curl</code>、Python 的 <code>requests</code>。</p>
+
+<h2>5. YANG、NETCONF、RESTCONF、gRPC</h2>
+<p><b>YANG</b> 係 <b>data modelling language</b>：定義設備設定的<b>結構</b>（interface 有 name、enabled…）。下面三個係將呢啲資料送來送去的方法：</p>
+<div class="box exam"><span class="label">📘 課程重點</span>
+<table>
+<tr><th></th><th>NETCONF</th><th>RESTCONF</th><th>gRPC</th></tr>
+<tr><td>Transport</td><td><b>SSH</b>（TCP 830）/ TLS</td><td><b>HTTPS</b></td><td><b>HTTP/2</b></td></tr>
+<tr><td>Encoding</td><td><b>XML</b></td><td><b>XML 或 JSON</b></td><td>Protocol Buffers</td></tr>
+<tr><td>操作</td><td><code>&lt;get-config&gt;</code>、<code>&lt;edit-config&gt;</code></td><td>GET、POST、PUT、PATCH、DELETE</td><td>RPC</td></tr>
+<tr><td>特點</td><td>設計嚟取代 SNMP</td><td>簡單版，<b>唔係</b>取代 NETCONF</td><td>適合收集 telemetry</td></tr>
+</table>
+</div>
+<div class="box note"><span class="label">📝 Slide 更正</span><p>Slide 話 RESTCONF 係 "IETF draft"。佢 2017 年已經成為正式標準（<b>RFC 8040</b>）。</p></div>
+
+<h2>6. Ansible、Terraform、Puppet、Chef</h2>
+<p>唔使自己寫 program，用現成工具由一個中央位置管理大量設備。</p>
+<div class="box exam"><span class="label">⭐ 考試重點</span>
+<table>
+<tr><th></th><th>Ansible</th><th>Terraform</th><th>Puppet</th><th>Chef</th></tr>
+<tr><td>Agent</td><td><b>唔使</b></td><td><b>唔使</b></td><td>要</td><td>要</td></tr>
+<tr><td>Push / pull</td><td><b>Push</b></td><td><b>Push</b></td><td>Pull（每 30 分鐘）</td><td>Pull</td></tr>
+<tr><td>寫法</td><td><b>YAML</b> playbook</td><td><b>HCL</b></td><td>Manifest（自家 DSL）</td><td>Recipe、cookbook（Ruby）</td></tr>
+<tr><td>溝通</td><td><b>SSH</b></td><td>REST API、NETCONF、SSH</td><td>經 agent</td><td>經 agent</td></tr>
+</table>
+<p>Cisco 設備好少裝到 agent，所以 network 多數用 <b>Ansible 同 Terraform</b>。v2.0 只點名 <b>Ansible</b>。</p>
+</div>
+<table>
+<tr><th></th><th>Ansible</th><th>Terraform</th></tr>
+<tr><td>主要用途</td><td><b>設定</b>已經有的設備</td><td><b>建立</b> infrastructure（Infrastructure as Code）</td></tr>
+<tr><td>方式</td><td><b>Procedural</b>：一步一步講點做</td><td><b>Declarative</b>：講最終要係點，工具自己諗步驟</td></tr>
+<tr><td>改動</td><td>Mutable：直接改</td><td>平台改得到就直接改，改唔到先<b>拆咗再起過</b></td></tr>
+<tr><td>記住自己起過乜</td><td>唔會</td><td>會，用 <b>state file</b></td></tr>
+</table>
+<div class="box note"><span class="label">📝 Slide 更正</span><p>Slide 話 Terraform「immutable by default」，即係一改就拆咗再起過。其實要睇改邊樣，<code>terraform plan</code> 會列明：<code>~</code> 係<b>直接改</b>（update in-place），<code>-/+</code> 係<b>拆咗再起過</b>（replace）。所以 apply 之前一定要睇 plan。</p></div>
+<h3>Ansible 四件嘢</h3>
+<table>
+<tr><th>組件</th><th>作用</th></tr>
+<tr><td><b>Inventory</b></td><td>有邊啲設備</td></tr>
+<tr><td><b>Playbook</b></td><td>要做啲乜（YAML）</td></tr>
+<tr><td><b>Module</b></td><td>現成的 Python script，例如 <code>ios_config</code></td></tr>
+<tr><td><code>ansible.cfg</code></td><td>Ansible 自己的設定</td></tr>
+</table>
+<p>先寫 inventory，之後所有例子都用佢：</p>
+<pre class="plain"><code># hosts.ini  (inventory)
+[routers]
+r1 ansible_host=10.0.0.1
+r2 ansible_host=10.0.0.2
+
+[routers:vars]
+ansible_connection=ansible.netcommon.network_cli
+ansible_network_os=cisco.ios.ios
+ansible_user=admin2</code></pre>
+<h3>用 Ansible 跑指令</h3>
+<p><b>Ad-hoc</b>：一次過問所有 routers，唔使寫 playbook：</p>
+<pre class="plain"><code>$ <b>ansible routers -i hosts.ini -m cisco.ios.ios_command \</b>
+    -a "commands='show ip interface brief'" --ask-pass</code></pre>
+<p><b>Playbook</b>：檢查 OSPF neighbors，再印出來：</p>
+<pre><code>---
+- name: Check OSPF on every router
+  hosts: routers
+  gather_facts: false
+  tasks:
+    - name: Read the neighbors
+      cisco.ios.ios_command:
+        commands:
+          - show ip ospf neighbor
+      register: result
+    - name: Print them
+      ansible.builtin.debug:
+        var: result.stdout_lines</code></pre>
+<p>同一個 inventory，將 NTP server <b>設定</b>落所有 routers：</p>
+<pre><code>---
+- name: Set NTP on every router
+  hosts: routers
+  gather_facts: false
+  tasks:
+    - name: Add the NTP server
+      cisco.ios.ios_config:
+        lines:
+          - ntp server 10.0.1.100</code></pre>
+<pre class="plain"><code>$ <b>ansible-playbook -i hosts.ini ntp.yml --ask-pass</b>
+
+PLAY RECAP
+r1  : ok=1   changed=1   unreachable=0   failed=0
+r2  : ok=0   changed=0   unreachable=1   failed=0</code></pre>
+<div class="box exam"><span class="label">⭐ 考試重點：Module 同結果</span>
+<table>
+<tr><th>Module</th><th>做乜</th></tr>
+<tr><td><code>ios_command</code></td><td>跑 <code>show</code> 等 EXEC 指令，<b>唔改</b>設定</td></tr>
+<tr><td><code>ios_config</code></td><td><b>改</b>設定</td></tr>
+</table>
+<table>
+<tr><th>Recap</th><th>意思</th></tr>
+<tr><td><b>ok</b></td><td>Task 完成</td></tr>
+<tr><td><b>changed</b></td><td>真係改咗嘢。再跑一次應該係 0（<b>idempotent</b>）。0 只代表<b>冇 task 報告有改動</b>，唔代表設定一定啱：連唔到、task 被 <code>when</code> 跳過（skipped）、淨係跑 <code>show</code>，全部都係 0</td></tr>
+<tr><td><b>unreachable</b></td><td>SSH 去唔到：IP、密碼、VTY</td></tr>
+<tr><td><b>failed</b></td><td>去到，但 task 出錯，例如指令打錯</td></tr>
+</table>
+</div>
+<h3>Terraform 流程</h3>
+<pre class="plain"><code>write HCL --&gt; terraform plan --&gt; terraform apply --&gt; state file
+              compare with       make the            updated
+              the state file     changes</code></pre>
+<p><b>Resource</b> = 要起的嘢（VM、network）；<b>provider</b> = 接去 AWS、IOS-XE 等平台的 plug-in。兩個可以一齊用：Terraform 起好，Ansible 落設定。</p>
+
+<h2>7. SDN（Software Defined Networking）</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：三個 planes</span>
+<table>
+<tr><th>Plane</th><th>做乜</th><th>例子</th></tr>
+<tr><td><b>Data</b>（forwarding）</td><td><b>轉送</b>用戶 traffic</td><td>查 MAC table、routing table 之後送出</td></tr>
+<tr><td><b>Control</b></td><td><b>決定</b>點轉送</td><td>OSPF、STP、ARP</td></tr>
+<tr><td><b>Management</b></td><td><b>設定同監察</b>設備</td><td>SSH、SNMP、HTTPS、API</td></tr>
+</table>
+</div>
+<p>傳統上每部設備自己有齊 control 同 data plane。SDN 將 <b>control plane 抽去中央 controller</b>，設備只負責轉送。</p>
+<pre class="plain"><code>      [ Applications ]           monitoring, automation scripts
+             |
+             |  NORTHBOUND API   usually REST
+             |
+     [ SDN controller ]          control plane
+             |
+             |  SOUTHBOUND API   NETCONF, RESTCONF, OpenFlow,
+             |                   SNMP, SSH
+             |
+[ switch ] [ router ] [ AP ]     data plane</code></pre>
+<ul>
+<li><b>Pure SDN</b>：control plane 全部喺 controller；<b>hybrid SDN</b>：大部分喺 controller，設備保留少少。現實大多係 hybrid</li>
+</ul>
+<table>
+<tr><th>Cisco controller</th><th>管邊度</th></tr>
+<tr><td><b>APIC</b>（ACI，Application Centric Infrastructure）</td><td><b>Data center</b>，Nexus switches</td></tr>
+<tr><td><b>Catalyst Center</b>（舊名 <b>DNA Center</b>，再舊係 APIC-EM）</td><td><b>Enterprise</b>：campus、branch、WAN</td></tr>
+</table>
+
+<h2>8. Catalyst Center 同 intent-based networking</h2>
+<p><b>IBN</b>：你講<b>想要乜（intent）</b>，controller 翻譯成設定，推去所有設備，再不停檢查有冇做到。例：你只係講「voice 同 video 優先」，Catalyst Center 會按每款設備自動落 QoS 設定，由幾個月變幾分鐘。</p>
+<table>
+<tr><th>功能</th><th>做乜</th></tr>
+<tr><td><b>Design / Policy / Provision</b></td><td>畫好 sites、定 policy、推落設備</td></tr>
+<tr><td><b>Network Plug and Play</b></td><td>分行插電就得。新設備用 <b>DHCP option 43</b> 或 DNS <code>pnpserver.&lt;domain&gt;</code> 搵到 Catalyst Center，自動攞設定</td></tr>
+<tr><td><b>SWIM</b></td><td>集中管理 software image 同升級</td></tr>
+<tr><td><b>Assurance</b></td><td>監察 network 有冇達到 intent，報告問題同建議修復方法</td></tr>
+<tr><td><b>REST API</b></td><td>GUI 大部分功能，northbound API 都做到</td></tr>
+</table>
+
+<h2>9. SD-Access：underlay、overlay、fabric</h2>
+<div class="box exam"><span class="label">📘 課程重點</span>
+<table>
+<tr><th>名詞</th><th>意思</th></tr>
+<tr><td><b>Underlay</b></td><td><b>實體</b> network：switches、線、IP 連通。新起的用 L3 links + <b>IS-IS</b></td></tr>
+<tr><td><b>Overlay</b></td><td>喺 underlay 上面用 tunnel 砌的<b>邏輯</b> network</td></tr>
+<tr><td><b>Fabric</b></td><td>Underlay + overlay 合起來</td></tr>
+</table>
+<table>
+<tr><th>Plane</th><th>技術</th><th>做乜</th></tr>
+<tr><td><b>Control</b></td><td><b>LISP</b></td><td>記住邊個 host 喺邊部 switch 後面</td></tr>
+<tr><td><b>Data</b></td><td><b>VXLAN</b></td><td>Switch 之間的 tunnel</td></tr>
+<tr><td><b>Policy</b></td><td><b>Cisco TrustSec (CTS)</b></td><td>按 <b>SGT</b>（group tag）決定邊個可以同邊個通</td></tr>
+</table>
+</div>
+<pre class="plain"><code>[ edge 10.10.10.1 ] -- "Where is 192.168.1.2?" --&gt; [ control node ]
+                    &lt;-- "Behind 10.10.10.2" ------       (LISP)
+
+192.168.1.1                                       192.168.1.2
+     |                                                 |
+[ edge 10.10.10.1 ] ======= VXLAN tunnel ======= [ edge 10.10.10.2 ]</code></pre>
+<p>傳統保安靠 VLAN、IP 同 ACL，用戶搬位就要改設定。SD-Access 睇<b>身份</b>：<b>ISE</b> 認證用戶、派 SGT；<b>Catalyst Center</b> 定 policy。用戶去到邊都係同一套權限。</p>
+
+<h2>10. SD-WAN</h2>
+<p>自動起 WAN 連接，唔理底層係 MPLS、Internet 定 5G（<b>transport independent</b>），仲會按 application 揀路。</p>
+<div class="box exam"><span class="label">📘 課程重點：四個組件（新舊名都要識）</span>
+<table>
+<tr><th>Plane</th><th>新名</th><th>舊名</th><th>做乜</th></tr>
+<tr><td><b>Data</b></td><td>WAN Edge router</td><td>vEdge</td><td>分行之間起 <b>IPsec</b> tunnels，送 traffic</td></tr>
+<tr><td><b>Control</b></td><td>SD-WAN <b>Controller</b></td><td><b>vSmart</b></td><td>用 <b>OMP</b> 派 routes 同 policy，係個腦</td></tr>
+<tr><td><b>Management</b></td><td>SD-WAN <b>Manager</b></td><td><b>vManage</b></td><td>GUI，集中設定同監察</td></tr>
+<tr><td><b>Orchestration</b></td><td>SD-WAN <b>Validator</b></td><td><b>vBond</b></td><td><b>認證</b>新加入的設備，介紹佢哋互相認識</td></tr>
+</table>
+</div>
+<ul>
+<li>Default 起 <b>full mesh</b> IPsec tunnels</li>
+<li><b>BFD</b> 喺每條 tunnel 量度 latency、jitter、loss</li>
+<li><b>Application-aware routing</b>：voice 要求 150 ms，邊條線達標就行邊條；冇一條達標，default 就行其他線</li>
+</ul>
+
+<h2>11. 五種管理方式</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：由邊度管理 network</span>
+<table>
+<tr><th>方式</th><th>設定放喺邊</th><th>好處</th><th>弱點</th><th>例子</th></tr>
+<tr><td><b>Device-based</b></td><td>每部設備自己</td><td>簡單，唔靠其他系統</td><td>慢、易錯、configuration drift</td><td>SSH、console、設備自己的 GUI</td></tr>
+<tr><td><b>Cloud-based</b></td><td>廠商的 cloud</td><td>唔使養 server；分店插電就用</td><td>要有 Internet、月費、跟廠商走</td><td><b>Meraki Dashboard</b></td></tr>
+<tr><td><b>Controller-based</b></td><td>自己的 controller</td><td>成個 network 一齊管，有 policy 同 assurance</td><td>Controller 要做 redundancy</td><td>Catalyst Center、WLC、APIC</td></tr>
+<tr><td><b>Automation-based</b></td><td>Script 或者 playbook</td><td>大量重複工作好快</td><td>要有人識寫、識維護</td><td>Python、<b>Ansible</b></td></tr>
+<tr><td><b>Infrastructure as code</b></td><td><b>Git</b> 入面的檔案</td><td>有版本、改之前可以 review、可以由零重建</td><td>成個 team 要改變做法</td><td>Terraform + Git</td></tr>
+</table>
+</div>
+<p>記法：問「<b>真正的設定放喺邊</b>？」就分得清。現實多數混用，例如 campus 用 Catalyst Center，分店用 Meraki，再用 Ansible 做例行檢查。</p>
+<p><b>Cisco Meraki</b>：設備插電連上 Internet，就自動登記同攞設定，適合好多細分店、冇駐場 IT。</p>
+<div class="box link"><span class="label">🔗 跨章連繫</span><p>SNMP 見 <a href="s34.html">Section 34</a>；WLC 見 <a href="s37.html">Section 37</a>；MPLS 同 IPsec VPN 見 <a href="s31.html">Section 31</a>；Catalyst Center 的 AI 功能見 <a href="s39.html">Section 39</a>。</p></div>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 用 REST API 只改一個 interface 的 description，其他設定不變。用邊個 verb？</summary><p>PATCH。PUT 會將成個 resource 換走。</p></details>
+<details class="q"><summary>Q2. API 回覆 403。係 username 打錯咗？</summary><p>多數唔係，認證失敗通常係 401。403 Forbidden 最常見係帳戶冇權限，亦可能係 server 限制咗來源 IP。</p></details>
+<details class="q"><summary>Q3. <code>{"vlans": [10, 20, 30], "name": "SW1"}</code> 入面，<code>vlans</code> 的 value 係咩 type？第一個值係幾多？</summary><p>Array（入面係 numbers）；<code>vlans[0]</code> = 10。</p></details>
+<details class="q"><summary>Q4. 搵錯處：<code>{'name': "R1", "enabled": True,}</code></summary><p>三個錯：key 用咗單引號；<code>True</code> 應該細楷 <code>true</code>；最後多咗逗號。</p></details>
+<details class="q"><summary>Q5. 自己寫的 Python script 向 Catalyst Center 攞設備清單。用緊 northbound 定 southbound API？</summary><p>Northbound（application 對 controller）。</p></details>
+<details class="q"><summary>Q6. OSPF 計最短路、SSH 登入設備、switch 按 MAC table 轉送，各屬邊個 plane？</summary><p>Control；management；data。</p></details>
+<details class="q"><summary>Q7. Ansible 點解特別適合 network 設備？</summary><p>唔使喺設備裝 agent，用 SSH push 就得，playbook 係易讀的 YAML。</p></details>
+<details class="q"><summary>Q8. SD-Access 入面，VXLAN、LISP、SGT 各負責乜？</summary><p>VXLAN：data plane 的 tunnel；LISP：control plane，查 host 喺邊；SGT：policy，標記用戶屬邊個 group。</p></details>
+<details class="q"><summary>Q9. SD-WAN 新 router 開機，邊個組件負責認證佢？舊名叫乜？</summary><p>SD-WAN Validator；vBond。</p></details>
+<details class="q"><summary>Q10. 邊種格式的縮排錯咗就會出事？</summary><p>YAML。JSON 同 XML 的空格冇意義。</p></details>
+<details class="q"><summary>Q11. NETCONF 同 RESTCONF 的 transport 同 encoding？</summary><p>NETCONF：SSH（或 TLS）+ XML。RESTCONF：HTTPS + XML 或 JSON。</p></details>
+<details class="q"><summary>Q12. 50 間細分店冇駐場 IT，想寄部設備去、插電就用。揀邊種管理方式？</summary><p>Cloud-based，例如 Meraki。</p></details>
+<details class="q"><summary>Q13. 公司要求每次改 network 設定都要有人 review，而且可以還原去任何舊版本。邊種方式？</summary><p>Infrastructure as code：設定當 code 放喺 Git。</p></details>
+<details class="q"><summary>Q14. Ansible recap：<code>r3 : ok=0 changed=0 unreachable=1</code>。係 playbook 寫錯定連唔到？</summary><p>連唔到：Ansible SSH 唔入 r3。查 IP、帳戶同 VTY。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li>YAML 睇縮排、Ansible 用</li>
+<li>Ansible push、agentless、YAML；Terraform declarative、HCL、state；Puppet / Chef pull、agent</li>
+<li>Data 轉送、control 決定、management 設定</li>
+<li>North = apps（REST）；south = 設備</li>
+<li>APIC = data center；Catalyst Center = enterprise</li>
+<li><code>ios_command</code> 睇（changed 永遠 0）、<code>ios_config</code> 改；changed = 0 只代表冇 task 報告有改動，唔代表設定啱</li>
+<li>Device、cloud、controller、automation、IaC：問設定放喺邊</li>
+</ul></div>
+<div class="box exam"><span class="label">📘 課程速記（v2.0 冇列出）</span><ul>
+<li>POST 新增、GET 讀、PUT 換、PATCH 改、DELETE 刪</li>
+<li>200 OK、201 Created、204 No Content、400 Bad、401 未認證、403 冇權、404 搵唔到、500 server 死</li>
+<li>JSON：{} object、[] array、雙引號、true / false / null 細楷、冇尾逗號</li>
+<li>XML 有 tags、NETCONF 用</li>
+<li>REST = architecture、stateless；SOAP = protocol、只 XML</li>
+<li>NETCONF SSH + XML；RESTCONF HTTPS + JSON / XML；gRPC HTTP/2；YANG = model</li>
+<li>SD-Access：LISP、VXLAN、CTS；underlay 實體、overlay 邏輯</li>
+<li>SD-WAN：Edge、Controller (vSmart)、Manager (vManage)、Validator (vBond)</li>
+</ul></div>
+</main>
+</body>
+</html>

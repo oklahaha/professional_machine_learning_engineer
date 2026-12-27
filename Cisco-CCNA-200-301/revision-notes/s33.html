@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 33</title></head>
+<body>
+<span class="crumb">4.0 Network Services and Security › Section 33</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 33 · Topic 4.1 · Source: 33-02 至 33-11 (76 slides) ＋ Cisco 文件</p>
+<h1>Cisco Device Security：密碼、SSH、AAA 同 NTP</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>設定 console、VTY、enable 三個關卡的密碼</li>
+    <li>分清 <code>login</code>、<code>login local</code>，同 <code>enable password</code>、<code>enable secret</code></li>
+    <li>由零設定 SSH，並關掉 Telnet</li>
+    <li>解釋 AAA，比較 RADIUS 同 TACACS+</li>
+    <li>設定 privilege level、banner、NTP，關掉冇用的服務</li>
+    <li>驗證 router 做 AAA client 時去唔去到 server</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li>SSH 五步：<b>hostname → ip domain-name → crypto key generate rsa → username → VTY <code>login local</code> + <code>transport input ssh</code></b></li>
+    <li><code>login</code> 用 <b>line password</b>；<code>login local</code> 用 <b>本機 username</b></li>
+    <li><b>enable secret</b> 以 hash 存，優先過 <code>enable password</code>；<code>service password-encryption</code> 只係 type 7，好弱</li>
+    <li>TACACS+：<b>TCP 49</b>、加密成個 body（header 睇得到）、AAA 分開；RADIUS：<b>UDP 1812/1813</b>、只加密 password</li>
+    <li>限制邊個可以 SSH 入嚟：ACL + <b><code>access-class … in</code></b>（VTY），唔係 <code>ip access-group</code></li>
+  </ol>
+  <p><b>⏭️ v2.0 冇列出：</b>NTP。但真實工作一定用到。</p>
+</div>
+
+<h2>1. 三個關卡</h2>
+<p>出廠的 router 同 switch <b>冇任何密碼</b>，插條 console 線就入到。第一件事就係鎖好：</p>
+<pre class="plain"><code>console cable --&gt; [ line console 0 ] --+
+                                       +--&gt; R1&gt; --[ enable ]--&gt; R1#
+Telnet / SSH  --&gt; [ line vty 0 15  ] --+</code></pre>
+<pre class="plain"><code>R1(config)#<b>line console 0</b>
+R1(config-line)#<b>password Flackbox1</b>
+R1(config-line)#<b>login</b>
+
+R1(config)#<b>line vty 0 15</b>
+R1(config-line)#<b>password Flackbox2</b>
+R1(config-line)#<b>login</b>
+
+R1(config)#<b>enable secret Flackbox4</b></code></pre>
+<ul>
+<li>Console 一次只可以一個人，所以永遠係 <b>line 0</b></li>
+<li><b>VTY</b>（virtual terminal）俾 Telnet 同 SSH 用，<code>0 15</code> 即係最多 16 個人同時連</li>
+<li><code>login</code> 先會真正<b>要求</b>密碼；冇打 <code>login</code>，設咗 password 都唔會問</li>
+</ul>
+<div class="box warn"><span class="label">⚠️ VTY 冇設密碼</span><p>打咗 <code>login</code> 但冇 <code>password</code>，Telnet 會見到 <code>Password required, but none set</code> 並即時斷線。IOS default 係拒絕遙距登入，唔係任人入。</p></div>
+<h3>Exec timeout</h3>
+<p>冇動作 <b>10 分鐘</b>（default）就登出。<code>exec-timeout 5 30</code> = 5 分 30 秒。<code>exec-timeout 0</code> = 永不登出，只適合 lab。</p>
+<h3>限制來源</h3>
+<pre class="plain"><code>R1(config)#<b>access-list 1 permit host 10.0.0.10</b>
+R1(config)#<b>line vty 0 15</b>
+R1(config-line)#<b>access-class 1 in</b></code></pre>
+<p>其他 IP 會見到 <code>Connection refused by remote host</code>。</p>
+
+<h2>2. enable password、enable secret、service password-encryption</h2>
+<div class="box exam"><span class="label">⭐ 考試重點</span>
+<table>
+<tr><th></th><th>enable password</th><th>enable secret</th></tr>
+<tr><td>喺 running-config 顯示</td><td><b>明文</b></td><td><b>Hash</b>。舊 IOS 係 type 5；IOS XE 16.10 起 default 係 <b>type 9</b></td></tr>
+<tr><td>兩樣都設</td><td>冇用</td><td><b>用呢個</b></td></tr>
+<tr><td>建議</td><td>唔好用</td><td><b>用</b></td></tr>
+</table>
+</div>
+<p>Line password（console、VTY）default 都係明文。<code>service password-encryption</code> 會將所有明文密碼變成 <b>type 7</b>：</p>
+<pre class="plain"><code>R1(config)#<b>service password-encryption</b>
+
+enable secret 5 $1$mERr$ABB9Y2FkwbWuPLfUgLUxf1
+line con 0
+ password 7 0807404F0A1207180A5A</code></pre>
+<div class="box warn"><span class="label">⚠️ Type 7 好易破解</span><p>佢只係防止有人喺你背後偷望，網上工具一秒就還原到。真正保護要靠 hash（<code>secret</code>），即係 <code>enable secret</code> 同 <code>username … secret</code>。</p></div>
+
+<h2>3. Usernames 同 privilege levels</h2>
+<p>全部人用同一個 line password，就唔知邊個做過乜，亦冇得分權限。改用個別 username：</p>
+<pre class="plain"><code>R1(config)#<b>username admin1 secret Flackbox1</b>
+R1(config)#<b>username admin2 privilege 15 secret Flackbox2</b>
+R1(config)#<b>line vty 0 15</b>
+R1(config-line)#<b>login local</b></code></pre>
+<div class="box exam"><span class="label">⭐ 考試重點：Privilege level（0–15，共 16 級）</span>
+<table>
+<tr><th>Level</th><th>名</th><th>權限</th></tr>
+<tr><td><b>0</b></td><td>Zero</td><td>只有 5 個指令：logout、enable、disable、help、exit</td></tr>
+<tr><td><b>1</b></td><td>User</td><td>User EXEC <code>&gt;</code>。Username 冇指定就係呢級</td></tr>
+<tr><td><b>15</b></td><td>Privileged</td><td>Privileged EXEC <code>#</code>，全部權限</td></tr>
+</table>
+</div>
+<ul>
+<li>admin1 登入後見到 <code>R1&gt;</code>；admin2 直接見到 <code>R1#</code></li>
+<li>2–14 級可以自訂：<code>privilege exec level 5 show running-config</code> 令 level 5 用到呢個指令</li>
+<li><code>enable secret level 5 secret2</code> 設定去 level 5 的密碼，用戶打 <code>enable 5</code></li>
+<li>查自己：<code>show privilege</code></li>
+</ul>
+
+<h2>4. SSH</h2>
+<p><b>Telnet 全程明文</b>，用 Wireshark 就睇到 username 同 password。SSH 全程加密。</p>
+<div class="box exam"><span class="label">⭐ 考試重點：完整 SSH 設定</span>
+<pre class="plain"><code>Router(config)#<b>hostname R1</b>
+R1(config)#<b>ip domain-name flackbox.com</b>
+R1(config)#<b>crypto key generate rsa</b>
+How many bits in the modulus [512]: <b>2048</b>
+R1(config)#<b>ip ssh version 2</b>
+R1(config)#<b>username Flackbox secret Flackbox1</b>
+R1(config)#<b>line vty 0 15</b>
+R1(config-line)#<b>transport input ssh</b>
+R1(config-line)#<b>login local</b></code></pre>
+<table>
+<tr><th>步驟</th><th>點解要</th></tr>
+<tr><td>hostname + domain name</td><td>Key 的名由兩者組成（R1.flackbox.com）。用 default hostname "Router" 會被拒絕</td></tr>
+<tr><td>RSA key</td><td>SSHv2 最少 <b>768 bits</b>；今日最少用 2048</td></tr>
+<tr><td>username</td><td>SSH <b>唔支援</b> line password，一定要 username</td></tr>
+<tr><td><code>transport input ssh</code></td><td>只准 SSH，即係關咗 Telnet</td></tr>
+</table>
+</div>
+<p>Switch 仲要有 management IP（SVI）同 <code>ip default-gateway</code>。驗證：<code>show ip ssh</code>、<code>show ssh</code>。</p>
+
+<h2>5. AAA</h2>
+<p>50 部設備各有 local username，一個同事離職就要改 50 次。<b>AAA server</b>（例如 Cisco <b>ISE</b>）集中管理，仲可以接 Active Directory。</p>
+<div class="box exam"><span class="label">⭐ 考試重點：三個 A</span>
+<table>
+<tr><th></th><th>問乜</th><th>例子</th></tr>
+<tr><td><b>Authentication</b></td><td>你係<b>邊個</b>？</td><td>Username + password</td></tr>
+<tr><td><b>Authorization</b></td><td>你可以<b>做乜</b>？</td><td>准唔准打 <code>reload</code></td></tr>
+<tr><td><b>Accounting</b></td><td>你<b>做過乜</b>？</td><td>記錄邊個幾點改咗設定</td></tr>
+</table>
+<p>Authentication 係必須；authorization 同 accounting 可選。</p>
+</div>
+<div class="box exam"><span class="label">⭐ 考試重點：RADIUS 對 TACACS+</span>
+<table>
+<tr><th></th><th>RADIUS</th><th>TACACS+</th></tr>
+<tr><td>Transport</td><td><b>UDP</b> 1812（auth）、1813（accounting）</td><td><b>TCP</b> 49</td></tr>
+<tr><td>加密</td><td>只有 <b>password</b></td><td><b>成個 body</b>，header 除外</td></tr>
+<tr><td>三個 A</td><td>Authentication 同 authorization 合埋</td><td><b>分開</b>，可以逐個指令授權</td></tr>
+<tr><td>典型用途</td><td><b>End users</b>：VPN、802.1X、Wi-Fi</td><td><b>管理員</b>登入 Cisco 設備</td></tr>
+</table>
+</div>
+<pre class="plain"><code>PC ---- SSH ----&gt; [ R1 ] ---- RADIUS / TACACS+ ----&gt; [ AAA server ]
+                  AAA client                            |
+                                                 Active Directory
+
+R1(config)#<b>username BackupAdmin secret Flackbox1</b>
+R1(config)#<b>aaa new-model</b>
+R1(config)#<b>tacacs server Server1</b>
+R1(config-server-tacacs)#<b>address ipv4 10.10.10.10</b>
+R1(config-server-tacacs)#<b>key Flackbox1</b>
+R1(config)#<b>aaa group server tacacs+ FB-TG</b>
+R1(config-sg-tacacs+)#<b>server name Server1</b>
+R1(config)#<b>aaa authentication login default group FB-TG local</b></code></pre>
+<ul>
+<li>最後一行：先問 FB-TG 入面的 servers，<b>全部冇回應</b>先用 <code>local</code></li>
+<li>RADIUS 一樣寫法，將 <code>tacacs</code> 換成 <code>radius</code></li>
+<li>舊語法 <code>radius-server host …</code>、<code>tacacs-server host …</code> 將會淘汰</li>
+</ul>
+<div class="box warn"><span class="label">⚠️ 唔好將自己鎖喺門外</span><p>打 <code>aaa new-model</code> 之前，<b>先建立 local username</b>，並喺尾加 <code>local</code>。留意 fallback 只喺 server <b>冇回應</b>時先發生；server 話「密碼錯」就係錯，唔會再試 local。</p></div>
+
+<h3>驗證同排錯</h3>
+<pre class="plain"><code>R1(config)#<b>aaa authorization exec default group FB-TG local</b>
+
+R1#<b>test aaa group FB-TG admin1 Flackbox1 legacy</b>
+R1#<b>show tacacs</b>                  ! TACACS+ servers
+R1#<b>show aaa servers</b>             ! RADIUS servers only</code></pre>
+<table>
+<tr><th>徵狀</th><th>查</th></tr>
+<tr><td>登入要等好耐，最後要用 local 帳戶</td><td>去唔到 server：IP、route、TCP 49 或 UDP 1812 被擋</td></tr>
+<tr><td>密碼明明啱都被拒</td><td>兩邊的 <b>shared key</b> 唔同；或者 server 唔認得 router 個 source IP（<code>ip tacacs source-interface</code>）</td></tr>
+<tr><td>登入到但只有 <code>&gt;</code></td><td>冇 <code>aaa authorization exec</code>，privilege level 冇由 server 傳落嚟</td></tr>
+</table>
+
+<h2>6. 其他 best practices</h2>
+<h3>Banners</h3>
+<table>
+<tr><th>指令</th><th>幾時顯示</th></tr>
+<tr><td><code>banner motd</code></td><td>連線時（Telnet / console 最先見到）</td></tr>
+<tr><td><code>banner login</code></td><td><b>登入之前</b>。放法律警告，例如 "Authorized users only"</td></tr>
+<tr><td><code>banner exec</code></td><td>登入<b>之後</b></td></tr>
+</table>
+<p>唔好寫 "Welcome"，亦唔好透露公司名、型號。</p>
+<h3>關掉冇用的服務</h3>
+<pre class="plain"><code>R1(config)#<b>no ip http server</b>
+R1(config)#<b>no cdp run</b></code></pre>
+<h3>NTP（Network Time Protocol）</h3>
+<p>所有設備時間要一致：log 先對得上次序，Kerberos 同 certificate 亦需要準確時間。用 <b>UDP 123</b>。</p>
+<pre class="plain"><code>R1(config)#<b>clock timezone PST -8</b>
+R1(config)#<b>ntp server 10.0.1.100</b>     ! this router is a client
+R1(config)#<b>ntp master</b>                ! this router serves time
+
+R1#<b>show ntp status</b>
+Clock is synchronized, stratum 2, reference is 10.0.1.100
+R1#<b>show ntp associations</b></code></pre>
+<p><b>Stratum</b> 係離參考時鐘幾多層：stratum 1 直接接時鐘，每隔一層加 1。細啲代表<b>近啲源頭</b>，唔保證準啲：網絡 delay 唔穩定，stratum 細都可以差過 stratum 大的。<code>ntp master</code> default 係 stratum 8，令 router 就算冇外部來源都可以派時間。</p>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. <code>login</code> 同 <code>login local</code> 有咩分別？</summary><p><code>login</code> 用 line 上面的 password；<code>login local</code> 用本機建立的 username 同密碼。SSH 要用後者（或 AAA）。</p></details>
+<details class="q"><summary>Q2. 同時設咗 <code>enable password cisco</code> 同 <code>enable secret class</code>。打 <code>enable</code> 要入邊個？</summary><p>class。Enable secret 優先。</p></details>
+<details class="q"><summary>Q3. <code>crypto key generate rsa</code> 被拒絕，叫你先改 hostname。仲要設乜先得？</summary><p>非 default 的 hostname 同 <code>ip domain-name</code>。</p></details>
+<details class="q"><summary>Q4. 只准 10.0.0.0/24 的管理員 SSH 入 router。寫指令。</summary><p><code>access-list 5 permit 10.0.0.0 0.0.0.255</code>；<code>line vty 0 15</code>；<code>access-class 5 in</code>。</p></details>
+<details class="q"><summary>Q5. 想精細控制每個管理員可以打邊啲指令，揀 RADIUS 定 TACACS+？</summary><p>TACACS+，因為 authorization 係分開的，可以逐個指令授權，而且成個 body 都加密。</p></details>
+<details class="q"><summary>Q6. <code>exec-timeout 15 30</code> 代表幾耐？</summary><p>15 分 30 秒冇動作就登出。</p></details>
+<details class="q"><summary>Q7. 有人話開咗 <code>service password-encryption</code> 就好安全。你點答？</summary><p>佢只係 type 7，可以即時還原，只防偷望。應該用 <code>enable secret</code> 同 <code>username … secret</code>。</p></details>
+<details class="q"><summary>Q8. AAA server 話密碼錯，router 有設 <code>group radius local</code>。會唔會再試本機 username？</summary><p>唔會。只有 server 冇回應先會用 local。</p></details>
+<details class="q"><summary>Q9. 邊個 NTP 指令令 router 做 client？邊個做 server？</summary><p><code>ntp server &lt;IP&gt;</code>（向嗰個 IP 攞時間，做 client）；<code>ntp master</code>（自己做時間來源）。</p></details>
+<details class="q"><summary>Q10. <code>show aaa servers</code> 顯示 RADIUS server 狀態 DEAD。用戶仲入唔入到 router？</summary><p>如果 method list 尾有 <code>local</code>，可以用本機 username 入。冇就鎖咗喺出面。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li><code>line console 0</code>、<code>line vty 0 15</code>、<code>password</code> + <code>login</code></li>
+<li><code>enable secret</code> hash，贏 <code>enable password</code>；type 7 弱</li>
+<li>SSH：hostname、domain-name、RSA ≥ 768、username、<code>login local</code>、<code>transport input ssh</code>、<code>ip ssh version 2</code></li>
+<li><code>access-class x in</code> 限制 VTY 來源</li>
+<li>Privilege 0 / 1 / 15；default username = 1；timeout 10 分鐘</li>
+<li>AAA：邊個、做得乜、做過乜</li>
+<li>RADIUS UDP 1812/1813、只加密 password、用戶；TACACS+ TCP 49、加密成個 body、管理員</li>
+<li><code>aaa new-model</code> 前先有 local user；尾加 <code>local</code></li>
+<li><code>no ip http server</code>、<code>no cdp run</code></li>
+</ul></div>
+<div class="box exam"><span class="label">📘 課程速記（v2.0 冇列出）</span><ul>
+<li>NTP UDP 123；stratum = 離參考時鐘幾多層；<code>ntp server</code> = client</li>
+</ul></div>
+</main>
+</body>
+</html>

@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 12</title></head>
+<body>
+<span class="crumb">1.0 Network Infrastructure and Connectivity › Section 12</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 12 · Topics 1.6, 4.4 · Source: 12-02 至 12-06 (111 slides) ＋ Cisco 文件</p>
+<h1>The Life of a Packet：DNS、ARP 同逐跳轉發</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>解釋 DNS 點樣由名搵 IP，喺 Cisco router 設定 DNS client 同 server</li>
+    <li>解釋 ARP 點樣由 IP 搵 MAC，寫得出 request 同 reply 的 MAC addresses</li>
+    <li>目的地喺第二個 subnet 時，知道應該 ARP 邊個</li>
+    <li>逐跳寫出 packet 的 source / destination MAC 同 IP</li>
+    <li>由徵狀估到邊個 DNS record 出錯，用 <code>nslookup</code> 或 <code>dig</code> 驗證</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li><b>IP address 由頭到尾唔變，MAC address 每過一部 router 就換</b></li>
+    <li>去第二個 subnet：ARP 搵 <b>default gateway</b> 的 MAC，唔係目的地的 MAC</li>
+    <li>ARP request 係 <b>broadcast</b>（FFFF.FFFF.FFFF），ARP reply 係 <b>unicast</b></li>
+    <li>DNS 將 FQDN 轉做 IP，用 <b>UDP 53</b>（必要時轉用 TCP 53）</li>
+    <li>ARP cache：IP ↔ MAC（host、router 都有）；MAC table：MAC ↔ port（switch 先有）</li>
+  </ol>
+</div>
+
+<h2>1. DNS：由名搵 IP</h2>
+<p><b>DNS（Domain Name System）</b>將 <b>FQDN（Fully Qualified Domain Name）</b>，例如 <code>www.cisco.com</code>，resolve 做 IP address。公司通常有內部 DNS server，負責內部 host 的名；佢答唔到，就會轉問 Internet 上的 public DNS server。</p>
+<h3>Cisco router 的 DNS 指令</h3>
+<pre class="plain"><code>! DNS client
+R1(config)#<b>ip domain-lookup</b>
+R1(config)#<b>ip name-server 172.23.4.1</b>
+R1(config)#<b>ip domain-name flackboxA.lab</b>
+R1(config)#<b>ip domain-list flackboxB.lab</b>
+
+! add these to make the router a DNS server
+R1(config)#<b>ip dns server</b>
+R1(config)#<b>ip host LinuxA 172.23.4.2</b></code></pre>
+<table>
+<tr><th>指令</th><th>作用</th></tr>
+<tr><td><code>ip domain-lookup</code></td><td>容許 router 查 DNS（default 開）</td></tr>
+<tr><td><code>ip name-server</code></td><td>話俾 router 知 DNS server 的 IP</td></tr>
+<tr><td><code>ip domain-name</code></td><td>自己的 primary domain，打短名時自動補尾</td></tr>
+<tr><td><code>ip domain-list</code></td><td>額外再試的 domain suffix</td></tr>
+<tr><td><code>ip dns server</code></td><td>Router 自己做 DNS server</td></tr>
+<tr><td><code>ip host</code></td><td>加一條名對 IP 的記錄</td></tr>
+</table>
+<p>新 IOS XE 的文件寫做 <code>ip domain lookup</code>、<code>ip domain name</code>、<code>ip domain list</code>，冇 hyphen。兩種寫法都要認得。</p>
+<div class="box tip"><span class="label">💡 打錯指令，router 停咗幾十秒</span><p>喺 <code>Router#</code> 打錯字，IOS 會以為你想 telnet 去一部叫呢個名的機，於是去查 DNS。Lab 入面通常打 <code>no ip domain-lookup</code> 避免呢個情況。</p></div>
+<h3>常見 DNS record</h3>
+<table>
+<tr><th>Record</th><th>內容</th></tr>
+<tr><td><b>A</b></td><td>名 → IPv4 address</td></tr>
+<tr><td><b>AAAA</b></td><td>名 → IPv6 address</td></tr>
+<tr><td><b>CNAME</b></td><td>別名 → 另一個名</td></tr>
+<tr><td><b>MX</b></td><td>Domain 的 mail server</td></tr>
+<tr><td><b>NS</b></td><td>邊部係負責呢個 domain 的 name server</td></tr>
+<tr><td><b>PTR</b></td><td>反過來：IP → 名</td></tr>
+</table>
+<h3>DNS 排錯</h3>
+<div class="box exam"><span class="label">⭐ 考試重點：徵狀 → 查邊個 record</span>
+<table>
+<tr><th>徵狀</th><th>查</th></tr>
+<tr><td>用 IP 開到網站，用名唔得</td><td><b>A</b>，或者 <b>CNAME</b> 指去的名</td></tr>
+<tr><td>IPv4 用戶得，IPv6 用戶唔得</td><td><b>AAAA</b></td></tr>
+<tr><td>example.com 得，www.example.com 唔得</td><td>www 的 <b>CNAME</b> 或 A</td></tr>
+<tr><td>網站正常，但<b>收唔到 email</b></td><td><b>MX</b>，再查 mail server 自己的 A</td></tr>
+<tr><td><b>寄出</b>的 email 被拒收</td><td><b>PTR</b>：好多 mail server 會反查寄件 IP</td></tr>
+<tr><td>成個 domain 乜都查唔到</td><td><b>NS</b> 有冇指錯；嗰部 name server 仲答唔答；domain 有冇過期</td></tr>
+</table>
+</div>
+<pre class="plain"><code>C:\&gt; <b>nslookup www.example.com</b>
+Server:   dns1.corp.local
+Address:  10.0.0.53
+
+Non-authoritative answer:
+Name:     web01.example.com
+Address:  203.0.113.10
+Aliases:  www.example.com
+
+C:\&gt; <b>nslookup -type=mx example.com</b>
+example.com   MX preference = 10, mail exchanger = mail.example.com
+
+$ <b>dig example.com AAAA +short</b>
+2001:db8:10::80</code></pre>
+<p><b>Aliases</b> 即係 www 係 CNAME，真名係 web01。MX 的 preference <b>細的先用</b>；MX 要指去一個<b>名</b>，唔可以直接寫 IP。</p>
+<table>
+<tr><th>回覆</th><th>意思</th></tr>
+<tr><td>Non-existent domain（NXDOMAIN）</td><td>個名唔存在：打錯，或者冇加 record</td></tr>
+<tr><td>Request timed out</td><td>收唔到回覆：DNS server 的 IP 錯、部機或者 service 停咗，或者去程 / 回程的 UDP 53 被擋</td></tr>
+<tr><td>攞到<b>舊</b> IP</td><td>Cache 未過期（TTL）。Windows 用 <code>ipconfig /flushdns</code></td></tr>
+</table>
+
+<h2>2. ARP：由 IP 搵 MAC</h2>
+<p>Sender 要砌好成個 frame，除咗對方的 IP，仲要對方的 <b>MAC address</b>。<b>ARP（Address Resolution Protocol）</b>就係做呢件事。</p>
+<pre class="plain"><code>172.23.4.1                              172.23.4.2
+0011.2222.3333                          2222.3333.4444
+     |                                       |
+     |  ARP request  "Who has 172.23.4.2?"   |
+     |  SRC 0011.2222.3333                   |
+     |  DST FFFF.FFFF.FFFF   --------------&gt; |  broadcast
+     |                                       |
+     |  ARP reply    "172.23.4.2 is me"      |
+     |  SRC 2222.3333.4444                   |
+     | &lt;--------------  DST 0011.2222.3333   |  unicast</code></pre>
+<div class="box note"><span class="label">📝 Slide 更正</span><p>Slide 用 <code>1111.2222.3333</code> 呢類 MAC 做例子。但第一個 byte 係<b>單數</b>（<code>11</code>）即係 multicast 地址，冇可能係一部機自己的 MAC，所以呢份筆記改用 <code>0011.2222.3333</code>。真機的 MAC，第一個 byte 一定係<b>雙數</b>。</p></div>
+<div class="box exam"><span class="label">⭐ 考試重點：ARP request 對 reply</span>
+<table>
+<tr><th></th><th>ARP request</th><th>ARP reply</th></tr>
+<tr><td>送俾邊個</td><td>Subnet 上所有人（broadcast）</td><td>只送俾問嗰個（unicast）</td></tr>
+<tr><td>Destination MAC</td><td><code>FFFF.FFFF.FFFF</code></td><td>Requester 的 MAC</td></tr>
+</table>
+</div>
+<p>結果會放入 <b>ARP cache</b>，下次唔使再問。</p>
+<table>
+<tr><th>系統</th><th>查看 ARP cache</th><th>清除</th></tr>
+<tr><td>Windows</td><td><code>arp -a</code></td><td><code>netsh interface ip delete arpcache</code></td></tr>
+<tr><td>Linux</td><td><code>arp -n</code></td><td><code>ip -s -s neigh flush all</code></td></tr>
+<tr><td>Cisco router</td><td><code>show arp</code></td><td><code>clear arp-cache</code></td></tr>
+</table>
+
+<h2>3. 目的地喺第二個 subnet</h2>
+<p>Host 送 packet 前，會用自己的 subnet mask 比較目的地：</p>
+<ul>
+<li><b>同一 subnet</b> → ARP 搵<b>目的地</b>的 MAC</li>
+<li><b>唔同 subnet</b> → ARP 搵 <b>default gateway</b> 的 MAC</li>
+</ul>
+<pre class="plain"><code>172.23.4.1 -------- .254 [ ROUTER ] .254 -------- 192.168.10.1
+0011.2222.3333      4444.5555.6666                2222.3333.4444
+                             4444.5555.7777</code></pre>
+<table>
+<tr><th>哪一段</th><th>Source MAC</th><th>Destination MAC</th><th>Source IP</th><th>Destination IP</th></tr>
+<tr><td>Host → Router</td><td>0011.2222.3333</td><td>4444.5555.6666</td><td>172.23.4.1</td><td>192.168.10.1</td></tr>
+<tr><td>Router → Receiver</td><td>4444.5555.7777</td><td>2222.3333.4444</td><td>172.23.4.1</td><td>192.168.10.1</td></tr>
+</table>
+<div class="box exam"><span class="label">⭐ 考試重點</span><p>兩段的 <b>IP 一模一樣</b>，<b>MAC 完全唔同</b>。第一段的 destination IP 係 receiver，但 destination MAC 係 <b>router</b>。</p></div>
+<div class="box warn"><span class="label">⚠️ 常見錯誤</span><p>Mask 設得啱的 host，唔會 ARP 搵一部喺第二個 subnet 的機。ARP request 係 broadcast，router 唔會轉發。</p></div>
+
+<h2>4. 完整旅程：Host A 開 www.flackbox.com</h2>
+<pre class="plain"><code>Host A --1[SW1]2-- (Router A) -------- (Router B) --1[SW2]2-- Web
+10.10.10.10    .10.1    | .11.1    .11.2    .12.1     10.10.12.10
+                        | .100.1
+                        1
+                      [SW3]
+                        2
+                        |
+                   DNS server 10.10.100.10</code></pre>
+<table>
+<tr><th>設備</th><th>IP</th><th>MAC</th></tr>
+<tr><td>Host A</td><td>10.10.10.10/24</td><td>0011.2222.3333</td></tr>
+<tr><td>Web server</td><td>10.10.12.10/24</td><td>2222.3333.4444</td></tr>
+<tr><td>DNS server</td><td>10.10.100.10/24</td><td>0033.4444.5555</td></tr>
+<tr><td>Router A，向 Host A</td><td>10.10.10.1</td><td>4444.5555.6666</td></tr>
+<tr><td>Router A，向 Router B</td><td>10.10.11.1</td><td>0055.6666.7777</td></tr>
+<tr><td>Router B，向 Router A</td><td>10.10.11.2</td><td>6666.7777.8888</td></tr>
+<tr><td>Router B，向 web server</td><td>10.10.12.1</td><td>0077.8888.9999</td></tr>
+<tr><td>Router A，向 DNS server</td><td>10.10.100.1</td><td>8888.9999.AAAA</td></tr>
+</table>
+<h3>第一階段：問 DNS</h3>
+<ol>
+<li>Host A 唔知 www.flackbox.com 的 IP，要問 DNS server 10.10.100.10。佢喺第二個 subnet，所以先 <b>ARP default gateway 10.10.10.1</b>。Switch 1 學識 Host A 喺 Port 1，將 broadcast flood 出去</li>
+<li>Router A 用 unicast 回覆 4444.5555.6666，同時將 Host A 記入自己的 ARP cache。Switch 1 學識 Router A 喺 Port 2</li>
+<li>Host A 將 DNS request 送去 Router A</li>
+<li>Router A 直接連住 10.10.100.0/24，但未有 DNS server 的 MAC，所以<b>扣住</b> packet，先 ARP 10.10.100.10</li>
+<li>攞到 0033.4444.5555 之後，Router A 換過 L2 header，送出 DNS request</li>
+<li>DNS server 答：www.flackbox.com 係 10.10.12.10。所有 ARP cache 已經有齊，一路返到 Host A 唔使再 ARP</li>
+</ol>
+<h3>第二階段：HTTP</h3>
+<ol>
+<li>Host A 將 HTTP request 送去 Router A（MAC 已經喺 cache）</li>
+<li>Router A <b>冇</b> interface 喺 10.10.12.0/24，要靠 <b>route</b>：static route 話 next hop 係 10.10.11.2。於是 ARP <b>next hop 10.10.11.2</b>，唔係 web server</li>
+<li>Router B 直接連住 10.10.12.0/24，ARP web server，再送過去</li>
+</ol>
+<div class="box exam"><span class="label">⭐ 考試重點：HTTP request 每一段的地址</span>
+<table>
+<tr><th>段</th><th>Source MAC</th><th>Destination MAC</th><th>Source IP → Destination IP</th></tr>
+<tr><td>Host A → Router A</td><td>0011.2222.3333</td><td>4444.5555.6666</td><td rowspan="3">10.10.10.10 → 10.10.12.10<br>（三段都一樣）</td></tr>
+<tr><td>Router A → Router B</td><td>0055.6666.7777</td><td>6666.7777.8888</td></tr>
+<tr><td>Router B → Web server</td><td>0077.8888.9999</td><td>2222.3333.4444</td></tr>
+</table>
+</div>
+<p>之後兩個方向的 packet 都唔使再 ARP，switch 亦唔使再 flood，因為 ARP cache 同 MAC table 已經建立好。</p>
+<div class="box tip"><span class="label">💡 點解成日第一個 ping 會 timeout</span><p>第一個 packet 要等 ARP 完成，router 有機會喺等 ARP 期間丟棄佢。所以 Cisco 上第一次 ping 新地址成日見到 <code>.!!!!</code>，之後就全部 <code>!</code>，唔係故障。</p></div>
+
+<h2>5. 三張 table 唔好撈亂</h2>
+<table>
+<tr><th>Table</th><th>邊個有</th><th>記住乜</th><th>點樣學</th><th>指令</th></tr>
+<tr><td><b>MAC address table</b></td><td>Switch</td><td>MAC ↔ port</td><td>睇 frame 的 source MAC</td><td><code>show mac address-table</code></td></tr>
+<tr><td><b>ARP cache</b></td><td>Host、router、L3 switch</td><td>IP ↔ MAC</td><td>ARP request 同 reply</td><td><code>show arp</code>、<code>arp -a</code></td></tr>
+<tr><td><b>Routing table</b></td><td>Router、L3 switch</td><td>Network ↔ next hop 或出口</td><td>Connected、static、routing protocol</td><td><code>show ip route</code></td></tr>
+</table>
+<h3>喺 client 度檢查 IP 設定</h3>
+<table>
+<tr><th>OS</th><th>IP、mask、gateway</th><th>測試 DNS</th></tr>
+<tr><td>Windows</td><td><code>ipconfig /all</code></td><td><code>nslookup www.cisco.com</code></td></tr>
+<tr><td>macOS</td><td><code>ifconfig</code>、<code>netstat -rn</code></td><td><code>nslookup</code> 或 <code>dig</code></td></tr>
+<tr><td>Linux</td><td><code>ip addr</code>、<code>ip route</code></td><td><code>nslookup</code> 或 <code>dig</code></td></tr>
+</table>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. PC1 192.168.1.10/24 想 ping 192.168.2.20。佢第一個 ARP request 係問邊個 IP？Destination MAC 係乜？</summary><p>問自己的 default gateway（例如 192.168.1.1），因為目的地喺第二個 subnet。Destination MAC 係 FFFF.FFFF.FFFF。</p></details>
+<details class="q"><summary>Q2. Packet 經過兩部 router。Source IP 改過幾多次？Source MAC 改過幾多次？（冇 NAT）</summary><p>IP 冇改過。MAC 改咗兩次，每部 router 送出時都換成自己出口 interface 的 MAC。</p></details>
+<details class="q"><summary>Q3. ARP request 同 ARP reply，邊個係 broadcast？</summary><p>Request 係 broadcast；reply 係 unicast。</p></details>
+<details class="q"><summary>Q4. Router A 要將 packet 送去冇直接連接的 network，next hop 係 10.10.11.2。佢會 ARP 邊個？</summary><p>ARP next hop 10.10.11.2，唔係最終目的地。</p></details>
+<details class="q"><summary>Q5. <code>ping 8.8.8.8</code> 通，<code>ping www.google.com</code> 唔通。問題最可能喺邊？</summary><p>DNS。IP connectivity 正常，但名 resolve 唔到。檢查 client 的 DNS server 設定同 DNS server 本身。</p></details>
+<details class="q"><summary>Q6. 要令 router 識得用 DNS server 172.16.1.1 查名，打乜指令？</summary><p><code>ip name-server 172.16.1.1</code>（同確認 <code>ip domain-lookup</code> 冇被關）。</p></details>
+<details class="q"><summary>Q7. MAC address table 同 ARP cache 有咩分別？</summary><p>MAC table 喺 switch，記 MAC 對 port，用嚟喺 L2 轉發；ARP cache 喺 host 同 router，記 IP 對 MAC，用嚟砌 L2 header。</p></details>
+<details class="q"><summary>Q8. DNS server 送 reply 俾 Host A 時，點解唔使再 ARP？</summary><p>佢較早前回覆 Router A 的 ARP request 時，已經將 Router A 的 IP 同 MAC 記入 ARP cache，而 Router A 正正係佢的 default gateway。</p></details>
+<details class="q"><summary>Q9. 公司搬咗 mail server。網站正常，但外面寄嚟的 email 全部收唔到。查邊兩個 records？</summary><p>MX（仲指緊舊 server？），同埋 MX 指住嗰個名的 A record。</p></details>
+<details class="q"><summary>Q10. <code>nslookup intranet.corp.com</code> 顯示 Request timed out。係 record 錯，定係收唔到 server 回覆？</summary><p>收唔到回覆：server 的 IP 錯、route 有問題、server 停咗，或者 UDP 53 被擋。Record 唔存在的話，server 會答 Non-existent domain。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li>DNS：FQDN → IP，UDP 53（後備 TCP 53）；A = IPv4、AAAA = IPv6、MX = mail、PTR = 反查</li>
+<li><code>ip domain-lookup</code>、<code>ip name-server</code>、<code>ip domain-name</code>、<code>ip dns server</code>、<code>ip host</code></li>
+<li>ARP：IP → MAC；request broadcast、reply unicast</li>
+<li>同 subnet ARP 目的地；唔同 subnet ARP default gateway</li>
+<li>Router ARP next hop，或者直接相連的目的地</li>
+<li>IP 端到端唔變；MAC 每跳換</li>
+<li>Router 唔轉發 broadcast，所以 ARP 出唔到自己的 subnet</li>
+<li>第一個 ping 掉包（<code>.!!!!</code>）通常係等 ARP</li>
+<li>Host 收到 frame，destination MAC 唔係自己就丟棄</li>
+<li>CNAME = 別名、NS = 負責的 server；NXDOMAIN = 冇呢個名；timed out = 收唔到 server 回覆</li>
+</ul></div>
+</main>
+</body>
+</html>

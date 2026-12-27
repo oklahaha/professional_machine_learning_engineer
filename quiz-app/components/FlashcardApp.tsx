@@ -1,14 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
-import { COURSES, UNIT_KEYS, cards, cardsForFilter, courseLabel, unitsForCourse } from "@/lib/cards";
+import type { Card, CardBank } from "@/lib/cards";
 import {
   EMPTY_FILTER,
+  filterCards,
+  isStart,
+  orStart,
   pruneFilter,
   toggleCourse as toggleCourseIn,
   toggleUnit as toggleUnitIn,
+  unitKey,
   type DeckFilter,
 } from "@/lib/deck";
+import { courseLabel } from "@/lib/dsai";
 import {
   MAX_INTERVAL,
   MIN_EASE,
@@ -32,10 +37,6 @@ import Flashcard from "./Flashcard";
 import ModeSwitch, { HomeLink } from "./ModeSwitch";
 import StyleToggle from "./StyleToggle";
 
-// v1: SM-2 states keyed by the content-hash card id. Deliberately not the quiz's key —
-// the two modes share a build, not a save file.
-const STORAGE_KEY = "msc-cards-srs-v1";
-
 const DEFAULT_LIMITS = { newPerDay: 20, reviewPerDay: 200 };
 const EMPTY_DAY: DayLog = { newDone: 0, reviewsDone: 0 };
 
@@ -56,7 +57,6 @@ type Persisted = {
   shuffleSeed?: number; // 0/absent = deck order; added field, still version 1
 };
 
-const CARD_IDS = new Set(cards.map((c) => c.id));
 const PHASES = new Set<Phase>(["new", "learning", "review", "relearning"]);
 
 const clamp = (v: unknown, min: number, max: number, fallback: number) =>
@@ -82,19 +82,20 @@ function sanitizeState(v: unknown): CardState | null {
   };
 }
 
-function load(): Persisted | null {
+function load({ cards, courses, units, storageKey }: CardBank): Persisted | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(storageKey);
     if (!raw) return null;
     const p = JSON.parse(raw) as Partial<Persisted>;
+    const ids = new Set(cards.map((c) => c.id));
 
     const states: States = {};
     if (p.states && typeof p.states === "object") {
       for (const [id, v] of Object.entries(p.states)) {
-        // Orphan: editing a card's Front changes its content hash, so this schedule no longer
+        // Orphan: editing a DSAI card's Front changes its content hash, so this schedule no longer
         // belongs to any card in the deck. Drop it instead of carrying it forever.
-        if (!CARD_IDS.has(id)) continue;
+        if (!ids.has(id)) continue;
         const s = sanitizeState(v);
         if (s) states[id] = s;
       }
@@ -127,8 +128,8 @@ function load(): Persisted | null {
           courses: Array.isArray(p.courses) ? p.courses : [],
           units: Array.isArray(p.units) ? p.units : [],
         },
-        COURSES,
-        UNIT_KEYS,
+        courses,
+        units.map((u) => unitKey(u.course, u.unit)),
       ),
       shuffleSeed:
         typeof p.shuffleSeed === "number" && Number.isInteger(p.shuffleSeed) && p.shuffleSeed > 0
@@ -140,11 +141,14 @@ function load(): Persisted | null {
   }
 }
 
-export default function FlashcardApp() {
+// `bank` must be a module-level constant (see DsaiCardsApp / CcnaCardsApp): the effects below read
+// it once.
+export default function FlashcardApp({ bank }: { bank: CardBank }) {
+  const { cards, courses, units, storageKey: STORAGE_KEY } = bank;
   const [states, setStates] = useState<States>({});
   const [log, setLog] = useState<Record<string, DayLog>>({});
   const [limits, setLimits] = useState<Limits>(DEFAULT_LIMITS);
-  const [filter, setFilter] = useState<DeckFilter>(EMPTY_FILTER);
+  const [filter, setFilter] = useState<DeckFilter>(() => orStart(EMPTY_FILTER, bank.start));
   const [shuffleSeed, setShuffleSeed] = useState(1); // always shuffled; the real seed lands on hydration
   const [queue, setQueue] = useState<string[]>([]);
   const [revealed, setRevealed] = useState(false);
@@ -155,10 +159,10 @@ export default function FlashcardApp() {
   // agree — what is "due" depends on the wall clock, which the server cannot know.
   const [now, setNow] = useState(0);
 
-  const deck = useMemo(() => cardsForFilter(filter), [filter]);
+  const deck = useMemo(() => filterCards(cards, filter), [filter]);
 
   const fill = useCallback(
-    (s: States, l: Record<string, DayLog>, lim: Limits, d: typeof cards, at: number, seed = shuffleSeed) => {
+    (s: States, l: Record<string, DayLog>, lim: Limits, d: Card[], at: number, seed = shuffleSeed) => {
       const today = l[dayKey(at)] ?? EMPTY_DAY;
       return buildQueue(
         d,
@@ -171,12 +175,12 @@ export default function FlashcardApp() {
   );
 
   useEffect(() => {
-    const p = load();
+    const p = load(bank);
     const at = Date.now();
     const s = p?.states ?? {};
     const l = p?.log ?? {};
     const lim = p?.limits ?? DEFAULT_LIMITS;
-    const f: DeckFilter = { courses: p?.courses ?? [], units: p?.units ?? [] };
+    const f = orStart({ courses: p?.courses ?? [], units: p?.units ?? [] }, bank.start);
     setStates(s);
     setLog(l);
     setLimits(lim);
@@ -185,7 +189,7 @@ export default function FlashcardApp() {
     const seed = p?.shuffleSeed || randomSeed();
     setShuffleSeed(seed);
     setNow(at);
-    setQueue(fill(s, l, lim, cardsForFilter(f), at, seed));
+    setQueue(fill(s, l, lim, filterCards(cards, f), at, seed));
     setHydrated(true);
     // Mount-only: `fill` changes identity with the seed, and re-running this would reload storage.
   }, []);
@@ -215,7 +219,7 @@ export default function FlashcardApp() {
     if (!hydrated) return;
     function onStorage(e: StorageEvent) {
       if (e.key !== STORAGE_KEY) return;
-      const p = load();
+      const p = load(bank);
       // Nothing this tab tracks changed (the other tab moved its filter, or echoed our own save):
       // stop here, or the two tabs would keep re-saving to each other forever.
       if (!p || JSON.stringify([p.states, p.log, p.limits]) === JSON.stringify([states, log, limits])) return;
@@ -265,7 +269,7 @@ export default function FlashcardApp() {
 
   const courseStats = useMemo<CourseStat[]>(
     () =>
-      COURSES.map((course) => ({
+      courses.map((course) => ({
         course,
         label: courseLabel(course),
         counts: countCards(
@@ -273,15 +277,17 @@ export default function FlashcardApp() {
           states,
           now,
         ),
-        units: unitsForCourse(course).map((u) => ({
-          unit: u.unit,
-          label: u.label,
-          counts: countCards(
-            cards.filter((c) => c.course === course && c.unit === u.unit),
-            states,
-            now,
-          ),
-        })),
+        units: units
+          .filter((u) => u.course === course)
+          .map((u) => ({
+            unit: u.unit,
+            label: u.label,
+            counts: countCards(
+              cards.filter((c) => c.course === course && c.unit === u.unit),
+              states,
+              now,
+            ),
+          })),
       })),
     [states, now],
   );
@@ -395,13 +401,14 @@ export default function FlashcardApp() {
   // Any filter change re-cuts the deck, so the queue is rebuilt from scratch — a half-graded
   // card from the old cut must not survive into the new one.
   const applyFilter = useCallback(
-    (next: DeckFilter) => {
+    (picked: DeckFilter) => {
+      const next = orStart(picked, bank.start);
       const at = Date.now();
       setFilter(next);
       setRevealed(false);
       setUndo(null);
       setNow(at);
-      setQueue(fill(states, log, limits, cardsForFilter(next), at));
+      setQueue(fill(states, log, limits, filterCards(cards, next), at));
     },
     [states, log, limits, fill],
   );
@@ -448,17 +455,17 @@ export default function FlashcardApp() {
           <div className="mt-1.5 flex items-center gap-2.5">
             <span aria-hidden className="neon-glyph text-lg">◆</span>
             <h1 className="neon-title text-balance font-display text-2xl font-semibold tracking-tight sm:text-3xl">
-              <span translate="no">DSAI</span> Flashcards
+              <span translate="no">{bank.name}</span> Flashcards
             </h1>
           </div>
-          <p className="hud-label mt-1">Data Science &amp; AI, spaced repetition</p>
+          <p className="hud-label mt-1">{bank.subtitle}</p>
         </div>
 
         {/* On a phone this row wraps under the title and spans it: mode switch left, style toggle
             at the right edge. */}
         <div className="flex flex-wrap items-center gap-2 self-center max-sm:w-full max-sm:justify-between lg:justify-between">
           <div className="seg">
-            <ModeSwitch source="dsai" />
+            <ModeSwitch source={bank.source} />
           </div>
           <StyleToggle />
         </div>
@@ -541,10 +548,11 @@ export default function FlashcardApp() {
           <div className="md:col-span-2">
             <DeckPanel
               stats={courseStats}
+              words={bank.words}
               filter={filter}
               onToggleCourse={toggleCourse}
               onToggleUnit={toggleUnit}
-              onClear={clearFilter}
+              onClear={isStart(filter, bank.start) ? undefined : clearFilter}
             />
           </div>
         </aside>

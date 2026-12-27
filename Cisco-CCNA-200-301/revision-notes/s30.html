@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 30</title></head>
+<body>
+<span class="crumb">1.0 Network Infrastructure and Connectivity › Section 30</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 30 · Topics 1.4, 3.2 · Source: 30-02 至 30-10 (73 slides) ＋ Cisco 文件</p>
+<h1>IPv6：Addressing、SLAAC 同 Static Routing</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>縮短同還原 IPv6 address</li>
+    <li>睇頭幾個 digits 就認到 global unicast、unique local、link local、multicast</li>
+    <li>由 MAC address 計出 EUI-64 interface ID</li>
+    <li>設定 IPv6 address、開 IPv6 routing、設 static 同 default route</li>
+    <li>解釋 SLAAC、Router Advertisement、Neighbor Discovery</li>
+    <li>排查 IPv6 地址、SLAAC 同 static route</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li>縮寫：每組去 <b>leading zeros</b>；連續全 0 用 <b><code>::</code></b>，<b>只可以用一次</b></li>
+    <li>範圍：Global <b>2000::/3</b>、unique local <b>FC00::/7</b>、link local <b>FE80::/10</b>、multicast <b>FF00::/8</b></li>
+    <li>EUI-64：MAC 中間插 <b>FFFE</b>，再<b>反轉第 7 個 bit</b></li>
+    <li>Router default <b>唔會 forward IPv6</b>，要打 <code>ipv6 unicast-routing</code></li>
+    <li>IPv6 <b>冇 broadcast、冇 ARP</b>，用 multicast 同 Neighbor Discovery 代替</li>
+  </ol>
+</div>
+
+<h2>1. 點解要 IPv6</h2>
+<p>NAT 破壞咗 <b>end-to-end</b> 模型：有啲 application 會將自己的 IP 寫入 <b>data</b> 入面，NAT 只改 IP header，改唔到入面。Slide 例子係兩間公司的 IP phone：call manager 之間通到，但係叫電話將聲音送去對方的 <b>private IP</b>，去唔到，所以打唔通。可以用 application layer firewall、proxy 等補救，但最乾淨的方法係每部設備都有 public address。</p>
+<table>
+<tr><th></th><th>IPv4</th><th>IPv6</th></tr>
+<tr><td>長度</td><td>32 bits</td><td><b>128 bits</b></td></tr>
+<tr><td>寫法</td><td>4 個 decimal octets</td><td>8 組 hex，每組 16 bits</td></tr>
+<tr><td>數目</td><td>約 43 億</td><td>多 \( 7.9 \times 10^{28} \) 倍</td></tr>
+<tr><td>Broadcast</td><td>有</td><td><b>冇</b></td></tr>
+<tr><td>IP 搵 MAC</td><td>ARP</td><td>Neighbor Discovery（ICMPv6）</td></tr>
+<tr><td>一個 interface 幾多個地址</td><td>通常一個</td><td>通常幾個（link local + global）</td></tr>
+</table>
+<p><b>Dual stack</b>：同一個 interface 同時有 IPv4 同 IPv6，係最常見的過渡方法。</p>
+
+<h2>2. 地址格式</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：縮寫兩步</span>
+<pre class="plain"><code>Full     2001:0DB8:0000:0001:0000:0000:0000:0001
+Step 1   2001:DB8:0:1:0:0:0:1     drop leading zeros
+Step 2   2001:DB8:0:1::1          one run of zero groups = ::</code></pre>
+<p><code>::</code> <b>只可以出現一次</b>，否則唔知每段代表幾多組。<code>2001:0:0:1:0:0:0:B</code> 可以寫 <code>2001::1:0:0:0:B</code> 或 <code>2001:0:0:1::B</code>，但<b>唔可以</b>寫 <code>2001::1::B</code>。</p>
+</div>
+<h3>還原</h3>
+<p>數吓有幾多組，唔夠 8 組就喺 <code>::</code> 補 0000。例：<code>2001:F:12::34:0:A3</code> 有 6 組，補 2 組：</p>
+<pre class="plain"><code>2001:000F:0012:0000:0000:0034:0000:00A3</code></pre>
+<div class="box warn"><span class="label">⚠️ 常見錯誤</span><p>只可以刪<b>前面</b>的 0，唔可以刪後面。<code>0050</code> 變 <code>50</code> 啱；<code>5000</code> 變 <code>5</code> 就錯。</p></div>
+<h3>Network 同 host 部分</h3>
+<p>標準係 host 用 <b>/64</b>：前 64 bits 係 network，後 64 bits 係 <b>interface ID</b>。</p>
+<pre class="plain"><code>2001:0DB8:0010 : 0001 : 0000:0000:0000:0001
+|--- /48 ----| |--| |------- /64 -------|
+  company       subnet    interface ID
+  (from ISP)    16 bits    64 bits</code></pre>
+<p>公司通常獲派一個 <b>/48</b>，中間 16 bits 自己分 subnet，有 65,536 個 /64。連 point-to-point link 都用 /64 睇落浪費，但地址多到唔使慳，仲可以用到 EUI-64 同 SLAAC。</p>
+
+<h2>3. 地址種類</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：認開頭</span>
+<table>
+<tr><th>種類</th><th>範圍</th><th>開頭</th><th>似 IPv4 的</th><th>可唔可以出街</th></tr>
+<tr><td><b>Global unicast</b></td><td>2000::/3</td><td>2 或 3</td><td>Public address</td><td>可以</td></tr>
+<tr><td><b>Unique local</b></td><td>FC00::/7</td><td>FC 或 FD</td><td>RFC 1918 private</td><td>唔可以</td></tr>
+<tr><td><b>Link local</b></td><td>FE80::/10</td><td>FE80 至 FEBF</td><td>169.254.x.x</td><td>只限<b>同一條 link</b></td></tr>
+<tr><td><b>Multicast</b></td><td>FF00::/8</td><td>FF</td><td>224.0.0.0/4</td><td>視乎 scope</td></tr>
+<tr><td><b>Anycast</b></td><td>用 unicast 範圍</td><td>—</td><td>—</td><td>同一個地址設喺幾部設備，去<b>最近</b>嗰部</td></tr>
+<tr><td>Loopback</td><td>::1/128</td><td>—</td><td>127.0.0.1</td><td>唔可以</td></tr>
+<tr><td>Unspecified</td><td>::/128</td><td>—</td><td>0.0.0.0</td><td>攞緊地址時做 source</td></tr>
+</table>
+</div>
+<h3>Link local</h3>
+<ul>
+<li>每個開咗 IPv6 的 interface <b>一定有</b>，自動產生（EUI-64），亦可以人手改</li>
+<li>只喺嗰條 link 有效，所以唔同 interface 可以<b>用同一個</b>，例如全部設 <code>fe80::1</code></li>
+<li>Routing protocol hello、default gateway、next hop 都用佢</li>
+</ul>
+<h3>常見 multicast</h3>
+<table>
+<tr><th>Address</th><th>邊個聽</th></tr>
+<tr><td><code>FF02::1</code></td><td>所有 nodes（等於 IPv4 broadcast 的效果）</td></tr>
+<tr><td><code>FF02::2</code></td><td>所有 routers</td></tr>
+<tr><td><code>FF02::5</code>、<code>FF02::6</code></td><td>所有 OSPF routers；OSPF DR 同 BDR</td></tr>
+<tr><td><code>FF02::1:FFxx:xxxx</code></td><td>Solicited-node，xx:xxxx 係目標地址最尾 24 bits</td></tr>
+</table>
+
+<h2>4. EUI-64</h2>
+<p>由 48-bit MAC 砌出 64-bit interface ID：</p>
+<pre class="plain"><code>MAC                 CA01.2F24.0000
+1. split            CA01:2F      24:0000
+2. insert FFFE      CA01:2F FF:FE 24:0000
+3. flip 7th bit     CA = 1100 1010  -&gt;  1100 1000 = C8
+
+Interface ID        C801:2FFF:FE24:0000
+Address             2001:DB8:0:1:C801:2FFF:FE24:0</code></pre>
+<div class="box tip"><span class="label">💡 反轉第 7 bit 的快捷法</span><p>只影響<b>第二個 hex digit</b>：佢加 2 或者減 2。0↔2、1↔3、4↔6、5↔7、8↔A、9↔B、C↔E、D↔F。例如 <b>0</b>0 → <b>0</b>2，C<b>A</b> → C<b>8</b>。</p></div>
+<p>見到地址中間有 <code>FF:FE</code>，就知係 EUI-64。Router interface 唔建議用，太難記，用 <code>::1</code> 之類好啲。</p>
+
+<h2>5. 設定</h2>
+<pre class="plain"><code>R1(config)#<b>ipv6 unicast-routing</b>
+R1(config)#<b>interface f0/0</b>
+R1(config-if)#<b>ipv6 address 2001:db8:0:1::1/64</b>
+R1(config-if)#<b>ipv6 address fe80::1 link-local</b>
+
+! or let the router build the host part
+R1(config-if)#<b>ipv6 address 2001:db8:0:1::/64 eui-64</b>
+
+R1#<b>show ipv6 interface brief</b>
+FastEthernet0/0            [up/up]
+    FE80::1
+    2001:DB8:0:1::1</code></pre>
+<div class="box exam"><span class="label">⭐ 考試重點</span>
+<ul>
+<li><code>ipv6 unicast-routing</code> 係 <b>global</b> 指令，default <b>關</b>。冇佢，router 仍然可以有 IPv6 address、自己收發，但<b>唔會幫人 forward</b>，亦唔會送 Router Advertisement</li>
+<li>打第二個 <code>ipv6 address</code> 係<b>加多一個</b>，唔會取代舊的（IPv4 就會取代，除非加 <code>secondary</code>）</li>
+</ul>
+</div>
+
+<h2>6. SLAAC 同 Neighbor Discovery</h2>
+<p>Host 攞 IPv6 address 有三個方法：static、DHCPv6、<b>SLAAC（Stateless Address Autoconfiguration）</b>。</p>
+<pre class="plain"><code>Host                                          Router
+  | -- Router Solicitation (RS) to FF02::2 ---&gt; | "Any router?"
+  | &lt;- Router Advertisement (RA) to FF02::1 --- | "Prefix is
+  |                                             |  2001:DB8:0:1::/64,
+  |  builds its own address                     |  use me as gateway"</code></pre>
+<ul>
+<li>Host 用 RA 俾嘅 /64 prefix，<b>自己</b>砌 interface ID。原本用 EUI-64，今日的 OS 為咗 privacy 會用<b>隨機</b>數</li>
+<li>Router <b>唔記錄</b>邊個用邊個地址，所以叫 <b>stateless</b>。DHCP server 會記錄，係 <b>stateful</b></li>
+<li>原本 RA 只俾 prefix 同 gateway，<b>DNS server</b> 通常仍要靠 DHCPv6 派（stateless DHCPv6）</li>
+</ul>
+<h3>Neighbor Discovery：代替 ARP</h3>
+<table>
+<tr><th>IPv4</th><th>IPv6</th></tr>
+<tr><td>ARP request（broadcast）</td><td><b>Neighbor Solicitation (NS)</b>，送去 solicited-node multicast</td></tr>
+<tr><td>ARP reply</td><td><b>Neighbor Advertisement (NA)</b></td></tr>
+<tr><td><code>show arp</code></td><td><code>show ipv6 neighbors</code></td></tr>
+</table>
+<div class="box note"><span class="label">📝 Slide 更正</span><p>Slide（同一張 flashcard）話 solicited-node multicast "reaches all hosts on the subnet"。實際上佢由目標地址<b>最尾 24 bits</b> 組成，只有尾數相同的 host 先會處理，通常得目標一部。呢點正正係佢好過 ARP broadcast 的地方。</p></div>
+
+<h2>7. IPv6 routing</h2>
+<p>同 IPv4 一樣的規則（longest prefix、AD、metric），但係兩張<b>獨立</b>的 routing table。</p>
+<pre class="plain"><code>R1#<b>show ipv6 route</b>
+C   2001:DB8:0:1::/64 [0/0]
+     via FastEthernet0/0, directly connected
+L   2001:DB8:0:1::1/128 [0/0]
+     via FastEthernet0/0, receive</code></pre>
+<p>Local route 係 <b>/128</b>（IPv4 係 /32）。</p>
+<pre class="plain"><code>! network, summary, host and default routes
+R1(config)#<b>ipv6 route 2001:DB8:0:2::/64 2001:DB8:0:1::2</b>
+R1(config)#<b>ipv6 route 2001:DB8::/48 2001:DB8:0:1::2</b>
+R1(config)#<b>ipv6 route 2001:DB8:0:2::50/128 2001:DB8:0:1::2</b>
+R1(config)#<b>ipv6 route ::/0 2001:DB8:3::2</b>
+
+! floating static: administrative distance at the end
+R1(config)#<b>ipv6 route ::/0 2001:DB8:4::2 5</b>
+
+! link-local next hop: the exit interface is required
+R1(config)#<b>ipv6 route 2001:DB8:0:2::/64 g0/0 fe80::2</b></code></pre>
+<div class="box warn"><span class="label">⚠️ Link-local next hop</span><p>Link local address 喺每條 link 都可以重複，router 唔知係講緊邊條，所以<b>一定要連 exit interface 一齊寫</b>。</p></div>
+
+<h2>8. IPv6 排錯</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：徵狀 → 原因</span>
+<table>
+<tr><th>徵狀</th><th>原因</th></tr>
+<tr><td>Hosts 得 FE80::，攞唔到 prefix</td><td>Router 漏咗 <code>ipv6 unicast-routing</code>，或者 prefix 唔係 <b>/64</b>；或者 RA 去唔到 host（VLAN、RA guard）</td></tr>
+<tr><td>Log 有 <code>%IPV6_ND-4-DUPLICATE</code></td><td>有人用緊同一個地址。<code>show ipv6 interface</code> 會見到 [DUP]</td></tr>
+<tr><td>兩部相連的 router 用 global address ping 唔到</td><td>Prefix 或者 prefix length 唔同。先用 link-local ping，得就即係 L1、L2 冇事</td></tr>
+<tr><td>EUI-64 地址對唔上</td><td>睇 MAC：中間有冇 <b>FFFE</b>、第 7 個 bit 有冇反轉</td></tr>
+<tr><td>Static route 冇出現</td><td>Next hop 去唔到；或者有同一個 prefix、AD 更低的 route</td></tr>
+<tr><td>Static route 指令被拒</td><td>Next hop 係 link-local 但冇寫 interface</td></tr>
+<tr><td>Route 喺度但冇回覆</td><td>最常見係對面冇 return route；亦可能係 ACL 或 firewall</td></tr>
+<tr><td>指令被拒：Incomplete / Invalid</td><td><code>::</code> 用咗兩次，例如 2001:DB8::1::2</td></tr>
+</table>
+</div>
+<pre class="plain"><code>R1#<b>show ipv6 interface brief</b>
+GigabitEthernet0/0     [up/up]
+    FE80::1
+    2001:DB8:0:1::1
+R1#<b>show ipv6 neighbors</b>                 ! the IPv6 "ARP table"
+R1#<b>show ipv6 route</b>
+R1#<b>ping FE80::2</b>                        ! asks for an interface</code></pre>
+<h3>例題：EUI-64 啱唔啱？</h3>
+<p>MAC <code>0050.7966.6801</code>，interface 設 <code>2001:DB8:0:1::/64 eui-64</code>。應該係幾多？</p>
+<ol>
+<li>中間插 FFFE：<code>0050:79FF:FE66:6801</code></li>
+<li>第 7 個 bit 反轉：<code>00</code> 變 <code>02</code>，即係 <code>0250:79FF:FE66:6801</code></li>
+<li>答案：<code>2001:DB8:0:1:250:79FF:FE66:6801</code></li>
+</ol>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 將 <code>1000:00B8:0000:000F:0050:0000:0000:B001</code> 縮到最短。</summary><p><code>1000:B8:0:F:50::B001</code>。第三組的單獨 0 寫 <code>0</code>，兩組連續的用 <code>::</code>。</p></details>
+<details class="q"><summary>Q2. MAC <code>0050.56C0.0008</code> 的 EUI-64 interface ID 係乜？</summary><p>插 FFFE：0050:56FF:FEC0:0008；反轉第 7 bit：00 → 02。答案 <code>0250:56FF:FEC0:0008</code>。</p></details>
+<details class="q"><summary>Q3. <code>FD12:3456:789A:1::5</code>、<code>FE80::1</code>、<code>2A00:1450::8</code>、<code>FF02::2</code> 各係邊類？</summary><p>Unique local、link local、global unicast（2A00 喺 2000::/3 之內）、multicast（所有 routers）。</p></details>
+<details class="q"><summary>Q4. 兩個 interface 都設好 IPv6 address，兩邊的 PC 唔通，但各自 ping 到 router。漏咗乜？</summary><p><code>ipv6 unicast-routing</code>。</p></details>
+<details class="q"><summary>Q5. IPv6 的 default route 點寫？相當於 IPv4 的乜？</summary><p><code>ipv6 route ::/0 &lt;next hop&gt;</code>，相當於 <code>0.0.0.0 0.0.0.0</code>。</p></details>
+<details class="q"><summary>Q6. 點解 SLAAC 叫 stateless？</summary><p>冇任何 server 或 router 記錄邊個 host 用緊邊個地址，host 自己砌。</p></details>
+<details class="q"><summary>Q7. 公司獲派 2001:DB8:ABCD::/48。最多可以有幾多個 /64 subnet？寫出頭兩個。</summary><p>\( 2^{16} = 65{,}536 \) 個。2001:DB8:ABCD:0::/64、2001:DB8:ABCD:1::/64。</p></details>
+<details class="q"><summary>Q8. IPv6 冇 broadcast，點樣一次過通知所有 host？</summary><p>用 all-nodes multicast <code>FF02::1</code>。</p></details>
+<details class="q"><summary>Q9. <code>2001:26CC:0F1D:C001:D330:5AF7:11A2:8000/64</code> 的 network portion 係乜？</summary><p>前四組：<code>2001:26CC:F1D:C001::/64</code>。</p></details>
+<details class="q"><summary>Q10. Router g0/0 設咗 2001:DB8:5::1/64，PC 只有 FE80:: 地址。最可能漏咗邊個 global 指令？</summary><p><code>ipv6 unicast-routing</code>。冇佢，router 唔會送 Router Advertisement。</p></details>
+<details class="q"><summary>Q11. <code>ipv6 route 2001:DB8:9::/64 FE80::9</code> 被拒絕。點改？</summary><p>Link-local next hop 要寫埋出口：<code>ipv6 route 2001:DB8:9::/64 g0/1 FE80::9</code>。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li>128 bits、8 組、每組 16 bits；去 leading zeros；<code>::</code> 一次</li>
+<li>2000::/3 global；FC00::/7 unique local；FE80::/10 link local；FF00::/8 multicast；::1 loopback；:: unspecified；::/0 default</li>
+<li>/48 俾公司、/64 每個 subnet、中間 16 bits</li>
+<li>EUI-64：插 FFFE + 反轉第 7 bit</li>
+<li><code>ipv6 unicast-routing</code> default 關</li>
+<li>Link local 必有、只限本 link、做 next hop 要加 interface</li>
+<li>RS / RA = 搵 router、攞 prefix；NS / NA = 代替 ARP</li>
+<li>FF02::1 all nodes、FF02::2 all routers</li>
+<li>L route /128；<code>show ipv6 route</code>、<code>show ipv6 interface brief</code>、<code>show ipv6 neighbors</code></li>
+<li>排錯：<code>ipv6 unicast-routing</code>、/64、[DUP]、link-local next hop 要寫 interface</li>
+</ul></div>
+</main>
+</body>
+</html>

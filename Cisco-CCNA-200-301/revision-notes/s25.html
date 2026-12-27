@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · Section 25</title></head>
+<body>
+<span class="crumb">2.0 Switching and Network Access › Section 25</span>
+<main>
+<p class="meta">CCNA 200-301 v2.0 · Section 25 · Topic 2.5 · Source: 25-02 至 25-17 (150 slides)</p>
+<h1>STP：Spanning Tree Protocol</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>解釋 Layer 2 loop 點解會搞冧成個 network，STP 點樣防止</li>
+    <li>由 topology 搵出 root bridge、root ports、designated ports、blocking ports</li>
+    <li>比較 STP、RSTP、MSTP、PVST+、Rapid PVST+</li>
+    <li>控制邊部做 root bridge，同 HSRP 對齊</li>
+    <li>揀啱同設定 PortFast、BPDU guard、root guard、BPDU filter、loop guard</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li>Root bridge = <b>最低 bridge priority</b>（default 32768），打和就<b>最低 MAC address</b></li>
+    <li>Root 上全部係 <b>designated</b> port；其他每部 switch <b>剛好一個 root port</b>（去 root 的 cost 最低）</li>
+    <li>Cost（short）：10M = 100、100M = <b>19</b>、1G = <b>4</b>、10G = <b>2</b></li>
+    <li>PVST+ 靠 timers（30–50 秒）；<b>Rapid PVST+</b> 靠 proposal / agreement（幾秒內）</li>
+    <li>PortFast + <b>BPDU guard</b> 用喺 end host port；<b>root guard</b> 防止第二部搶做 root；<b>loop guard</b> 防 unidirectional link</li>
+  </ol>
+</div>
+
+<h2>1. 點解要有 STP</h2>
+<p>Layer 3 有兩重保護：routing protocol 本身防 loop，加上 IP header 的 <b>TTL</b>，packet 去到 0 就死。<b>Ethernet header 冇 TTL</b>，所以 Layer 2 一有 loop，frame 會<b>無限</b>咁兜。</p>
+<pre class="plain"><code>          [ CD1 ] ------ [ CD2 ]
+              \            /
+               \          /
+                [  Acc3  ]
+                     |
+                    PC1  sends one ARP broadcast
+
+Acc3 floods to CD1 and CD2, each floods to the other,
+both flood back to Acc3, and it never stops.</code></pre>
+<p>一個 broadcast 就會順時針同逆時針一齊兜，越嚟越多，變成 <b>broadcast storm</b>，食晒 CPU 同 bandwidth，成個 LAN 癱瘓。</p>
+<p><b>STP</b> 偵測潛在 loop，將多餘的 ports <b>block</b> 住。代價係 access switch 一半的 uplink bandwidth 閒置，但主路斷咗，佢會自動 unblock 後備路。</p>
+<div class="box note"><span class="label">📝 點解叫 bridge</span><p>STP 喺 switch 之前已經有，當時分隔 hub 的設備叫 bridge。Switch 其實就係多 port 的 bridge，所以沿用 root <b>bridge</b>、<b>Bridge</b> Protocol Data Unit 呢啲名。</p></div>
+
+<h2>2. Root bridge 選舉</h2>
+<p>Switch 開機就向所有 port 送 <b>BPDU（Bridge Protocol Data Unit）</b>，入面有自己的 <b>Bridge ID</b>：</p>
+<pre class="plain"><code>Bridge ID = Bridge Priority  +  MAC address
+            default 32768       unique per switch</code></pre>
+<div class="box exam"><span class="label">⭐ 考試重點</span><p><b>Bridge ID 最低的做 root bridge</b>：先鬥 priority（16384 好過 49152），打和鬥 <b>最低 MAC</b>。冇人設定過的話，通常會係<b>最舊</b>嗰部 switch，正正係最唔想佢做嗰部。</p></div>
+<p><code>show spanning-tree</code> 見到的 priority 係 <b>32769</b> 而唔係 32768，因為加咗 VLAN 號（sys-id-ext）：32768 + VLAN 1。</p>
+
+<h2>3. 揀 port role</h2>
+<h3>3.1 Cost</h3>
+<table>
+<tr><th>Link</th><th>Short mode</th><th>Long mode</th></tr>
+<tr><td>10 Mbps</td><td>100</td><td>2,000,000</td></tr>
+<tr><td>100 Mbps</td><td><b>19</b></td><td>200,000</td></tr>
+<tr><td>1 Gbps</td><td><b>4</b></td><td>20,000</td></tr>
+<tr><td>10 Gbps</td><td><b>2</b></td><td>2,000</td></tr>
+<tr><td>20 Gbps 或以上</td><td>1</td><td>1,000 或更低</td></tr>
+</table>
+<p>Root 喺 BPDU 宣布 cost 0，每部 switch 收到時<b>加上收到嗰條 link 的 cost</b>。<b>總 cost 最低</b>嗰條就係 root path。多數 switch default 係 short，但 Catalyst 9500、9600 的新版 IOS XE default 係 long。成個 network 一定要用<b>同一種</b>。</p>
+<h3>3.2 例題：計 root path cost</h3>
+<pre class="plain"><code>           1G (4)         100M (19)
+  [Root] ---------- [SW2] ---------- [SW3]
+      \                              /
+       \  100M (19)      100M (19)  /
+        +---------- [SW4] ---------+
+
+SW2: direct 4         or via SW3  19+19+19 = 57   -> 4
+SW4: direct 19        or via SW3  19+19+4  = 42   -> 19
+SW3: via SW2 19+4=23  or via SW4  19+19    = 38   -> 23</code></pre>
+<p>所以 SW3 同 SW4 之間嗰條 link 冇用，其中一邊會 block。</p>
+<h3>3.3 七步搵晒所有 role</h3>
+<div class="box exam"><span class="label">⭐ 考試重點：考試一定用到</span>
+<ol>
+<li>搵 <b>root bridge</b>（最低 Bridge ID）</li>
+<li>Root 上<b>全部</b> port 係 <b>designated</b></li>
+<li>其他每部 switch 揀一個 <b>root port</b>（cost 最低）</li>
+<li>Root port 對面嗰個係 <b>designated</b></li>
+<li>剩低的每條 link，其中一邊 block</li>
+<li>Block 嗰邊 = 去 root 的 cost <b>較高</b>；打和就 <b>Bridge ID 較高</b></li>
+<li>對面嗰邊係 <b>designated</b></li>
+</ol>
+<p>Cost 打和時的次序：<b>最低 cost → 鄰居最低 Bridge ID → 鄰居最低 port ID</b>。</p>
+</div>
+<pre class="plain"><code>  MAC 1.1.1                       MAC 2.2.2
+  [ CD1 = root ] G0/2 D ---- R G0/2 [ CD2 ]
+   F0/24 D  \  F0/21 D        D F0/21 /  D F0/24
+             \      \                /      \
+              \      +-------------/---+     \
+         F0/24 R  \               /    |      \
+              [ Acc3 ] F0/21 B --+     |       \
+              MAC 3.3.3          F0/21 R [ Acc4 ] F0/24 B
+                                          MAC 4.4.4
+  R = root port   D = designated   B = blocking</code></pre>
+<table>
+<tr><th>Switch</th><th>Root port</th><th>Designated</th><th>Blocking</th></tr>
+<tr><td>CD1（root）</td><td>冇</td><td>全部</td><td>冇</td></tr>
+<tr><td>CD2</td><td>G0/2</td><td>F0/21、F0/24</td><td>冇</td></tr>
+<tr><td>Acc3</td><td>F0/24</td><td>接 PC 的 port</td><td>F0/21</td></tr>
+<tr><td>Acc4</td><td>F0/21</td><td>接 PC 的 port</td><td>F0/24</td></tr>
+</table>
+<p>Block 只喺 link 的<b>一邊</b>。Designated 嗰邊會繼續送 BPDU；blocked port 一停止收到較好的 BPDU，就會 unblock。一個 STP instance <b>唔會 load balance</b>。</p>
+
+<h2>4. STP 版本</h2>
+<div class="box exam"><span class="label">⭐ 考試重點</span>
+<table>
+<tr><th>版本</th><th>標準</th><th>Instances</th><th>Convergence</th></tr>
+<tr><td><b>STP</b></td><td>IEEE 802.1D</td><td>全部 VLAN 一個</td><td>慢，30–50 秒</td></tr>
+<tr><td><b>PVST+</b></td><td>Cisco，基於 802.1D</td><td><b>每個 VLAN 一個</b></td><td>慢。舊 switch 的 default</td></tr>
+<tr><td><b>RSTP</b></td><td>IEEE 802.1w</td><td>全部 VLAN 一個</td><td>快</td></tr>
+<tr><td><b>Rapid PVST+</b></td><td>Cisco，基於 802.1w</td><td><b>每個 VLAN 一個</b></td><td><b>快</b>。考試重點；Catalyst 9000 的 <b>default</b></td></tr>
+<tr><td><b>MSTP</b></td><td>IEEE 802.1s</td><td>將 VLANs <b>分組</b>，每組一個</td><td>快</td></tr>
+</table>
+</div>
+<ul>
+<li>Cisco switch 支援 PVST+、Rapid PVST+、MSTP，<b>唔支援</b>純 802.1D / 802.1w 的單一 instance 版本</li>
+<li>每個 VLAN 一個 instance 的好處：可以令 CD1 做 VLAN 10–19 的 root，CD2 做 VLAN 20–29 的 root，<b>兩條 uplink 都用得着</b></li>
+<li>新版本向後兼容：接住舊版本的 port 會退返用舊方法</li>
+</ul>
+<div class="box note"><span class="label">📝 Slide 同 flashcard 更正</span><p>佢哋話 Cisco switch 的 default 係 PVST+。舊型號係咁，但 2960-X 由 IOS 15.2(4)E 起，同埋 Catalyst 9000，default 已經係 <b>Rapid PVST+</b>。唔肯定就用 <code>show spanning-tree summary</code> 睇。</p></div>
+<pre class="plain"><code>SW1(config)#<b>spanning-tree mode rapid-pvst</b>
+SW1#<b>show spanning-tree summary</b></code></pre>
+<h3>Port states</h3>
+<table>
+<tr><th>802.1D / PVST+</th><th>時間</th><th>Rapid PVST+</th><th>轉發 traffic？</th><th>學 MAC？</th></tr>
+<tr><td>Blocking</td><td>最多 20 秒（max age）</td><td rowspan="2"><b>Discarding</b></td><td>唔會</td><td>唔會</td></tr>
+<tr><td>Listening</td><td>15 秒（forward delay）</td><td>唔會</td><td>唔會</td></tr>
+<tr><td>Learning</td><td>15 秒（forward delay）</td><td><b>Learning</b></td><td>唔會</td><td><b>會</b></td></tr>
+<tr><td>Forwarding</td><td>—</td><td><b>Forwarding</b></td><td><b>會</b></td><td>會</td></tr>
+</table>
+<ul>
+<li>新插的 port：15 + 15 = <b>30 秒</b>；link 故障後改路：20 + 15 + 15 = <b>最多 50 秒</b></li>
+<li><b>Rapid</b> 版本用 <b>proposal / agreement</b> handshake，switch 之間直接傾掂，唔使等 timer</li>
+<li>Rapid 只喺 <b>full-duplex point-to-point</b> link 有效；接 hub 的 half-duplex（shared）port 仍然靠 timer</li>
+</ul>
+<h3>Port roles</h3>
+<table>
+<tr><th>Role</th><th>狀態</th><th>作用</th></tr>
+<tr><td><b>Root</b></td><td>Forwarding</td><td>去 root 的最佳路</td></tr>
+<tr><td><b>Designated</b></td><td>Forwarding</td><td>嗰條 segment 的負責人</td></tr>
+<tr><td><b>Alternate</b></td><td>Discarding</td><td><b>Root port 的後備</b>，可以即時頂上</td></tr>
+<tr><td><b>Backup</b></td><td>Discarding</td><td>Designated port 的後備，只有接 hub 先會出現</td></tr>
+</table>
+<div class="box note"><span class="label">📝 名稱唔統一</span><p>802.1D 將 block 住的 port 叫 <b>non-designated</b>，flashcards 對 PVST+ 都用呢個叫法。但 Cisco 的 <code>show spanning-tree</code> 就算行 PVST+ 都會顯示 <code>Altn BLK</code>，slide 25-06 亦將 PVST+ 歸入 alternate。見到兩個名，都係指 block 住嗰個。</p></div>
+
+<h2>5. 睇懂 show spanning-tree</h2>
+<pre class="plain"><code>Acc4#<b>show spanning-tree vlan 1</b>
+VLAN0001
+  Spanning tree enabled protocol ieee
+  Root ID    Priority    32769
+             Address     0001.C962.D43D
+             Cost        38
+             Port        24(FastEthernet0/24)
+  Bridge ID  Priority    32769  (priority 32768 sys-id-ext 1)
+             Address     0060.708A.D564
+
+Interface        Role Sts Cost      Prio.Nbr Type
+---------------- ---- --- --------- -------- -----
+Fa0/21           Altn BLK 19        128.21   P2p
+Fa0/24           Root FWD 19        128.24   P2p</code></pre>
+<ul>
+<li><b>Root ID</b> = root bridge 的資料；<b>Bridge ID</b> = <b>自己</b>。兩個一樣就代表<b>自己係 root</b>（會寫 "This bridge is the root"）</li>
+<li>Cost 38 = 19 + 19，即係中間隔咗一部 switch</li>
+<li><code>protocol ieee</code> = PVST+；<code>protocol rstp</code> = Rapid PVST+</li>
+<li><code>P2p</code> = full duplex；<code>Shr</code> = half duplex</li>
+</ul>
+
+<h2>6. 控制 root bridge</h2>
+<p>Root 係成個 L2 network 的中心。如果俾貨倉嗰部舊 switch 做咗 root，Spanning tree 就會以佢為中心，switch 之間的流量可能要兜遠路經佢，又慢又塞。同一部 switch 上面兩部機互傳，就唔使經 root。所以要<b>指定兩部最強的 core switch</b> 做第一同第二選擇。</p>
+<pre class="plain"><code>Core1(config)#<b>spanning-tree vlan 1 root primary</b>      ! 24576
+Core2(config)#<b>spanning-tree vlan 1 root secondary</b>    ! 28672
+
+! same effect, exact values
+Core1(config)#<b>spanning-tree vlan 1 priority 24576</b>
+Core2(config)#<b>spanning-tree vlan 1 priority 28672</b></code></pre>
+<div class="box exam"><span class="label">⭐ 考試重點</span><p>Priority 可以係 0–61440，<b>一定要係 4096 的倍數</b>，打 5000 會出 error。<code>root primary</code> 通常設 <b>24576</b>，<code>root secondary</code> 設 <b>28672</b>。</p></div>
+<div class="box warn"><span class="label">⚠️ root primary 唔係永久保證</span><p>佢只係打指令嗰一刻，睇住現有 root 計一個較低的值。之後有人設更低的 priority，一樣會搶走。想最穩陣就直接設 <code>priority 0</code>，再加 root guard。</p></div>
+<h3>同 HSRP 對齊</h3>
+<p>Root bridge 同 HSRP active 要放喺<b>同一邊</b>。如果 VLAN 10 的 root 係 CD1，但 HSRP active 喺 R2（CD2 嗰邊），PC 的 traffic 要多行一條 CD1–CD2 link 先去到 gateway。</p>
+<table>
+<tr><th>VLAN</th><th>STP root primary</th><th>HSRP active</th></tr>
+<tr><td>10</td><td>CD1</td><td>R1（priority 110）</td></tr>
+<tr><td>20</td><td>CD2</td><td>R2（priority 110）</td></tr>
+</table>
+
+<h2>7. STP 保護功能</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：五個功能一次過</span>
+<table>
+<tr><th>功能</th><th>放喺</th><th>做乜</th><th>觸發後</th></tr>
+<tr><td><b>PortFast</b></td><td>接 end host 的 port</td><td>跳過 listening 同 learning，即時 forwarding</td><td>—</td></tr>
+<tr><td><b>BPDU guard</b></td><td>同 PortFast 一齊</td><td>收到<b>任何</b> BPDU 就關 port</td><td><b>err-disabled</b></td></tr>
+<tr><td><b>Root guard</b></td><td>向住唔應該做 root 的 switch</td><td>收到<b>更好</b>的 BPDU（有人想做 root）就 block</td><td><b>root-inconsistent</b>，正常後自動恢復</td></tr>
+<tr><td><b>Loop guard</b></td><td>Root port 同 blocking port</td><td>BPDU <b>突然冇晒</b>就 block，唔好當冇事</td><td><b>loop-inconsistent</b>，BPDU 返嚟就自動恢復</td></tr>
+<tr><td><b>BPDU filter</b></td><td>少用</td><td>唔送 BPDU（interface level 連收都唔理）</td><td>等於<b>關咗 STP</b>，危險</td></tr>
+</table>
+</div>
+<h3>PortFast 同 BPDU guard</h3>
+<pre class="plain"><code>SW1(config)#<b>interface f0/10</b>
+SW1(config-if)#<b>spanning-tree portfast</b>
+SW1(config-if)#<b>spanning-tree bpduguard enable</b>
+
+! or for every access port at once
+SW1(config)#<b>spanning-tree portfast default</b>
+SW1(config)#<b>spanning-tree portfast bpduguard default</b></code></pre>
+<ul>
+<li>PC 只有一條線，唔可能做成 loop，冇必要等 30 秒（PC 可能因此攞唔到 DHCP）</li>
+<li>接 router on a stick 或者 VMware host 的 <b>trunk</b> port，要用 <code>spanning-tree portfast trunk</code></li>
+<li>有人私自插 switch 入 PortFast port，就可能即時出現 loop。End host 唔會送 BPDU，所以<b>一收到就知有問題</b>，BPDU guard 立即關 port</li>
+</ul>
+<p>恢復 err-disabled port：先拔走問題設備，再 <code>shutdown</code>、<code>no shutdown</code>。亦可以設定自動恢復（<code>errdisable recovery cause bpduguard</code>），但原因未解決時個 port 會不停開開關關，所以唔建議。</p>
+<h3>Root guard</h3>
+<pre class="plain"><code>SW1(config)#<b>interface fa0/2</b>
+SW1(config-if)#<b>spanning-tree guard root</b></code></pre>
+<h3>Loop guard 同 unidirectional link</h3>
+<p>Fiber 有兩條 strand，一條送一條收。如果只斷一條，interface 仍然 up/up，但 BPDU 只可以單向行。Blocking port 收唔到 BPDU，以為冇 loop，就變做 forwarding，<b>loop 即刻出現</b>。Loop guard 會改為將佢 block 住。</p>
+<pre class="plain"><code>SW1(config)#<b>spanning-tree loopguard default</b>
+! or per interface
+SW1(config-if)#<b>spanning-tree guard loop</b></code></pre>
+<ul>
+<li>另一個方法係 <b>UDLD（Unidirectional Link Detection）</b>，係獨立的 L2 protocol，唔屬於 STP</li>
+<li>Root guard 同 loop guard <b>唔可以喺同一個 port 並存</b>：root guard 防 designated 變 root；loop guard 防 root / blocking 變 designated</li>
+</ul>
+<h3>BPDU filter 的陷阱</h3>
+<table>
+<tr><th>設定位置</th><th>行為</th></tr>
+<tr><td>Global：<code>spanning-tree portfast bpdufilter default</code></td><td>只影響 PortFast ports；收到 BPDU 就取消 PortFast 同 filter，變返正常 port</td></tr>
+<tr><td>Interface：<code>spanning-tree bpdufilter enable</code></td><td><b>完全唔送、唔理 BPDU，等於關咗 STP</b></td></tr>
+</table>
+
+<h2>8. 排錯清單</h2>
+<table>
+<tr><th>徵狀</th><th>檢查</th></tr>
+<tr><td>成個 LAN 突然癱瘓，switch 燈全部狂閃</td><td>Broadcast storm：有冇人加線或者加 switch；邊度關咗 STP</td></tr>
+<tr><td>Port 係 err-disabled</td><td><code>show interfaces status err-disabled</code>：係咪 BPDU guard 或 port security</td></tr>
+<tr><td>PC 插線後 30 秒先有 network</td><td>嗰個 port 冇 PortFast</td></tr>
+<tr><td>流量兜遠路</td><td><code>show spanning-tree root</code>：root 係咪預期嗰部；HSRP 有冇對齊</td></tr>
+</table>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 三部 switch 都係 default priority，MAC 係 0011、0022、0033（前面一樣）。邊部係 root？如果 0033 設 priority 4096 呢？</summary><p>Default 時最低 MAC 0011 做 root。設咗 4096 之後，priority 先比較，0033 做 root。</p></details>
+<details class="q"><summary>Q2. SW-A 去 root 有兩條路：一條 1 Gbps 直達；一條經 SW-B，兩段都係 10 Gbps。Root port 揀邊條？（short mode）</summary><p>1 Gbps 直達 cost 4；經 SW-B 係 2 + 2 = 4。Cost 打和，比較上游鄰居的 Bridge ID：直達的鄰居就係 root 本身，Bridge ID 最低，所以揀直達。</p></details>
+<details class="q"><summary>Q3. 一部有 24 個 port 的 non-root switch，一個 VLAN 入面最多有幾多個 root port？</summary><p>1 個。</p></details>
+<details class="q"><summary>Q4. 點解 Layer 2 loop 比 Layer 3 loop 嚴重？</summary><p>IP packet 有 TTL，會自己死；Ethernet frame 冇 TTL，會無限兜，broadcast 仲會不斷複製。</p></details>
+<details class="q"><summary>Q5. 員工喺枱底插咗部屋企 switch，個 port 即時斷咗，<code>show interfaces status</code> 係 err-disabled。係邊個功能？點恢復？</summary><p>BPDU guard。拔走部 switch，再喺 interface 打 <code>shutdown</code>、<code>no shutdown</code>。</p></details>
+<details class="q"><summary>Q6. 你管理 distribution switch，下面接一部其他部門管理的 switch，唔想佢做到 root，但要繼續通。用邊個功能？點解唔用 BPDU guard？</summary><p>Root guard。BPDU guard 收到任何 BPDU 就關 port，正常的 switch 連線都會被關。</p></details>
+<details class="q"><summary>Q7. PVST+ 由 link 故障到恢復，最多要幾耐？點計？</summary><p>50 秒：max age 20 + listening 15 + learning 15。</p></details>
+<details class="q"><summary>Q8. Rapid PVST+ 的 alternate port 同 backup port 各係邊個的後備？</summary><p>Alternate 係 root port 的後備；backup 係 designated port 的後備（只有共用 segment 先有）。</p></details>
+<details class="q"><summary>Q9. 邊條指令等於將一個 port 的 STP 關掉？</summary><p>Interface level 的 <code>spanning-tree bpdufilter enable</code>。</p></details>
+<details class="q"><summary>Q10. <code>spanning-tree vlan 10 priority 30000</code> 點解唔得？</summary><p>30000 唔係 4096 的倍數。最近的係 28672 或 32768。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li>Root = 最低 priority → 最低 MAC；default 32768；primary 24576、secondary 28672；4096 的倍數</li>
+<li>Root port：每部一個，最低 cost → 鄰居最低 Bridge ID → 最低 port ID</li>
+<li>Root 上全部 designated；每條 link 有一個 designated</li>
+<li>Cost：100 / 19 / 4 / 2</li>
+<li>802.1D STP、802.1w RSTP、802.1s MSTP；Catalyst 9000 default 係 Rapid PVST+；<code>spanning-tree mode rapid-pvst</code></li>
+<li>Blocking 20、listening 15、learning 15；最多 50 秒；RPVST+ 冇 listening，叫 discarding</li>
+<li>PortFast 即時 forwarding；BPDU guard → err-disabled；root guard → root-inconsistent；loop guard → loop-inconsistent</li>
+<li>BPDU filter 喺 interface = 關 STP</li>
+<li>HSRP active 同 STP root 放同一邊</li>
+</ul></div>
+</main>
+</body>
+</html>

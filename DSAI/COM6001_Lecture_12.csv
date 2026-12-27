@@ -8,7 +8,7 @@ How many bytes can 16 GB of RAM and a 1 TB SSD store?,$16 \times 10^9$ bytes and
 What does a 1 Gbps network connection mean?,"It can download $1 \times 10^9$ bits per second (bits, not bytes)."
 "Order CPU, RAM and SSD from fastest to slowest.",CPU (works in nanoseconds) > RAM (slower but still fast enough) > SSD (much slower than RAM).
 What happens when a program holds more data in memory than the RAM?,"The OS starts swapping/paging between RAM and SSD, the CPU frequently waits for data movement (I/O wait), and much less time is spent on actual computation."
-Case study I: at one 8-byte operation per cycle, how long does a 2.5 GHz 64-bit CPU need to character-count 6000 articles of 200 bytes each?,"$6000 \times 200 = 1.2 \times 10^6$ bytes, so $1.2 \times 10^6 / (20 \times 10^9) = 6 \times 10^{-5}$ s, i.e. 0.006% of a second."
+"Case study I: at one 8-byte operation per cycle, how long does a 2.5 GHz 64-bit CPU need to character-count 6000 articles of 200 bytes each?","$6000 \times 200 = 1.2 \times 10^6$ bytes, so $1.2 \times 10^6 / (20 \times 10^9) = 6 \times 10^{-5}$ s, i.e. 0.006% of a second."
 "In reality, what usually dominates runtime: arithmetic or data access?","Data access: data must be fetched first (RAM latency ~100 ns, SSD latency in microseconds)."
 Key message of case study I: where does the bottleneck move when data gets large?,From CPU compute to network and storage I/O.
 How does fetching data over the network compare with reading it from local storage and memory?,Getting the same amount of data from the network is much slower than processing it from your storage and memory.

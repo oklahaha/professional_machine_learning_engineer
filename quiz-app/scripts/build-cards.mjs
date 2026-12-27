@@ -109,9 +109,13 @@ for (const file of files) {
       [course, unit] = parts;
       topic = parts.slice(2).join("::");
     } else {
+      // Any other third column is a question or answer that a comma without quotes cut in two.
+      if (tag) {
+        console.error(`FAILED — ${file}:${line} has a third column that is not a COURSE::UNIT::topic tag. Quote the field with the comma in it: "${tag.slice(0, 60)}"`);
+        process.exit(1);
+      }
       ({ course, unit } = fromName);
-      topic = parts.length ? parts[parts.length - 1] : "";
-      if (tag) warnings.push(`${file}:${line} — tag "${tag}" is not COURSE::UNIT::topic; used the file name`);
+      topic = "";
     }
 
     // Content hash, not a row number — SRS state is keyed by it. A collision fails loudly.

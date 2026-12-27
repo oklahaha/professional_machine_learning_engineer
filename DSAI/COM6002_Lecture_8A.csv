@@ -20,7 +20,7 @@ What is the effect of making a MongoDB index unique?,It rejects duplicated value
 "What do ascending and descending indexes have in common, and what search time do they give?","Both use a B+ tree, reducing searching time to $O(\lg n)$."
 "What does a `2dsphere` index support, and what structure is it related to?",Multi-dimensional search; reference structure: the R-tree.
 "What does a `text` index support, and how is it built?","Text search, using a specific index structure unlike that for numeric data."
-"What field identifies every MongoDB document, and what is guaranteed about it?",`_id`: generated automatically by the system and guaranteed to be unique (in a sharded collection, only per shard unless `_id` is the shard key).
+"What field identifies every MongoDB document, and what is guaranteed about it?","`_id`: generated automatically by the system and guaranteed to be unique (in a sharded collection, only per shard unless `_id` is the shard key)."
 What data type and size is the default `_id`?,"A BSON `ObjectId`, a 12-byte identifier; it is presented like a string but is not a string."
 What are the three parts of an `ObjectId`?,First 4 bytes: timestamp; next 5 bytes: random value; last 3 bytes: an incrementing counter. The timestamp makes them naturally sorted chronologically.
 "Is the `_id` field optional, and can you set it yourself?","It is mandatory on every document, but you can set it yourself with other types, e.g. a string or number."

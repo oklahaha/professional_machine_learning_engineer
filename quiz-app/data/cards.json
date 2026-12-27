@@ -4700,13 +4700,13 @@
     "deck": "COM6001_Lecture_12"
   },
   {
-    "id": "bf4cfe27ab2a",
-    "front": "Case study I: at one 8-byte operation per cycle",
-    "back": "how long does a 2.5 GHz 64-bit CPU need to character-count 6000 articles of 200 bytes each?",
+    "id": "2b15befc1304",
+    "front": "Case study I: at one 8-byte operation per cycle, how long does a 2.5 GHz 64-bit CPU need to character-count 6000 articles of 200 bytes each?",
+    "back": "$6000 \\times 200 = 1.2 \\times 10^6$ bytes, so $1.2 \\times 10^6 / (20 \\times 10^9) = 6 \\times 10^{-5}$ s, i.e. 0.006% of a second.",
     "course": "COM6001",
     "unit": "Lecture_12",
-    "topic": "$6000 \\times 200 = 1.2 \\times 10^6$ bytes, so $1.2 \\times 10^6 / (20 \\times 10^9) = 6 \\times 10^{-5}$ s, i.e. 0.006% of a second.",
-    "tag": "COM6001::Lecture_12::$6000 \\times 200 = 1.2 \\times 10^6$ bytes, so $1.2 \\times 10^6 / (20 \\times 10^9) = 6 \\times 10^{-5}$ s, i.e. 0.006% of a second.",
+    "topic": "",
+    "tag": "COM6001::Lecture_12",
     "deck": "COM6001_Lecture_12"
   },
   {
@@ -8672,11 +8672,11 @@
   {
     "id": "ef8620122050",
     "front": "What field identifies every MongoDB document, and what is guaranteed about it?",
-    "back": "`_id`: generated automatically by the system and guaranteed to be unique (in a sharded collection",
+    "back": "`_id`: generated automatically by the system and guaranteed to be unique (in a sharded collection, only per shard unless `_id` is the shard key).",
     "course": "COM6002",
     "unit": "Lecture_8A",
-    "topic": "only per shard unless `_id` is the shard key).",
-    "tag": "COM6002::Lecture_8A::only per shard unless `_id` is the shard key).",
+    "topic": "",
+    "tag": "COM6002::Lecture_8A",
     "deck": "COM6002_Lecture_8A"
   },
   {

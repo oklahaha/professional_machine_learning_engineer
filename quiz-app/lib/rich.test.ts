@@ -25,6 +25,8 @@ test("an unclosed delimiter is literal text", () => {
   assert.deepEqual(splitInline("a ` stray"), [{ kind: "text", content: "a ` stray" }]);
 });
 
-test("an escaped dollar is a literal dollar", () => {
+test("an escaped dollar is a literal dollar, including inside math, and $$ stays literal", () => {
   assert.deepEqual(splitInline("\\$5 and \\$6"), [{ kind: "text", content: "$5 and $6" }]);
+  assert.deepEqual(splitInline("$a + \\$5$"), [{ kind: "math", content: "a + \\$5" }]);
+  assert.deepEqual(splitInline("$$x$$"), [{ kind: "text", content: "$$x$$" }]);
 });

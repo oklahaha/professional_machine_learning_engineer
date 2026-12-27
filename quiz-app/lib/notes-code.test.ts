@@ -19,6 +19,10 @@ test("an unclosed apostrophe and words containing keywords stay plain", () => {
 test("only fenced blocks are touched, and their text survives", () => {
   assert.equal(highlightCode("<p><code>1</code></p>"), "<p><code>1</code></p>");
   assert.equal(highlightCode("<pre><code>a &lt; 1</code></pre>"), `<pre><code>a &lt; <span class="tk-n">1</span></code></pre>`);
+  assert.equal(
+    highlightCode("<pre><code>x = &quot;hi&quot;</code></pre>"),
+    `<pre><code>x = <span class="tk-s">"hi"</span></code></pre>`,
+  );
 });
 
 test("every code block in the banks reads the same once highlighted", () => {

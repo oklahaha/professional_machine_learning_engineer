@@ -82,10 +82,14 @@ for (const item of q) {
   ids.add(item.id);
 
   const labels = item.options.map((o) => o.label);
-  if (!Array.isArray(item.answers) || item.answers.length === 0)
+  if (!Array.isArray(item.answers) || item.answers.length === 0) {
     issue(item, "no answers");
-  for (const a of item.answers)
-    if (!labels.includes(a)) issue(item, `answer '${a}' not in options [${labels}]`);
+  } else {
+    if (new Set(item.answers).size !== item.answers.length)
+      issue(item, `duplicate answers [${item.answers}]`);
+    for (const a of item.answers)
+      if (!labels.includes(a)) issue(item, `answer '${a}' not in options [${labels}]`);
+  }
   for (const o of item.options)
     if (!o.text || o.text.trim().length < 3) issue(item, `empty option ${o.label}`);
   const expected = labels.map((_, i) => String.fromCharCode(65 + i));
@@ -124,7 +128,7 @@ const contiguous = seq.every((v, i) => v === i + 1);
 if (bank.contiguous && !contiguous) hard.push(`ids not contiguous 1..${q.length}`);
 if (q.length < bank.min) hard.push(`only ${q.length} questions (expected >= ${bank.min})`);
 
-const multi = q.filter((x) => x.answers.length > 1);
+const multi = q.filter((x) => Array.isArray(x.answers) && x.answers.length > 1);
 const review = q.filter((x) => x.needsReview);
 
 console.log(`Validated ${q.length} questions (${bank.file}).`);

@@ -1,28 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Heading } from "@/lib/notes";
 
 /*
- * The interactive bits of the revision notes. The page itself (app/dsai/notes/[slug]) is a
- * server component that prerenders the lecture's HTML and math; these islands only add what
- * needs the browser: the scroll-tracking contents, and keyboard access to wide code blocks.
+ * Interactive islands for the revision notes. The page itself (NotePage.tsx) is a server component
+ * that prerenders the HTML, math and code; these islands add scroll-tracking contents, copyable
+ * CLI blocks, self-test expand/collapse all, keyboard access to wide containers, and back-to-top.
  */
 
-/**
- * The page's sections. On a wide (xl) desktop it sits in the sticky rail and follows the scroll; on a
- * phone, where the rail lands under the article, the same list is a collapsed <details> at the
- * top of the article instead (`variant="inline"`).
- */
 export function NotesToc({ headings, variant }: { headings: Heading[]; variant: "rail" | "inline" }) {
   const [active, setActive] = useState<string | null>(null);
+  const detailsRef = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
     if (variant !== "rail") return;
     const els = headings.map((h) => document.getElementById(h.id)).filter((e): e is HTMLElement => !!e);
-    // The current section is the last heading above the top 30% of the viewport — so a long
-    // section stays lit all the way down, not only while its heading is in that band. Read once
-    // per frame at most; there are only a dozen headings.
     let frame = 0;
     const update = () => {
       frame = 0;
@@ -53,8 +46,11 @@ export function NotesToc({ headings, variant }: { headings: Heading[]; variant: 
         <li key={h.id}>
           <a
             href={`#${h.id}`}
+            onClick={() => {
+              if (variant === "inline" && detailsRef.current) detailsRef.current.open = false;
+            }}
             aria-current={active === h.id ? "location" : undefined}
-            className="block rounded-[4px] px-2.5 py-1.5 text-[14px] leading-snug text-mist transition hover:bg-signal/5 hover:text-paper aria-[current=location]:bg-signal/10 aria-[current=location]:text-signal"
+            className="block rounded-[4px] px-2.5 py-1.5 text-[14px] leading-snug text-mist transition hover:bg-signal/10 hover:text-paper aria-[current=location]:bg-signal/10 aria-[current=location]:text-signal"
           >
             {h.text}
           </a>
@@ -65,7 +61,7 @@ export function NotesToc({ headings, variant }: { headings: Heading[]; variant: 
 
   if (variant === "inline")
     return (
-      <details className="group mt-6 rounded-md bg-ink/50 px-4 py-3 xl:hidden">
+      <details ref={detailsRef} className="group mt-6 rounded-md border border-line bg-panel2/70 px-4 py-3 xl:hidden">
         <summary className="cursor-pointer font-display text-sm font-medium text-paperdim">
           Contents · {headings.length} sections
         </summary>
@@ -84,32 +80,29 @@ export function NotesToc({ headings, variant }: { headings: Heading[]; variant: 
 }
 
 /**
- * A code block, table or display formula wider than the article scrolls sideways, and a keyboard
- * user can only
- * scroll what they can focus. Measured in the browser (a block that fits must not become a useless
- * tab stop), and again on resize, since a phone overflows blocks a desktop does not. A code block
- * gets a name to announce on focus: as a `group`, not a `region` landmark, since a page can hold
- * twenty and landmarks must be told apart. A table keeps its own role, and a formula is read
- * from its MathML. An inline formula too wide for its line is made a scroller too. Renders nothing.
+ * Enhances prerendered note prose in the browser:
+ * 1. Marks overflowing code blocks, table wrappers and formulas keyboard-focusable.
+ * 2. Adds a subtle Copy button to each `.pre-wrap` code/CLI block.
+ * 3. Adds a "Reveal all / Hide all" toggle above self-test `<details class="q">` blocks.
  */
 export function NotesCodeScroll() {
   useEffect(() => {
-    const blocks = [...document.querySelectorAll<HTMLElement>(".notes-prose :is(pre, table, .katex-display)")];
+    const blocks = [...document.querySelectorAll<HTMLElement>(".notes-prose :is(pre, .table-wrap, .katex-display)")];
     const inline = [...document.querySelectorAll<HTMLElement>(".notes-prose .katex")].filter(
       (k) => !k.closest(".katex-display, pre, table"),
     );
+
     let frame = 0;
     const mark = () => {
       frame = 0;
-      // An inline formula cannot wrap; one wider than its line (a long \dfrac on a phone) would push
-      // the page past the screen. Only those get `.katex-wide`, a sideways scroller (globals.css):
-      // making every inline formula one would move them all off the text's baseline.
       for (const k of inline) {
-        // The line is the nearest block's content box: an inline parent (<b>) reports width 0.
-        const block = k.parentElement!.closest<HTMLElement>("p, li, td, th, dd, div, h2, h3, h4") ?? k.parentElement!;
+        const block =
+          k.parentElement!.closest<HTMLElement>("p, li, td, th, dd, div, summary, h2, h3, h4") ?? k.parentElement!;
         const cs = getComputedStyle(block);
         const line = block.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-        const wide = k.classList.contains("katex-wide") ? k.scrollWidth > k.clientWidth + 1 : k.getBoundingClientRect().width > line + 1;
+        const wide = k.classList.contains("katex-wide")
+          ? k.scrollWidth > k.clientWidth + 1
+          : k.getBoundingClientRect().width > line + 1;
         k.classList.toggle("katex-wide", wide);
         if (wide) k.tabIndex = 0;
         else k.removeAttribute("tabindex");
@@ -136,10 +129,132 @@ export function NotesCodeScroll() {
     };
     mark();
     window.addEventListener("resize", onResize);
+
+    // Re-measure whenever any collapsed <details> opens/closes (math/code inside self-test answers).
+    const allDetails = [...document.querySelectorAll<HTMLDetailsElement>(".notes-prose details")];
+    for (const d of allDetails) d.addEventListener("toggle", onResize);
+
+    // Copy buttons for code / CLI blocks (skip blocks inside <summary> to avoid nested buttons).
+    const cleanups: (() => void)[] = [
+      () => {
+        for (const d of allDetails) d.removeEventListener("toggle", onResize);
+      },
+    ];
+    const preWraps = [...document.querySelectorAll<HTMLElement>(".notes-prose .pre-wrap")];
+    for (const wrap of preWraps) {
+      if (wrap.closest("summary") || wrap.querySelector(".notes-copy-btn")) continue;
+      const code = wrap.querySelector("code");
+      if (!code) continue;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "notes-copy-btn";
+      btn.textContent = "Copy";
+      btn.setAttribute("aria-label", "Copy code block");
+      let timer: number | undefined;
+      const onClick = async () => {
+        const text = code.innerText;
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = "Copied";
+          btn.dataset.copied = "true";
+          window.clearTimeout(timer);
+          timer = window.setTimeout(() => {
+            btn.textContent = "Copy";
+            delete btn.dataset.copied;
+          }, 1600);
+        } catch {
+          delete btn.dataset.copied;
+          btn.textContent = "Failed";
+          window.clearTimeout(timer);
+          timer = window.setTimeout(() => {
+            btn.textContent = "Copy";
+          }, 1600);
+        }
+      };
+      btn.addEventListener("click", onClick);
+      wrap.appendChild(btn);
+      cleanups.push(() => {
+        window.clearTimeout(timer);
+        btn.removeEventListener("click", onClick);
+        btn.remove();
+      });
+    }
+
+    // Reveal all / Hide all toggle for self-test questions.
+    const qs = [...document.querySelectorAll<HTMLDetailsElement>(".notes-prose details.q")];
+    if (qs.length >= 2 && !document.querySelector(".notes-selftest-bar")) {
+      const bar = document.createElement("div");
+      bar.className = "notes-selftest-bar";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "notes-selftest-btn";
+      const syncLabel = () => {
+        const allOpen = qs.every((d) => d.open);
+        btn.textContent = allOpen ? "Hide all answers" : "Reveal all answers";
+        btn.setAttribute("aria-pressed", String(allOpen));
+      };
+      syncLabel();
+      const onToggleClick = () => {
+        const next = !qs.every((d) => d.open);
+        for (const d of qs) d.open = next;
+        syncLabel();
+      };
+      btn.addEventListener("click", onToggleClick);
+      for (const d of qs) d.addEventListener("toggle", syncLabel);
+      bar.appendChild(btn);
+      qs[0].parentElement?.insertBefore(bar, qs[0]);
+      cleanups.push(() => {
+        btn.removeEventListener("click", onToggleClick);
+        for (const d of qs) d.removeEventListener("toggle", syncLabel);
+        bar.remove();
+      });
+    }
+
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", onResize);
+      for (const fn of cleanups) fn();
     };
   }, []);
+
   return null;
+}
+
+/** Floating back-to-top pill that appears once the reader scrolls well into a long note. */
+export function NotesBackToTop() {
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      setVisible(window.scrollY > 520);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(check);
+    };
+    check();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
+
+  if (!visible) return null;
+
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+      }}
+      aria-label="Back to top"
+      className="holo fixed bottom-5 right-5 z-20 inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 font-display text-xs font-medium text-paperdim transition hover:border-signal hover:text-paper"
+    >
+      <span aria-hidden>↑</span>
+      <span>Top</span>
+    </button>
+  );
 }

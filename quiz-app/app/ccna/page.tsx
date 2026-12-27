@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import cardsRaw from "@/data/ccna-cards.json";
+import HomeProgress from "@/components/HomeProgress";
 import { HomeLink } from "@/components/ModeSwitch";
 import StyleToggle from "@/components/StyleToggle";
 import Tile from "@/components/Tile";
@@ -20,13 +22,22 @@ export default function Page() {
         <HomeLink />
         <StyleToggle />
       </div>
-      <header className="mb-10 mt-8 sm:mb-14 sm:mt-12">
+      <header className="mb-8 mt-8 sm:mb-12 sm:mt-12">
         <h1 className="neon-title text-balance font-display text-5xl font-bold leading-[0.95] tracking-tight sm:text-7xl">
           CCNA 200-301
         </h1>
         <p className="mt-4 max-w-xl font-sans text-lg leading-relaxed text-paperdim">
           Cisco Certified Network Associate, exam v2.0. {sections} course sections under the five exam domains.
         </p>
+        <div className="mt-5">
+          <Link
+            href="/ccna/notes/guide"
+            className="btn-cyber btn-primary px-5 py-2.5 text-sm"
+          >
+            Start with v2.0 Exam Guide (29 topics)
+            <span aria-hidden>→</span>
+          </Link>
+        </div>
       </header>
 
       <div className="grid gap-5 md:grid-cols-2">
@@ -41,6 +52,7 @@ export default function Page() {
             { label: "sections", value: sections },
           ]}
           action="Review Cards"
+          badge={<HomeProgress storageKey="ccna-cards-srs-v1" mode="srs" />}
         />
         <Tile
           href="/ccna/notes"

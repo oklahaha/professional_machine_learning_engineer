@@ -67,6 +67,7 @@ export default function PracticeApp({ bank }: { bank: Bank }) {
   const [domainFilter, setDomainFilter] = useState<number[]>([]); // empty = every section
   const [hydrated, setHydrated] = useState(false);
   const [pending, setPending] = useState<string[]>([]);
+  const skipNextSave = useRef(false);
 
   useEffect(() => {
     const p = load(bank);
@@ -79,7 +80,10 @@ export default function PracticeApp({ bank }: { bank: Bank }) {
     // A linked question the linked sections would hide clears the filter rather than going missing.
     const url = new URLSearchParams(window.location.search);
     const s = url.get("s");
-    if (s !== null) domains = s.split(",").map(Number).filter((d) => DOMAINS.some((x) => x.id === d));
+    if (s !== null) {
+      domains = [...new Set(s.split(",").map(Number).filter((d) => DOMAINS.some((x) => x.id === d)))];
+      start = 0;
+    }
     const qid = Number(url.get("q"));
     const at = url.has("q") ? ord.findIndex((i) => questions[i].id === qid) : -1;
     if (at >= 0) {
@@ -101,6 +105,10 @@ export default function PracticeApp({ bank }: { bank: Bank }) {
 
   useEffect(() => {
     if (!hydrated) return;
+    if (skipNextSave.current) {
+      skipNextSave.current = false;
+      return;
+    }
     const p: Persisted = {
       orderMode: "shuffle",
       order: baseOrder,
@@ -124,7 +132,12 @@ export default function PracticeApp({ bank }: { bank: Bank }) {
       if (e.key !== STORAGE_KEY) return;
       const p = load(bank);
       // Unchanged answers keep the same object: no re-render, no save, no echo back to the other tab.
-      if (p) setAnswers((prev) => (JSON.stringify(prev) === JSON.stringify(p.answers) ? prev : p.answers));
+      if (p)
+        setAnswers((prev) => {
+          if (JSON.stringify(prev) === JSON.stringify(p.answers)) return prev;
+          skipNextSave.current = true;
+          return p.answers;
+        });
     }
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -141,6 +154,8 @@ export default function PracticeApp({ bank }: { bank: Bank }) {
   // Clamp on read: `order` shrinks the moment a filter is applied, and rawPos may point
   // past the end of the new run.
   const pos = Math.min(Math.max(rawPos, 0), order.length - 1);
+  const posRef = useRef(pos);
+  posRef.current = pos;
 
   const q = questions[order[pos]];
 
@@ -227,7 +242,9 @@ export default function PracticeApp({ bank }: { bank: Bank }) {
   // stable so the memoized Minimap doesn't re-render on unrelated state changes
   const goto = useCallback(
     (next: number) => {
-      setPos(Math.max(0, Math.min(order.length - 1, next)));
+      const clamped = Math.max(0, Math.min(order.length - 1, next));
+      if (clamped === posRef.current) return;
+      setPos(clamped);
       setPending([]);
     },
     [order.length],
@@ -322,7 +339,7 @@ export default function PracticeApp({ bank }: { bank: Bank }) {
   }, [hydrated, view, revealed, pending, pos, select, check, goto]);
 
   return (
-    <div className="study-shell pb-6 sm:pb-12">
+    <div className="study-shell pb-28 sm:pb-12">
       {/* ── eval console header ─────────────────────────────── */}
       {/* No wrap: with only the style toggle on the right, it shares the title's row on a phone
           rather than taking a row of its own; the subtitle wraps instead. */}

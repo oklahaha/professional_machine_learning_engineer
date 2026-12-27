@@ -114,10 +114,11 @@ test("there is nothing to clear on the courses a deck starts with, in whatever o
   assert.equal(isStart({ courses: ["C1"], units: [] }), false);
 });
 
-test("pruneFilter drops courses and units the deck no longer has", () => {
-  const f = pruneFilter({ courses: ["C1", "C9"], units: ["C2::Ch1", "C2::Gone"] }, ["C1", "C2"], [
-    "C1::L01",
-    "C2::Ch1",
-  ]);
+test("pruneFilter drops invalid, duplicate, and unit-overridden course selections", () => {
+  const f = pruneFilter(
+    { courses: ["C1", "C1", "C2", "C9"], units: ["C2::Ch1", "C2::Ch1", "C2::Gone"] },
+    ["C1", "C2"],
+    ["C1::L01", "C2::Ch1"],
+  );
   assert.deepEqual(f, { courses: ["C1"], units: ["C2::Ch1"] });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Card, CardBank } from "@/lib/cards";
 import {
   EMPTY_FILTER,
@@ -158,6 +158,10 @@ export default function FlashcardApp({ bank }: { bank: CardBank }) {
   // Session clock. Stays 0 until hydration so the server render and the first client render
   // agree — what is "due" depends on the wall clock, which the server cannot know.
   const [now, setNow] = useState(0);
+  // Prevents cross-tab storage adoption from echoing stale filter/seed back into localStorage.
+  const skipNextSave = useRef(false);
+  // Keeps the user's persisted filter intact while a temporary ?section=/?unit= deep link is active.
+  const savedFilterRef = useRef<DeckFilter | null>(null);
 
   const deck = useMemo(() => filterCards(cards, filter), [filter]);
 
@@ -180,7 +184,24 @@ export default function FlashcardApp({ bank }: { bank: CardBank }) {
     const s = p?.states ?? {};
     const l = p?.log ?? {};
     const lim = p?.limits ?? DEFAULT_LIMITS;
-    const f = orStart({ courses: p?.courses ?? [], units: p?.units ?? [] }, bank.start);
+
+    // Deep-link from revision notes: `/ccna/flashcards?section=25` or `?unit=COURSE::UNIT`.
+    const params = new URLSearchParams(window.location.search);
+    const sectionParam = params.get("section");
+    const unitParam = params.get("unit");
+    let linked: DeckFilter | null = null;
+    if (sectionParam && /^\d+$/.test(sectionParam)) {
+      const re = new RegExp(`^0*${Number(sectionParam)}_`);
+      const matched = units.filter((u) => re.test(u.unit)).map((u) => unitKey(u.course, u.unit));
+      if (matched.length > 0) linked = { courses: [], units: matched };
+    } else if (unitParam) {
+      const allKeys = new Set(units.map((u) => unitKey(u.course, u.unit)));
+      if (allKeys.has(unitParam)) linked = { courses: [], units: [unitParam] };
+    }
+
+    const persistedFilter = orStart({ courses: p?.courses ?? [], units: p?.units ?? [] }, bank.start);
+    if (linked) savedFilterRef.current = persistedFilter;
+    const f = linked ?? persistedFilter;
     setStates(s);
     setLog(l);
     setLimits(lim);
@@ -196,13 +217,18 @@ export default function FlashcardApp({ bank }: { bank: CardBank }) {
 
   useEffect(() => {
     if (!hydrated) return;
+    if (skipNextSave.current) {
+      skipNextSave.current = false;
+      return;
+    }
+    const storedFilter = savedFilterRef.current ?? filter;
     const p: Persisted = {
       version: 1,
       states,
       log,
       limits,
-      courses: filter.courses,
-      units: filter.units,
+      courses: storedFilter.courses,
+      units: storedFilter.units,
       shuffleSeed,
     };
     try {
@@ -225,6 +251,7 @@ export default function FlashcardApp({ bank }: { bank: CardBank }) {
       if (!p || JSON.stringify([p.states, p.log, p.limits]) === JSON.stringify([states, log, limits])) return;
       const at = Date.now();
       const next = fill(p.states, p.log, p.limits, deck, at);
+      skipNextSave.current = true;
       setStates(p.states);
       setLog(p.log);
       setLimits(p.limits);
@@ -363,7 +390,9 @@ export default function FlashcardApp({ bank }: { bank: CardBank }) {
     function onKey(e: KeyboardEvent) {
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
-      if (e.key === "z" && !e.metaKey && !e.ctrlKey && !e.altKey && undo) {
+      if (document.querySelector("[role='dialog']")) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key.toLowerCase() === "z" && undo) {
         e.preventDefault();
         undoGrade();
         return;
@@ -402,6 +431,10 @@ export default function FlashcardApp({ bank }: { bank: CardBank }) {
   // card from the old cut must not survive into the new one.
   const applyFilter = useCallback(
     (picked: DeckFilter) => {
+      savedFilterRef.current = null;
+      if (typeof window !== "undefined" && window.location.search) {
+        window.history.replaceState(null, "", window.location.pathname);
+      }
       const next = orStart(picked, bank.start);
       const at = Date.now();
       setFilter(next);
@@ -444,6 +477,11 @@ export default function FlashcardApp({ bank }: { bank: CardBank }) {
     setNow(at);
     setQueue(fill(states, log, limits, deck, at));
   }
+
+  const noteSection =
+    bank.source === "ccna" && card ? card.unit.match(/^(\d+)_/)?.[1] : undefined;
+  const noteHref = noteSection ? `/ccna/notes/s${noteSection.padStart(2, "0")}` : undefined;
+  const noteLabel = noteSection ? `Read Section ${Number(noteSection)} notes` : undefined;
 
   return (
     <div className="study-shell pb-12">
@@ -494,13 +532,20 @@ export default function FlashcardApp({ bank }: { bank: CardBank }) {
               previews={previews}
               onReveal={reveal}
               onGrade={grade}
+              noteHref={noteHref}
+              noteLabel={noteLabel}
             />
           ) : (
             <Done
               counts={counts}
               today={today}
               onCheckAgain={checkAgain}
-              onMoreNew={() => applyLimits({ ...limits, newPerDay: limits.newPerDay + 10 })}
+              onMoreNew={() =>
+                applyLimits({
+                  ...limits,
+                  newPerDay: Math.min(9999, Math.max(limits.newPerDay, today.newDone) + 10),
+                })
+              }
               canAddNew={counts.fresh > 0}
             />
           )}
@@ -518,6 +563,14 @@ export default function FlashcardApp({ bank }: { bank: CardBank }) {
                 Undo <span className="text-mist">(Z)</span>
               </button>
             </div>
+          )}
+          {hydrated && card && (
+            <p className="hud-label mt-3 hidden text-center text-xs sm:block">
+              Keyboard: <kbd className="rounded border border-line bg-panel2 px-1.5 py-0.5 font-mono text-[11px] text-paperdim">Space</kbd> flip ·{" "}
+              <kbd className="rounded border border-line bg-panel2 px-1.5 py-0.5 font-mono text-[11px] text-paperdim">1</kbd>–
+              <kbd className="rounded border border-line bg-panel2 px-1.5 py-0.5 font-mono text-[11px] text-paperdim">4</kbd> grade ·{" "}
+              <kbd className="rounded border border-line bg-panel2 px-1.5 py-0.5 font-mono text-[11px] text-paperdim">Z</kbd> undo
+            </p>
           )}
         </main>
 
@@ -553,6 +606,12 @@ export default function FlashcardApp({ bank }: { bank: CardBank }) {
               onToggleCourse={toggleCourse}
               onToggleUnit={toggleUnit}
               onClear={isStart(filter, bank.start) ? undefined : clearFilter}
+              defaultSummary={
+                isStart(filter, bank.start) && bank.start?.length
+                  ? `v2.0 · ${bank.start.length} ${bank.words.group}s`
+                  : undefined
+              }
+              clearLabel={bank.start?.length ? "Reset to v2.0" : "Clear"}
             />
           </div>
         </aside>

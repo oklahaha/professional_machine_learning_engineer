@@ -84,10 +84,10 @@ function load(): Persisted | null {
     const stored = Array.isArray(p.order) ? p.order.filter((id) => MCQ_BY_ID.has(id)) : [];
     const seen = new Set(stored);
     const order = [...seen];
-    const pos = typeof p.pos === "number" && Number.isFinite(p.pos) ? p.pos : 0;
+    const pos = typeof p.pos === "number" && Number.isFinite(p.pos) ? Math.max(0, Math.floor(p.pos)) : 0;
     // A new deck's questions are dealt in at random places, not appended behind the whole bank;
     // only after the saved position, so the question you left stays where you left it.
-    const at = Math.min(Math.max(0, Math.floor(pos)), order.length);
+    const at = Math.min(pos, order.length);
     for (const id of MCQ_ORDER)
       if (!seen.has(id)) order.splice(at + 1 + Math.floor(Math.random() * (order.length - at)), 0, id);
 
@@ -143,6 +143,7 @@ export default function DsaiQuizApp() {
   const [hintShown, setHintShown] = useState(false);
   const [optSeed, setOptSeed] = useState(1);
   const [hydrated, setHydrated] = useState(false);
+  const skipNextSave = useRef(false);
 
   useEffect(() => {
     const p = load();
@@ -157,6 +158,7 @@ export default function DsaiQuizApp() {
     if (url.has("c") || url.has("u")) {
       const list = (k: string) => (url.get(k) ?? "").split(",").filter(Boolean);
       f = pruneFilter({ courses: list("c"), units: list("u") }, MCQ_COURSES, MCQ_UNIT_KEYS);
+      start = 0;
     }
     const qid = url.get("q");
     if (qid && MCQ_BY_ID.has(qid)) {
@@ -179,6 +181,10 @@ export default function DsaiQuizApp() {
 
   useEffect(() => {
     if (!hydrated) return;
+    if (skipNextSave.current) {
+      skipNextSave.current = false;
+      return;
+    }
     const p: Persisted = {
       version: 1,
       orderMode: "shuffle",
@@ -204,7 +210,12 @@ export default function DsaiQuizApp() {
       if (e.key !== STORAGE_KEY) return;
       const p = load();
       // Unchanged answers keep the same object: no re-render, no save, no echo back to the other tab.
-      if (p) setAnswers((prev) => (JSON.stringify(prev) === JSON.stringify(p.answers) ? prev : p.answers));
+      if (p)
+        setAnswers((prev) => {
+          if (JSON.stringify(prev) === JSON.stringify(p.answers)) return prev;
+          skipNextSave.current = true;
+          return p.answers;
+        });
     }
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -218,6 +229,8 @@ export default function DsaiQuizApp() {
   );
 
   const pos = Math.min(Math.max(rawPos, 0), order.length - 1);
+  const posRef = useRef(pos);
+  posRef.current = pos;
   const q = MCQ_BY_ID.get(order[pos])!;
 
   // Moving to another question while scrolled down (the phone's → sits at the bottom, under the
@@ -280,7 +293,9 @@ export default function DsaiQuizApp() {
 
   const goto = useCallback(
     (next: number) => {
-      setPos(Math.max(0, Math.min(order.length - 1, next)));
+      const clamped = Math.max(0, Math.min(order.length - 1, next));
+      if (clamped === posRef.current) return;
+      setPos(clamped);
       setPending([]);
       setHintShown(false);
     },
@@ -363,7 +378,7 @@ export default function DsaiQuizApp() {
   }, [hydrated, q, view, revealed, pending, pos, select, check, goto]);
 
   return (
-    <div className="study-shell pb-6 sm:pb-12">
+    <div className="study-shell pb-28 sm:pb-12">
       {/* On desktop the header takes the study grid's columns, so the mode switch lines up with the
           card's left edge and the style toggle with its right. */}
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 lg:grid lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-x-8">

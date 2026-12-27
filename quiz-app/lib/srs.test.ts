@@ -317,3 +317,15 @@ test("buildQueue shuffle does not keep cards with near-identical ids together", 
   }
   assert.ok(together < 200, `next to each other in ${together} of 1000 shuffles; chance is 100`);
 });
+
+test("review fuzzing preserves interval growth and Hard <= Good <= Easy monotonicity", () => {
+  const inverted: CardState = { phase: "review", step: 0, ease: 1.3, interval: 17, reps: 5, lapses: 0, due: 0 };
+  const h = schedule(inverted, 2, NOW, 1);
+  const g = schedule(inverted, 3, NOW, 1);
+  const e = schedule(inverted, 4, NOW, 1);
+  assert.ok(h.interval > inverted.interval, `Hard must grow past ${inverted.interval}, got ${h.interval}`);
+  assert.ok(h.interval <= g.interval && g.interval <= e.interval, `expected ${h.interval} <= ${g.interval} <= ${e.interval}`);
+
+  const stuck: CardState = { phase: "review", step: 0, ease: 2.5, interval: 3, reps: 2, lapses: 0, due: 0 };
+  assert.ok(schedule(stuck, 2, NOW, 2).interval >= 4);
+});

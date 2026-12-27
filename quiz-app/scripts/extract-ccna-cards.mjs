@@ -298,18 +298,36 @@ const pictures = new Map(); // written with the JSON at the very end: a failed r
 
 /** Width and height from a PNG's header or a JPEG's start-of-frame marker. */
 function sizeOf(buf) {
-  if (buf.readUInt32BE(0) === 0x89504e47) return [buf.readUInt32BE(16), buf.readUInt32BE(20)];
-  for (let i = 2; i < buf.length; i += 2 + buf.readUInt16BE(i + 2))
-    if (buf[i] === 0xff && buf[i + 1] >= 0xc0 && buf[i + 1] <= 0xc3)
-      return [buf.readUInt16BE(i + 7), buf.readUInt16BE(i + 5)];
-  throw new Error("neither a PNG nor a JPEG");
+  if (buf.length >= 24 && buf.readUInt32BE(0) === 0x89504e47) return [buf.readUInt32BE(16), buf.readUInt32BE(20)];
+  if (buf.length >= 4 && buf[0] === 0xff && buf[1] === 0xd8) {
+    let i = 2;
+    while (i + 1 < buf.length) {
+      while (i < buf.length && buf[i] === 0xff) i++;
+      if (i >= buf.length) break;
+      const marker = buf[i++];
+      if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd9)) continue;
+      if (i + 1 >= buf.length) break;
+      const len = buf.readUInt16BE(i);
+      if (len < 2 || i + len > buf.length) break;
+      if (marker >= 0xc0 && marker <= 0xc3 && i + 6 < buf.length)
+        return [buf.readUInt16BE(i + 5), buf.readUInt16BE(i + 3)];
+      i += len;
+    }
+  }
+  throw new Error("neither a valid PNG nor JPEG");
 }
 
+const pictureSources = new Map();
 function picture(name, hides) {
   if (!ALT[name]) throw new Error(`no alt text for ${name}`);
+  const data = media.get(name);
+  if (!data) throw new Error(`missing media asset ${name}`);
   const file = name.toLowerCase().replace(/[^\w.-]/g, "_");
-  pictures.set(file, media.get(name));
-  const [width, height] = sizeOf(media.get(name));
+  const prev = pictureSources.get(file);
+  if (prev && prev !== name) throw new Error(`picture filename collision: ${prev} and ${name} -> ${file}`);
+  pictureSources.set(file, name);
+  pictures.set(file, data);
+  const [width, height] = sizeOf(data);
   return { src: `/ccna-cards/${file}`, alt: `${ALT[name]}.${hides ? ` Hidden: ${hides}.` : ""}`, width, height };
 }
 
@@ -440,16 +458,25 @@ const anki = db
   });
 
 // Hashed from the front alone, so moving one to another section keeps its schedule.
-const added = JSON.parse(readFileSync(join(SOURCE, "v2-cards.json"), "utf8")).map(({ section, front, back }) => ({
-  id: contentId("CCNA", "v2", front),
-  ...filed(section),
-  topic: "added for v2.0",
-  front,
-  back,
-}));
+const added = JSON.parse(readFileSync(join(SOURCE, "v2-cards.json"), "utf8")).map(({ section, front, back }) => {
+  const base = filed(section);
+  return {
+    id: contentId("CCNA", "v2", front),
+    ...base,
+    topic: "added for v2.0",
+    tag: `${base.course}::${base.unit}::added for v2.0`,
+    front,
+    back,
+  };
+});
 
 // Stable: Anki's order within a section, then the added cards.
 const cards = [...anki, ...added].sort((a, b) => parseInt(a.unit, 10) - parseInt(b.unit, 10));
+const seenIds = new Set();
+for (const c of cards) {
+  if (seenIds.has(c.id)) throw new Error(`duplicate CCNA card id ${c.id}: ${c.front.slice(0, 60)}`);
+  seenIds.add(c.id);
+}
 
 rmSync(PICTURES, { recursive: true, force: true });
 mkdirSync(PICTURES, { recursive: true });

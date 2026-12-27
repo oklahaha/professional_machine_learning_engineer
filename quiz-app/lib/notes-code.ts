@@ -31,10 +31,17 @@ const TOKEN = new RegExp(
 
 const KIND = ["tk-c", "tk-s", "tk-k", "tk-n"];
 
-// The blocks only ever escape these three (`npm test` would catch another, since its text
-// would change). Kept local: an extensionless import of notes-math breaks `node --test`, and a
-// `.ts` one breaks `next build`.
-const unescape = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+// Decode HTML entities before tokenising so `&quot;` / `&#39;` are never double-escaped on output.
+// Kept local: an extensionless import of notes-math breaks `node --test`, and `.ts` breaks `next build`.
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+const unescape = (s: string) =>
+  s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
+    if (e[0] === "#") {
+      const cp = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : Number(e.slice(1));
+      return Number.isInteger(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : m;
+    }
+    return ENTITIES[e.toLowerCase()] ?? m;
+  });
 const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 export function highlightSource(src: string): string {

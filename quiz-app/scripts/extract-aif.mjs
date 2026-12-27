@@ -77,15 +77,15 @@ starts.forEach((s, n) => {
   const id = Number(lines[s].slice(9));
   const body = lines.slice(s + 1, starts[n + 1] ?? lines.length);
   const ansAt = body.findIndex((l) => /^Correct Answer:/.test(l));
-  const answers = ansAt < 0 ? [] : body[ansAt].slice(15).trim().split("");
+  const answers = ansAt < 0 ? [] : [...new Set(body[ansAt].slice(15).match(/[A-E]/g) ?? [])];
   const optAt = body.findIndex((l) => /^A\. /.test(l));
   if (body[0] === "HOTSPOT" || optAt < 0 || optAt > ansAt || !answers.length) return skipped.push(id);
 
   const options = [];
   for (const l of body.slice(optAt, ansAt)) {
-    const next = String.fromCharCode(65 + options.length);
-    if (l.startsWith(next + ". ")) options.push({ label: next, text: l.slice(3).trim() });
-    else options[options.length - 1].text += " " + l;
+    const om = l.match(/^([A-E])\. (.*)$/);
+    if (om) options.push({ label: om[1], text: om[2].trim() });
+    else if (options.length > 0) options[options.length - 1].text += " " + l;
   }
   const expl = body.slice(ansAt + 1).filter((l) => !/^(Section: |Explanation\/Reference:$|Explanation:$)/.test(l));
   questions.push({

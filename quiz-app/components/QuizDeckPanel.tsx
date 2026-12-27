@@ -35,7 +35,13 @@ export default function QuizDeckPanel({ stats, filter, onToggleCourse, onToggleU
   const [userOpen, setUserOpen] = useState<boolean | null>(null);
   const bodyId = useId();
   const [wide, setWide] = useState(false); // only for aria-expanded, which moves nothing
-  useEffect(() => setWide(window.matchMedia("(min-width: 1024px)").matches), []);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const sync = () => setWide(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
   const open = userOpen ?? wide;
   const auto = userOpen === null;
   const [expanded, setExpanded] = useState<string[]>([]);

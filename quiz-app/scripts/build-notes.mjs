@@ -23,10 +23,18 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { dataPath, sourceDir } from "./dsai-common.mjs";
 
-const CCNA = process.argv[2] === "ccna";
-const DIR = process.argv.includes("--dir")
-  ? sourceDir()
-  : resolve(sourceDir(), ...(CCNA ? ["..", "Cisco-CCNA-200-301"] : []), "revision-notes");
+const rawArgs = process.argv.slice(2);
+const dirIdx = rawArgs.indexOf("--dir");
+if (dirIdx !== -1 && (!rawArgs[dirIdx + 1] || rawArgs[dirIdx + 1].startsWith("--"))) {
+  console.error("FAILED — --dir requires a path argument");
+  process.exit(1);
+}
+const posArgs = rawArgs.filter((_, i) => dirIdx === -1 || (i !== dirIdx && i !== dirIdx + 1));
+const CCNA = posArgs.includes("ccna");
+const DIR =
+  dirIdx !== -1
+    ? sourceDir()
+    : resolve(sourceDir(), ...(CCNA ? ["..", "Cisco-CCNA-200-301"] : []), "revision-notes");
 const PAGE = CCNA ? /^(guide|s\d+)\.html$/ : /^[A-Z]+\d+-[a-z0-9]+\.html$/i;
 const ROUTE = CCNA ? "/ccna/notes/" : "/dsai/notes/";
 const OUT = CCNA ? "ccna-notes.json" : "notes.json";
@@ -39,8 +47,10 @@ if (!existsSync(DIR)) {
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 const decode = (s) =>
   s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
-    if (e[0] === "#")
-      return String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : +e.slice(1));
+    if (e[0] === "#") {
+      const cp = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : Number(e.slice(1));
+      return Number.isInteger(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : m;
+    }
     return ENTITIES[e.toLowerCase()] ?? m;
   });
 const text = (html) => decode(html.replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim();
@@ -126,12 +136,16 @@ for (const file of files) {
     slugs.has(name) ? `${pre}${ROUTE}${name}${hash}"` : m,
   );
 
-  if (/<(script|style|link|iframe|img|object|embed|form|input|svg)\b/i.test(body))
-    fail("body contains an element that loads or runs something");
-  if (/\son[a-z]+\s*=/i.test(body)) fail("body contains an inline event handler");
-  if (/javascript:/i.test(body)) fail("body contains a javascript: URL");
-  for (const [, href] of body.matchAll(/<a\b[^>]*href="([^"]*)"/gi))
-    if (!/^(https?:\/\/|#)/.test(href) && !href.startsWith(ROUTE)) fail(`relative link ${href} would not resolve inside the app`);
+  if (/<(script|style|link|iframe|img|object|embed|form|input|svg|audio|video|source|math|base|meta|button|frame|frameset|portal)\b/i.test(body))
+    fail("body contains a disallowed active or media element");
+  if (/[\s/"']on[a-z]+\s*=/i.test(body)) fail("body contains an inline event handler");
+  for (const m of body.matchAll(/<a\b[^>]*\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)) {
+    const rawHref = (m[1] ?? m[2] ?? m[3] ?? "").trim();
+    const href = decode(rawHref).replace(/[\u0000-\u0020]+/g, "");
+    if (/^(javascript|data|vbscript):/i.test(href)) fail(`unsafe href protocol: ${rawHref}`);
+    else if (!/^(https?:\/\/|#)/.test(href) && !href.startsWith(ROUTE))
+      fail(`relative link ${rawHref} would not resolve inside the app`);
+  }
   for (const tag of ["div", "details", "table", "pre", "ul", "ol"]) {
     const open = (body.match(new RegExp(`<${tag}\\b`, "g")) ?? []).length;
     const close = (body.match(new RegExp(`</${tag}>`, "g")) ?? []).length;

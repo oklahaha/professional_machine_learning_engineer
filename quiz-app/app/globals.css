@@ -2,750 +2,9 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  color-scheme: dark;
-  /* Colour roles as `r g b` triples, read by tailwind.config.ts as rgb(var(--c-x) / alpha). */
-  --c-ink: 4 5 13;
-  --c-ink2: 8 12 28;
-  --c-panel: 12 18 40;
-  --c-panel2: 18 26 56;
-  --c-line: 29 43 85;
-  --c-linestrong: 45 66 128;
-  --c-mist: 142 156 200;
-  --c-paper: 238 243 255;
-  --c-paperdim: 198 207 235;
-  --c-signal: 46 230 255;
-  --c-correct: 52 227 168;
-  --c-wrong: 255 107 129;
-  --c-amber: 255 181 71;
-  --c-iris: 168 139 255;
-  --c-plasma: 214 107 255;
-  --glow-cyan: 46, 230, 255; /* signal */
-  --glow-correct: 52, 227, 168; /* correct */
-  --glow-plasma: 214, 107, 255; /* plasma */
-  --glow-iris: 168, 139, 255; /* iris */
-}
-
-html {
-  -webkit-text-size-adjust: 100%;
-  background: theme("colors.ink");
-  /* no grey flash on tap: every control has its own pressed and focus states */
-  -webkit-tap-highlight-color: transparent;
-}
-
-/* The phone layouts pin a nav bar to the bottom; keep a focused or scrolled-to element clear of it. */
-@media (max-width: 639px) {
-  html {
-    scroll-padding-bottom: 6rem;
-  }
-}
-
-/* The cosmos backdrop sits at z-index -1 and paints the scene; body stays transparent so it
-   shows through. */
-body {
-  @apply font-sans text-paper antialiased;
-  background: transparent;
-  /* viewport-fit=cover (app/layout.tsx): keep content out of a landscape notch */
-  padding-left: env(safe-area-inset-left);
-  padding-right: env(safe-area-inset-right);
-}
-
-/* No double-tap-zoom delay on anything you tap: flipping a card and grading must feel instant. */
-a,
-button,
-input,
-label,
-[role="button"] {
-  touch-action: manipulation;
-}
-
-/* Visually hidden until focused: the first Tab on any page lands here. */
-.skip-link {
-  @apply sr-only;
-}
-.skip-link:focus-visible {
-  @apply not-sr-only fixed left-4 top-4 z-50 rounded-md bg-signal px-4 py-2 font-display text-sm font-semibold text-ink;
-}
-
-::selection {
-  background: rgba(var(--glow-cyan), 0.28);
-  color: theme("colors.paper");
-}
-
-/* The outline follows each element's own corners; forcing a radius here reshaped square
-   controls and round chips alike the moment they took focus. */
-*:focus-visible {
-  outline: 2px solid theme("colors.signal");
-  outline-offset: 2px;
-}
-
-/* thin console-style scrollbar */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: theme("colors.linestrong") transparent;
-}
-
-/* ─────────────────────────────────────────────────────────────────────────────
-   Cosmos backdrop (rendered once by app/layout.tsx).
-   Every moving layer animates `transform` or `opacity` only, so the compositor does the
-   work — nothing here repaints per frame. Star tiles use co-prime sizes so the repeat
-   period is never visible.
-   ───────────────────────────────────────────────────────────────────────────── */
-.cosmos {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  pointer-events: none;
-  background:
-    radial-gradient(1200px 700px at 8% -10%, rgba(var(--glow-cyan), 0.1), transparent 60%),
-    radial-gradient(900px 620px at 105% 8%, rgba(var(--glow-plasma), 0.12), transparent 60%),
-    radial-gradient(1000px 600px at 50% 120%, rgba(var(--glow-iris), 0.12), transparent 65%),
-    linear-gradient(180deg, #04050d 0%, #060920 55%, #04050d 100%);
-}
-
-/* nebula clouds: two blurred blobs that breathe very slowly */
-.cosmos-nebula {
-  position: absolute;
-  inset: -20%;
-  background:
-    radial-gradient(40% 32% at 26% 30%, rgba(var(--glow-plasma), 0.14), transparent 70%),
-    radial-gradient(36% 28% at 74% 62%, rgba(var(--glow-cyan), 0.1), transparent 70%),
-    radial-gradient(28% 22% at 60% 18%, rgba(var(--glow-iris), 0.1), transparent 70%);
-  filter: blur(30px);
-  animation: nebula-breathe 26s ease-in-out infinite alternate;
-  will-change: transform, opacity;
-}
-
-.cosmos-stars {
-  position: absolute;
-  left: 0;
-  right: 0;
-  will-change: transform;
-}
-
-.cosmos-stars--s {
-  top: -233px;
-  height: calc(100% + 233px);
-  background-size: 233px 233px;
-  background-image:
-    radial-gradient(1px 1px at 23px 41px, rgba(255, 255, 255, 0.8), transparent 60%),
-    radial-gradient(1px 1px at 97px 12px, rgba(255, 255, 255, 0.55), transparent 60%),
-    radial-gradient(1px 1px at 151px 88px, rgba(200, 230, 255, 0.7), transparent 60%),
-    radial-gradient(1px 1px at 61px 141px, rgba(255, 255, 255, 0.5), transparent 60%),
-    radial-gradient(1px 1px at 201px 177px, rgba(255, 255, 255, 0.7), transparent 60%),
-    radial-gradient(1px 1px at 131px 211px, rgba(220, 210, 255, 0.6), transparent 60%),
-    radial-gradient(1px 1px at 9px 199px, rgba(255, 255, 255, 0.45), transparent 60%);
-  animation: drift-s 160s linear infinite;
-}
-
-.cosmos-stars--m {
-  top: -317px;
-  height: calc(100% + 317px);
-  background-size: 317px 317px;
-  background-image:
-    radial-gradient(1.5px 1.5px at 71px 53px, rgba(var(--glow-cyan), 0.9), transparent 60%),
-    radial-gradient(1.5px 1.5px at 259px 131px, rgba(255, 255, 255, 0.85), transparent 60%),
-    radial-gradient(1.5px 1.5px at 163px 271px, rgba(var(--glow-iris), 0.9), transparent 60%),
-    radial-gradient(1.5px 1.5px at 29px 229px, rgba(255, 255, 255, 0.75), transparent 60%);
-  animation:
-    drift-m 110s linear infinite,
-    twinkle 6s ease-in-out infinite alternate;
-}
-
-/* sparse coloured motes — the "particles" */
-.cosmos-stars--l {
-  top: -521px;
-  height: calc(100% + 521px);
-  background-size: 521px 521px;
-  background-image:
-    radial-gradient(2.5px 2.5px at 113px 97px, rgba(var(--glow-cyan), 0.95), transparent 70%),
-    radial-gradient(2px 2px at 401px 313px, rgba(var(--glow-plasma), 0.9), transparent 70%),
-    radial-gradient(2px 2px at 257px 463px, rgba(255, 200, 120, 0.8), transparent 70%);
-  filter: drop-shadow(0 0 3px rgba(var(--glow-cyan), 0.6));
-  animation:
-    drift-l 70s linear infinite,
-    twinkle 9s ease-in-out infinite alternate-reverse;
-}
-
-/* perspective floor grid, fading into the horizon */
-.cosmos-grid {
-  position: absolute;
-  left: -50%;
-  right: -50%;
-  bottom: -10%;
-  height: 55%;
-  background-image:
-    linear-gradient(rgba(var(--glow-cyan), 0.22) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(var(--glow-cyan), 0.22) 1px, transparent 1px);
-  background-size: 64px 64px;
-  transform: perspective(420px) rotateX(62deg);
-  transform-origin: 50% 0%;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 45%, #000 100%);
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 45%, #000 100%);
-  opacity: 0.32;
-}
-
-/* one faint scan beam that sweeps the screen top to bottom */
-.cosmos-scan {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 140px;
-  background: linear-gradient(
-    to bottom,
-    transparent,
-    rgba(var(--glow-cyan), 0.035) 50%,
-    transparent
-  );
-  animation: scan-sweep 9s linear infinite;
-  will-change: transform;
-}
-
-/* fixed CRT scanlines over the backdrop only (content sits above, so text stays crisp) */
-.cosmos-lines {
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(
-    to bottom,
-    rgba(255, 255, 255, 0.018) 0px,
-    rgba(255, 255, 255, 0.018) 1px,
-    transparent 1px,
-    transparent 3px
-  );
-}
-
-@keyframes drift-s { to { transform: translate3d(0, 233px, 0); } }
-@keyframes drift-m { to { transform: translate3d(0, 317px, 0); } }
-@keyframes drift-l { to { transform: translate3d(0, 521px, 0); } }
-@keyframes twinkle {
-  from { opacity: 0.55; }
-  to { opacity: 1; }
-}
-@keyframes nebula-breathe {
-  from { transform: scale(1) translate3d(0, 0, 0); opacity: 0.85; }
-  to { transform: scale(1.08) translate3d(-2%, 1.5%, 0); opacity: 1; }
-}
-@keyframes scan-sweep {
-  from { transform: translate3d(0, -140px, 0); }
-  to { transform: translate3d(0, 100vh, 0); }
-}
-@keyframes sheen {
-  from { transform: translateX(-120%) skewX(-20deg); }
-  to { transform: translateX(260%) skewX(-20deg); }
-}
-
-@layer components {
-  /* ── Headings ─────────────────────────────────────────────────────────── */
-  .neon-title {
-    background: linear-gradient(92deg, #eef3ff 0%, #b9f6ff 45%, #e6b8ff 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    filter: drop-shadow(0 0 12px rgba(var(--glow-cyan), 0.35));
-  }
-
-  .neon-glyph {
-    color: theme("colors.signal");
-    text-shadow:
-      0 0 8px rgba(var(--glow-cyan), 0.8),
-      0 0 18px rgba(var(--glow-cyan), 0.4);
-    display: inline-block;
-  }
-
-  /* ── Glass panels ─────────────────────────────────────────────────────── */
-  /* `holo`: the default glass panel (readouts, filters). `holo-card`: the main card, with a
-     brighter rim and HUD corner brackets. Corners are background layers, not pseudo-elements,
-     so they survive `overflow-hidden` and need no positioning. */
-  .holo {
-    border: 1px solid rgba(var(--glow-cyan), 0.16);
-    background-color: rgb(var(--c-panel) / 0.55);
-    -webkit-backdrop-filter: blur(10px) saturate(130%);
-    backdrop-filter: blur(10px) saturate(130%);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.05),
-      0 0 0 1px rgba(0, 0, 0, 0.25),
-      0 0 24px -12px rgba(var(--glow-cyan), 0.35);
-  }
-
-  .holo-card {
-    --c: rgba(var(--glow-cyan), 0.75);
-    border: 1px solid rgba(var(--glow-cyan), 0.24);
-    background-color: rgb(var(--c-panel) / 0.72);
-    background-image:
-      linear-gradient(var(--c), var(--c)), linear-gradient(var(--c), var(--c)),
-      linear-gradient(var(--c), var(--c)), linear-gradient(var(--c), var(--c)),
-      linear-gradient(var(--c), var(--c)), linear-gradient(var(--c), var(--c)),
-      linear-gradient(var(--c), var(--c)), linear-gradient(var(--c), var(--c)),
-      linear-gradient(160deg, rgba(var(--glow-cyan), 0.06), transparent 40%, rgba(var(--glow-plasma), 0.06));
-    background-repeat: no-repeat;
-    background-size:
-      14px 1.5px, 1.5px 14px, 14px 1.5px, 1.5px 14px,
-      14px 1.5px, 1.5px 14px, 14px 1.5px, 1.5px 14px,
-      100% 100%;
-    background-position:
-      0 0, 0 0, 100% 0, 100% 0,
-      0 100%, 0 100%, 100% 100%, 100% 100%,
-      0 0;
-    -webkit-backdrop-filter: blur(12px) saturate(140%);
-    backdrop-filter: blur(12px) saturate(140%);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.06),
-      0 0 0 1px rgba(0, 0, 0, 0.3),
-      0 0 32px -10px rgba(var(--glow-cyan), 0.35),
-      0 0 70px -30px rgba(var(--glow-plasma), 0.45),
-      0 30px 60px -30px rgba(0, 0, 0, 0.9);
-  }
-
-  /* Flip-card faces live in a preserve-3d context, where backdrop-filter flattens the 3D
-     transform in Chromium. Same look, opaque instead of blurred. */
-  .holo-solid {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    background-color: rgb(var(--c-panel) / 0.94);
-  }
-
-  /* Header strip of a card: a HUD bar with a fine scanline texture. */
-  .hud-strip {
-    border-bottom: 1px solid rgba(var(--glow-cyan), 0.18);
-    background:
-      repeating-linear-gradient(
-        to bottom,
-        rgba(var(--glow-cyan), 0.035) 0px,
-        rgba(var(--glow-cyan), 0.035) 1px,
-        transparent 1px,
-        transparent 3px
-      ),
-      linear-gradient(90deg, rgba(var(--glow-cyan), 0.1), rgb(var(--c-ink2) / 0.7) 40%, rgba(var(--glow-plasma), 0.07));
-  }
-
-  /* Big readout number (accuracy / queue) */
-  /* No glow: the score is a reference, and the question card is what should lead the screen. */
-  .readout {
-    color: theme("colors.signal");
-  }
-
-  /* ── Segmented controls (seq/shuffle, mode switch) ─────────────────────── */
-  .seg {
-    @apply flex items-center gap-0.5 rounded-[6px] p-0.5 font-display text-[13px] font-medium;
-    border: 1px solid rgba(var(--glow-cyan), 0.2);
-    background: rgb(var(--c-ink2) / 0.6);
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
-  }
-  .seg-item {
-    @apply relative rounded-[4px] px-3 py-1.5 text-mist transition;
-  }
-  .seg-item:hover {
-    @apply text-paper;
-  }
-  .seg-item[aria-current="page"],
-  .seg-item[aria-pressed="true"] {
-    color: theme("colors.signal");
-    text-shadow: 0 0 8px rgba(var(--glow-cyan), 0.7);
-  }
-  /* "On" and "here" must not look alike: a pressed toggle gets the fill, the current page only
-     the glowing underline. Sharing the fill made "Quiz" read as one more switched-on option. */
-  .seg-item[aria-pressed="true"] {
-    background: rgba(var(--glow-cyan), 0.12);
-    box-shadow: inset 0 0 12px -4px rgba(var(--glow-cyan), 0.6);
-  }
-  .seg-item[aria-current="page"]::after {
-    content: "";
-    position: absolute;
-    left: 25%;
-    right: 25%;
-    bottom: 1px;
-    height: 1px;
-    background: theme("colors.signal");
-    box-shadow: 0 0 6px 1px rgba(var(--glow-cyan), 0.8);
-  }
-
-  /* ── Buttons ──────────────────────────────────────────────────────────── */
-  /* Chamfered via clip-path. clip-path also clips an outline, so these buttons draw their
-     focus ring inset instead. */
-  .btn-cyber {
-    @apply relative inline-flex items-center justify-center gap-2 overflow-hidden font-display font-medium transition;
-    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
-    border-radius: 0;
-  }
-  .btn-cyber:focus-visible {
-    outline: none;
-    box-shadow: inset 0 0 0 2px theme("colors.paper");
-  }
-  /* scan-line sheen that crosses the button on hover */
-  .btn-cyber::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: 40%;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
-    transform: translateX(-120%) skewX(-20deg);
-    pointer-events: none;
-  }
-  .btn-cyber:hover:not(:disabled)::after {
-    animation: sheen 0.7s ease-out;
-  }
-  .btn-cyber:disabled {
-    @apply cursor-not-allowed;
-  }
-
-  /* Solid cyan: the one primary action on screen (Check answer). filter runs before
-     clip-path, so a drop-shadow on a clipped element is clipped away; instead the chamfered
-     fill lives in ::before and the button itself stays unclipped, letting the glow trace
-     the chamfer. */
-  .btn-primary {
-    @apply font-semibold text-ink;
-    clip-path: none;
-    isolation: isolate;
-    filter: drop-shadow(0 0 8px rgba(var(--glow-cyan), 0.45));
-  }
-  .btn-primary::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: linear-gradient(100deg, #2ee6ff, #7cf0ff 55%, #b48bff);
-    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
-  }
-  .btn-primary::after {
-    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
-  }
-  .btn-primary:hover:not(:disabled) {
-    filter: drop-shadow(0 0 14px rgba(var(--glow-cyan), 0.85)) brightness(1.08);
-  }
-  .btn-primary:focus-visible {
-    outline: 2px solid theme("colors.paper");
-    outline-offset: 3px;
-    box-shadow: none;
-  }
-  /* Disabled reads as "not yet": an empty outline, never a solid fill that looks pressable. */
-  .btn-primary:disabled {
-    color: theme("colors.mist");
-    filter: none;
-  }
-  .btn-primary:disabled::before {
-    background: transparent;
-    box-shadow: inset 0 0 0 1px theme("colors.linestrong");
-  }
-
-  /* outlined neon: next / secondary positive actions */
-  .btn-neon {
-    color: theme("colors.signal");
-    background: rgba(var(--glow-cyan), 0.08);
-    box-shadow: inset 0 0 0 1px rgba(var(--glow-cyan), 0.5);
-  }
-  .btn-neon:hover:not(:disabled) {
-    background: rgba(var(--glow-cyan), 0.18);
-    text-shadow: 0 0 8px rgba(var(--glow-cyan), 0.8);
-    box-shadow:
-      inset 0 0 0 1px rgba(var(--glow-cyan), 0.9),
-      inset 0 0 18px -6px rgba(var(--glow-cyan), 0.8);
-  }
-
-  /* quiet: prev / dismissive actions */
-  .btn-ghost {
-    color: theme("colors.paperdim");
-    background: rgb(var(--c-panel) / 0.6);
-    box-shadow: inset 0 0 0 1px rgba(var(--glow-cyan), 0.18);
-  }
-  .btn-ghost:hover:not(:disabled) {
-    color: theme("colors.paper");
-    box-shadow: inset 0 0 0 1px rgba(var(--glow-cyan), 0.45);
-  }
-
-  .btn-cyber:disabled:is(.btn-neon, .btn-ghost) {
-    opacity: 0.45;
-  }
-
-  /* ── Labels ───────────────────────────────────────────────────────────── */
-  /* Every small caption (stat names, panel headers, card meta) is this: sentence case, 13px, in
-     the text face. Never mono, never tracked caps, never under 13px. */
-  .hud-label {
-    @apply font-sans text-[13px] leading-snug text-mist;
-  }
-
-  /* Big numbers (accuracy, queue, tile stats): the display face with tabular figures. */
-  .hud-figure {
-    @apply font-display font-semibold tabular-nums tracking-tight;
-  }
-
-  /* ── Study layout ─────────────────────────────────────────────────────── */
-  /* The three study screens (PMLE quiz, DSAI quiz, flashcards) share this shell: one column on a
-     phone (card first, rail under it — the order the markup is in, so the question is above the
-     fold and Tab reaches it first); on a desktop the grid places the rail of readouts and filters
-     on the left, sticky, and the card takes the rest of the width. */
-  .study-shell {
-    @apply mx-auto flex min-h-dvh w-full max-w-6xl flex-col px-4 pt-5 sm:px-6 sm:pt-8 lg:px-8;
-  }
-  .study-grid {
-    @apply mt-5 grid grid-cols-1 gap-4 lg:mt-8 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-8;
-  }
-  .study-main {
-    @apply min-w-0 lg:col-start-2 lg:row-start-1;
-  }
-  /* On a tablet the rail is two columns (readout beside the coverage map, the filter panel
-     full width under them) instead of one stretched phone column. */
-  .study-rail {
-    @apply flex min-w-0 flex-col gap-3 md:grid md:grid-cols-2 lg:col-start-1 lg:row-start-1 lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto;
-  }
-  /* A thin divider between groups inside one toolbar (.seg). */
-  .seg-sep {
-    @apply mx-1 h-4 w-px shrink-0 bg-signal/20;
-  }
-
-  /* ── Hover lift for pickable tiles ────────────────────────────────────── */
-  .lift {
-    transition:
-      transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 0.25s ease,
-      border-color 0.25s ease;
-  }
-  .lift:hover {
-    transform: translateY(-3px);
-    border-color: rgba(var(--glow-cyan), 0.55);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.08),
-      0 0 0 1px rgba(var(--glow-cyan), 0.25),
-      0 0 40px -10px rgba(var(--glow-cyan), 0.45),
-      0 30px 60px -30px rgba(0, 0, 0, 0.9);
-  }
-
-  /* fields (jump / limit inputs) */
-  .field {
-    @apply rounded-[4px] font-sans tabular-nums text-paper;
-    border: 1px solid rgba(var(--glow-cyan), 0.25);
-    background: rgb(var(--c-ink) / 0.7);
-  }
-  .field:focus {
-    border-color: theme("colors.signal");
-    box-shadow: 0 0 12px -2px rgba(var(--glow-cyan), 0.6);
-  }
-}
-
-/* ─────────────────────────────────────────────────────────────────────────────
-   DSAI revision notes (app/dsai/notes/[slug]). The lecture body is prerendered HTML from
-   DSAI/revision-notes/, so it is styled by element and by the pages' own classes (.box,
-   .overview, .tag, details.q…) rather than with utilities. Colours keep the app's meaning:
-   green and red stay verdict colours, so the exam marker is amber and a common-mistake box
-   takes the rose of a wrong answer — it is one.
-   ───────────────────────────────────────────────────────────────────────────── */
-.notes-prose {
-  font-family: var(--font-sans), "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
-  font-size: 17px;
-  line-height: 1.8;
-  color: theme("colors.paper");
-  overflow-wrap: break-word;
-}
-.notes-prose > :first-child { margin-top: 0; }
-.notes-prose :is(h2, h3, h4) {
-  font-family: var(--font-display), "Noto Sans TC", "PingFang TC", sans-serif;
-  color: theme("colors.paper");
-  letter-spacing: -0.01em;
-  line-height: 1.3;
-  scroll-margin-top: 1.5rem;
-}
-.notes-prose h2 { font-size: 1.6rem; font-weight: 600; margin: 3.5rem 0 1rem; }
-.notes-prose h3 { font-size: 1.2rem; font-weight: 600; margin: 2rem 0 0.5rem; }
-.notes-prose h4 { font-size: 1.05rem; font-weight: 600; margin: 1.5rem 0 0.4rem; }
-.notes-prose p { margin: 0.9em 0; }
-.notes-prose :is(ul, ol) { margin: 0.8em 0; padding-left: 1.5em; }
-.notes-prose ul { list-style: disc; }
-.notes-prose ol { list-style: decimal; }
-.notes-prose li { margin: 0.3em 0; }
-.notes-prose li::marker { color: theme("colors.mist"); }
-.notes-prose :is(b, strong) { font-weight: 600; color: theme("colors.paper"); }
-.notes-prose a { color: theme("colors.signal"); text-decoration: underline; text-underline-offset: 3px; }
-.notes-prose a:hover { text-decoration-thickness: 2px; }
-.notes-prose mark.k { background: none; color: theme("colors.amber"); font-weight: 600; }
-.notes-prose code {
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 0.86em;
-  background: rgb(var(--c-ink) / 0.7);
-  border: 1px solid rgba(var(--glow-cyan), 0.18);
-  border-radius: 3px;
-  padding: 0.05em 0.35em;
-}
-.notes-prose pre {
-  margin: 1.1em 0;
-  padding: 0.9rem 1rem;
-  overflow-x: auto;
-  background: rgb(var(--c-ink) / 0.75);
-  border: 1px solid rgba(var(--glow-cyan), 0.16);
-  border-radius: 6px;
-  line-height: 1.55;
-}
-.notes-prose pre code { background: none; border: 0; padding: 0; font-size: 14px; }
-/* Token colours from lib/notes-code.ts. Not green: green means "reviewed" on this page. */
-.notes-prose pre .tk-k { color: theme("colors.signal"); }
-.notes-prose pre .tk-s { color: #ffc98b; }
-.notes-prose pre .tk-n { color: theme("colors.plasma"); }
-.notes-prose pre .tk-c { color: theme("colors.mist"); font-style: italic; }
-.notes-prose table {
-  display: block;
-  max-width: 100%;
-  overflow-x: auto;
-  border-collapse: collapse;
-  margin: 1.2em 0;
-  font-size: 15px;
-  line-height: 1.6;
-}
-.notes-prose :is(th, td) {
-  border: 1px solid theme("colors.line");
-  padding: 0.5em 0.75em;
-  text-align: left;
-  vertical-align: top;
-}
-.notes-prose th { background: theme("colors.panel2"); font-weight: 600; }
-/* Row labels are <th scope="row"> for screen readers; they keep a plain cell's look. The min-width
-   stops a short CJK label ("意思") breaking one character per line; long ones still wrap. */
-.notes-prose th[scope="row"] { background: none; font-weight: inherit; min-width: 6em; }
-/* KaTeX's screen-reader copy (.katex-mathml) is an absolute 1px box, but with no positioned
-   ancestor its <math> still adds to the page's scroll width: on a phone, seven lectures were up to
-   600px wide, so the browser zoomed out and the notes looked narrow. Anchoring it to its own
-   formula keeps it inside the column. Applies to the quiz and flashcards' formulas too. */
-.katex { position: relative; }
-/* An inline formula wider than its line (set by NotesCodeScroll, only on those): scroll it. */
-.notes-prose .katex.katex-wide {
-  display: inline-block;
-  max-width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
-  vertical-align: middle;
-}
-
-.notes-prose .formula,
-.notes-prose .katex-display { overflow-x: auto; overflow-y: hidden; }
-.notes-prose .formula { margin: 0.6em 0; }
-.notes-prose .meta { color: theme("colors.mist"); font-size: 14px; }
-.notes-prose .missing { color: theme("colors.mist"); font-style: italic; }
-
-/* The overview: learning outcomes and the Top-5. */
-.notes-prose .overview {
-  margin: 1.5rem 0;
-  padding: 1.1rem 1.4rem;
-  border-radius: 8px;
-  background: rgb(var(--c-ink) / 0.55);
-  box-shadow: inset 0 0 0 1px rgba(var(--glow-cyan), 0.18);
-}
-.notes-prose .overview h3 { margin-top: 0.4rem; }
-/* The overview's title is an h2 for the outline (scripts/build-notes.mjs), sized as the h3 it was. */
-.notes-prose .overview h2.overview-title { font-size: 1.2rem; margin: 0.4rem 0 0.5rem; }
-@media (max-width: 639px) {
-  .notes-prose { font-size: 16px; }
-  .notes-prose .overview { padding: 0.9rem 1rem; }
-  .notes-prose :is(ul, ol) { padding-left: 1.25em; }
-}
-
-/* Callouts: a coloured left edge, a faint wash of the same colour, the label in it. */
-.notes-prose .box {
-  --tone: theme("colors.mist");
-  margin: 1.2em 0;
-  padding: 0.8rem 1.1rem;
-  border-left: 3px solid var(--tone);
-  border-radius: 0 6px 6px 0;
-  background: color-mix(in srgb, var(--tone) 9%, transparent);
-}
-.notes-prose .box > :first-child { margin-top: 0; }
-.notes-prose .box > :last-child { margin-bottom: 0; }
-.notes-prose .box .label {
-  display: block;
-  margin-bottom: 0.25rem;
-  font-family: var(--font-display), "Noto Sans TC", sans-serif;
-  font-weight: 600;
-  color: var(--tone);
-}
-.notes-prose .box.exam { --tone: theme("colors.amber"); }
-.notes-prose .box.tip { --tone: theme("colors.iris"); }
-.notes-prose .box.warn { --tone: theme("colors.wrong"); }
-/* Rose text on its own tinted box measured 3.47:1; lifted toward the text colour it clears 4.5:1. */
-.notes-prose .box.warn .label { color: color-mix(in srgb, var(--tone) 70%, theme("colors.paper")); }
-.notes-prose .box.link { --tone: theme("colors.signal"); }
-.notes-prose .tag {
-  display: inline-block;
-  margin-right: 0.4em;
-  padding: 0 0.55em;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.6;
-  vertical-align: 0.15em;
-}
-.notes-prose .tag.exam { background: theme("colors.amber"); color: theme("colors.ink"); }
-.notes-prose .tag.core { background: rgba(var(--glow-cyan), 0.14); color: theme("colors.signal"); }
-
-/* Self-test questions. */
-.notes-prose details.q {
-  margin: 0.7rem 0;
-  padding: 0.7rem 1rem;
-  border-radius: 6px;
-  background: rgb(var(--c-ink) / 0.5);
-  box-shadow: inset 0 0 0 1px rgba(var(--glow-cyan), 0.14);
-}
-.notes-prose details.q summary { cursor: pointer; font-weight: 600; }
-.notes-prose details.q[open] summary { margin-bottom: 0.5rem; color: theme("colors.signal"); }
-
-/* Older/low-power browsers without backdrop-filter: make glass opaque enough to read. */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .holo,
-  .holo-card {
-    background-color: rgb(var(--c-panel) / 0.92);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-  }
-}
-
-/* ─────────────────────────────────────────────────────────────────────────────
-   TEMPORARY style trial (components/StylePicker.tsx): Claude dark (the default — app/layout.tsx
-   renders it on <html>) and Resend, from Design-claude.md and Design-Resend.md. Both re-point the
-   colour roles and fonts of the original "Space" look above. Once one is chosen, fold its values
-   into :root and delete this section, and with it the Space-only scene and glass it overrides.
-   ───────────────────────────────────────────────────────────────────────────── */
-
-/* Resend: true black, off-white text, serif display, a white primary button, blue links. */
-html[data-theme="resend"] {
-  color-scheme: dark;
-  --c-ink: 0 0 0;
-  --c-ink2: 6 6 10;
-  --c-panel: 10 10 12;
-  --c-panel2: 18 18 21;
-  --c-line: 28 28 31;
-  --c-linestrong: 48 49 52;
-  --c-mist: 161 164 165;
-  --c-paper: 252 253 255;
-  --c-paperdim: 216 217 219;
-  --c-signal: 59 158 255;
-  --c-correct: 17 255 153;
-  --c-wrong: 255 32 71;
-  --c-amber: 255 197 61;
-  --c-iris: 255 128 31;
-  --c-plasma: 255 128 31;
-  --glow-cyan: 59, 158, 255;
-  --glow-correct: 17, 255, 153;
-  --glow-plasma: 255, 128, 31;
-  --glow-iris: 255, 128, 31;
-  --font-display: var(--font-trial-sans), "Geist", system-ui, sans-serif;
-  --trial-heading: var(--font-trial-serif), "Domaine Display", Georgia, serif;
-  --font-sans: var(--font-trial-sans), "Geist", system-ui, sans-serif;
-  --trial-radius: 8px;
-  --trial-display-tracking: -0.01em;
-}
-
-/* Claude dark, from the reference page's own dark preview
-   (getdesign.md/design-md/claude/preview-dark.html): #0c0c0e canvas, #161618 cards, white text at
-   85/60% and white hairlines at 12/22%, flattened here onto the card colour, with the coral accent
-   and semantic colours of the light design. */
+/* Dual-theme tokens: Claude dark (default on :root) and Resend (html[data-theme="resend"]).
+   Colour roles are `r g b` triples read by tailwind.config.ts as rgb(var(--c-x) / alpha). */
+:root,
 html[data-theme="claude-dark"] {
   color-scheme: dark;
   --c-ink: 12 12 14;
@@ -767,30 +26,321 @@ html[data-theme="claude-dark"] {
   --glow-correct: 93, 184, 114;
   --glow-plasma: 204, 120, 92;
   --glow-iris: 93, 184, 166;
-  --font-display: var(--font-trial-sans), -apple-system, "Segoe UI", system-ui, sans-serif;
-  --trial-heading: var(--font-trial-serif), "Tiempos Headline", Georgia, serif;
-  --font-sans: var(--font-trial-sans), -apple-system, "Segoe UI", system-ui, sans-serif;
+  --font-display: var(--font-trial-sans), "PingFang TC", "Noto Sans TC", -apple-system, "Segoe UI", system-ui, sans-serif;
+  --trial-heading: var(--font-trial-serif), "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", Georgia, serif;
+  --font-sans: var(--font-trial-sans), "PingFang TC", "Noto Sans TC", -apple-system, "Segoe UI", system-ui, sans-serif;
+  --font-mono: var(--font-trial-mono), ui-monospace, monospace;
   --trial-radius: 8px;
   --trial-display-tracking: -0.015em;
 }
 
-/* Claude puts white text on its coral (on-primary #fff). */
-html[data-theme="claude-dark"] .btn-primary:not(:disabled) {
-  color: #fff;
+/* Resend: true black, off-white text, white primary button, blue links. */
+html[data-theme="resend"] {
+  color-scheme: dark;
+  --c-ink: 0 0 0;
+  --c-ink2: 6 6 10;
+  --c-panel: 10 10 12;
+  --c-panel2: 18 18 21;
+  --c-line: 28 28 31;
+  --c-linestrong: 48 49 52;
+  --c-mist: 161 164 165;
+  --c-paper: 252 253 255;
+  --c-paperdim: 216 217 219;
+  --c-signal: 59 158 255;
+  --c-correct: 17 255 153;
+  --c-wrong: 255 32 71;
+  --c-amber: 255 197 61;
+  --c-iris: 255 128 31;
+  --c-plasma: 255 128 31;
+  --glow-cyan: 59, 158, 255;
+  --glow-correct: 17, 255, 153;
+  --glow-plasma: 255, 128, 31;
+  --glow-iris: 255, 128, 31;
+  --font-display: var(--font-trial-sans), "PingFang TC", "Noto Sans TC", system-ui, sans-serif;
+  --trial-heading: var(--font-trial-serif), "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", Georgia, serif;
+  --font-sans: var(--font-trial-sans), "PingFang TC", "Noto Sans TC", system-ui, sans-serif;
+  --font-mono: var(--font-trial-geist-mono), ui-monospace, monospace;
+  --trial-radius: 8px;
+  --trial-display-tracking: -0.01em;
 }
 
-/* Both set only headings in the serif; buttons, labels and figures stay sans. */
-html:is([data-theme="claude-dark"], [data-theme="resend"]) :is(h1, h2.font-display, .notes-prose h2, .notes-prose h3) {
+html {
+  -webkit-text-size-adjust: 100%;
+  background: theme("colors.ink");
+  /* no grey flash on tap: every control has its own pressed and focus states */
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The quiz phone layouts pin a nav bar to the bottom; keep a focused or scrolled-to element clear of it. */
+@media (max-width: 639px) {
+  html {
+    scroll-padding-bottom: 6rem;
+  }
+}
+
+body {
+  @apply font-sans text-paper antialiased;
+  background: theme("colors.ink");
+  /* viewport-fit=cover (app/layout.tsx): keep content out of a landscape notch */
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+/* No double-tap-zoom delay on anything you tap: flipping a card and grading must feel instant. */
+a,
+button,
+input,
+label,
+summary,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+/* Visually hidden until focused: the first Tab on any page lands here. */
+.skip-link {
+  @apply sr-only;
+}
+.skip-link:focus-visible {
+  @apply not-sr-only fixed left-4 top-4 z-50 rounded-md bg-signal px-4 py-2 font-display text-sm font-semibold text-ink;
+}
+
+::selection {
+  background: rgba(var(--glow-cyan), 0.28);
+  color: theme("colors.paper");
+}
+
+*:focus-visible {
+  outline: 2px solid theme("colors.signal");
+  outline-offset: 2px;
+}
+
+/* thin console-style scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: theme("colors.linestrong") transparent;
+}
+
+/* JetBrains Mono draws `==` and `<=` as single glyphs; in teaching code they must read as typed. */
+:is(pre, code) {
+  font-variant-ligatures: none;
+}
+
+/* Headings take the serif display face (with crisp CJK sans fallback so Traditional Chinese
+   headings stay legible on dark backgrounds); buttons, labels and figures stay sans. */
+:is(h1, h2.font-display) {
   font-family: var(--trial-heading);
   font-weight: 400;
   letter-spacing: var(--trial-display-tracking);
 }
+.notes-prose :is(h2, h3) {
+  font-family: var(--trial-heading);
+  font-weight: 500;
+  letter-spacing: var(--trial-display-tracking);
+}
 
-/* The Claude ⇄ Resend switch (components/StyleToggle.tsx), after the light/dark toggle in
-   toggle_button.png: a sunken pill track and a raised round knob, larger than the track, that
-   slides to its style's side and carries that style's mark (Claude: a cream disc with the coral
-   mascot; Resend: a black disc with the white R). The style's name sits in the half the knob
-   leaves free. The knob floats, so it is the one place these flat styles take a shadow. */
+@layer components {
+  /* ── Headings ─────────────────────────────────────────────────────────── */
+  .neon-title {
+    color: theme("colors.paper");
+    font-weight: 400;
+    letter-spacing: var(--trial-display-tracking);
+  }
+
+  .neon-glyph {
+    color: theme("colors.signal");
+    display: inline-block;
+  }
+
+  /* ── Panels & Cards ───────────────────────────────────────────────────── */
+  .holo,
+  .holo-card {
+    border: 1px solid theme("colors.line");
+    background-color: theme("colors.panel");
+  }
+
+  html[data-theme="claude-dark"] .holo-card {
+    border-radius: 12px;
+  }
+
+  .holo-solid {
+    background-color: theme("colors.panel");
+  }
+
+  .hud-strip {
+    border-bottom: 1px solid theme("colors.line");
+    background: theme("colors.panel2");
+  }
+
+  .readout {
+    color: theme("colors.signal");
+  }
+
+  /* ── Segmented controls (mode switch) ─────────────────────────────────── */
+  .seg {
+    @apply flex items-center gap-0.5 p-0.5 font-display text-[13px] font-medium;
+    border: 1px solid theme("colors.line");
+    background: theme("colors.panel");
+    border-radius: var(--trial-radius);
+  }
+  .seg-item {
+    @apply relative px-3 py-1.5 text-mist transition;
+    border-radius: calc(var(--trial-radius) - 2px);
+  }
+  .seg-item:hover {
+    @apply text-paper;
+  }
+  .seg-item[aria-current="page"] {
+    color: theme("colors.signal");
+  }
+  .seg-item[aria-pressed="true"] {
+    color: theme("colors.paper");
+    background: theme("colors.panel2");
+  }
+  .seg-item[aria-current="page"]::after {
+    content: "";
+    position: absolute;
+    left: 25%;
+    right: 25%;
+    bottom: 1px;
+    height: 1px;
+    background: theme("colors.signal");
+  }
+
+  /* ── Buttons ──────────────────────────────────────────────────────────── */
+  .btn-cyber {
+    @apply relative inline-flex items-center justify-center gap-2 overflow-hidden font-display font-medium transition;
+    border-radius: var(--trial-radius);
+  }
+  .btn-cyber:focus-visible {
+    outline: 2px solid theme("colors.signal");
+    outline-offset: 2px;
+  }
+  .btn-cyber:disabled {
+    @apply cursor-not-allowed;
+  }
+
+  .btn-primary {
+    @apply font-semibold text-ink;
+    isolation: isolate;
+  }
+  html[data-theme="claude-dark"] .btn-primary:not(:disabled) {
+    color: #fff;
+  }
+  .btn-primary::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: theme("colors.signal");
+    border-radius: var(--trial-radius);
+  }
+  html[data-theme="resend"] .btn-primary:not(:disabled)::before {
+    background: theme("colors.paper");
+  }
+  .btn-primary:hover:not(:disabled)::before {
+    filter: brightness(0.9);
+  }
+  .btn-primary:focus-visible {
+    outline: 2px solid theme("colors.paper");
+    outline-offset: 3px;
+  }
+  .btn-primary:disabled {
+    color: theme("colors.mist");
+  }
+  .btn-primary:disabled::before {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px theme("colors.linestrong");
+  }
+
+  .btn-neon {
+    color: theme("colors.signal");
+    background: transparent;
+    box-shadow: inset 0 0 0 1px theme("colors.linestrong");
+  }
+  .btn-neon:hover:not(:disabled) {
+    background: theme("colors.panel2");
+    box-shadow: inset 0 0 0 1px theme("colors.signal");
+  }
+
+  .btn-ghost {
+    color: theme("colors.paperdim");
+    background: theme("colors.panel");
+    box-shadow: inset 0 0 0 1px theme("colors.line");
+  }
+  .btn-ghost:hover:not(:disabled) {
+    color: theme("colors.paper");
+    box-shadow: inset 0 0 0 1px theme("colors.linestrong");
+  }
+
+  .btn-cyber:disabled:is(.btn-neon, .btn-ghost) {
+    opacity: 0.45;
+  }
+
+  /* ── Labels ───────────────────────────────────────────────────────────── */
+  .hud-label {
+    @apply font-sans text-[13px] leading-snug text-mist;
+  }
+
+  .hud-figure {
+    @apply font-display font-semibold tabular-nums tracking-tight;
+  }
+
+  /* ── Study layout ─────────────────────────────────────────────────────── */
+  .study-shell {
+    @apply mx-auto flex min-h-dvh w-full max-w-6xl flex-col px-4 pt-5 sm:px-6 sm:pt-8 lg:px-8;
+  }
+  .study-grid {
+    @apply mt-5 grid grid-cols-1 gap-4 lg:mt-8 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-8;
+  }
+  .study-main {
+    @apply min-w-0 lg:col-start-2 lg:row-start-1;
+  }
+  .study-rail {
+    @apply flex min-w-0 flex-col gap-3 md:grid md:grid-cols-2 lg:col-start-1 lg:row-start-1 lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto;
+  }
+  .seg-sep {
+    @apply mx-1 h-4 w-px shrink-0 bg-signal/20;
+  }
+
+  /* ── Hover lift for pickable tiles ────────────────────────────────────── */
+  .lift {
+    transition:
+      transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.25s ease;
+  }
+  .lift:hover {
+    transform: translateY(-3px);
+    border-color: theme("colors.linestrong");
+  }
+
+  /* fields (jump / limit / search inputs) */
+  .field {
+    @apply font-sans tabular-nums text-paper;
+    border: 1px solid theme("colors.linestrong");
+    background: theme("colors.panel");
+    border-radius: calc(var(--trial-radius) - 2px);
+  }
+  .field:focus {
+    border-color: theme("colors.signal");
+    box-shadow: 0 0 0 3px rgba(var(--glow-cyan), 0.15);
+    outline: none;
+  }
+}
+
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* Drop legacy glow shadows on component utilities while preserving rings. */
+[class*="shadow-["] {
+  --tw-shadow: 0 0 #0000 !important;
+  --tw-shadow-colored: 0 0 #0000 !important;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Theme switch (Claude dark ⇄ Resend)
+   ───────────────────────────────────────────────────────────────────────────── */
 .theme-switch {
   position: relative;
   display: inline-flex;
@@ -867,168 +417,81 @@ html:is([data-theme="claude-dark"], [data-theme="resend"]) :is(h1, h2.font-displ
   height: 22px;
 }
 
-/* What both styles share: no backdrop scene, no glass, no glow, no chamfer. */
-html[data-theme] .cosmos {
-  display: none;
-}
-html[data-theme] body {
-  background: theme("colors.ink");
-}
-html[data-theme] .neon-title {
-  background: none;
+/* ─────────────────────────────────────────────────────────────────────────────
+   Revision notes prose (DSAI & CCNA)
+   ───────────────────────────────────────────────────────────────────────────── */
+.notes-prose {
+  font-family: var(--font-sans), "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  font-size: 17px;
+  line-height: 1.8;
   color: theme("colors.paper");
-  filter: none;
-  font-weight: 400;
-  letter-spacing: var(--trial-display-tracking);
+  overflow-wrap: break-word;
 }
-html[data-theme] .neon-glyph {
-  color: theme("colors.signal");
-  text-shadow: none;
-}
-html[data-theme] :is(.holo, .holo-card) {
-  border: 1px solid theme("colors.line");
-  background-color: theme("colors.panel");
-  background-image: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  box-shadow: none;
-}
-html[data-theme="claude-dark"] .holo-card {
-  border-radius: 12px;
-}
-html[data-theme] .holo-solid {
-  background-color: theme("colors.panel");
-}
-html[data-theme] .hud-strip {
-  border-bottom: 1px solid theme("colors.line");
-  background: theme("colors.panel2");
-}
-html[data-theme] .seg {
-  border: 1px solid theme("colors.line");
-  background: theme("colors.panel");
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  border-radius: var(--trial-radius);
-}
-html[data-theme] .seg-item {
-  border-radius: calc(var(--trial-radius) - 2px);
-}
-html[data-theme] .seg-item[aria-current="page"],
-html[data-theme] .seg-item[aria-pressed="true"] {
-  text-shadow: none;
-}
-html[data-theme] .seg-item[aria-pressed="true"] {
+.notes-prose > :first-child { margin-top: 0; }
+.notes-prose :is(h2, h3, h4) {
   color: theme("colors.paper");
+  line-height: 1.35;
+  scroll-margin-top: 1.5rem;
+}
+.notes-prose h2 { font-size: 1.6rem; margin: 3.25rem 0 1rem; }
+.notes-prose h3 { font-size: 1.2rem; margin: 2rem 0 0.5rem; }
+.notes-prose h4 { font-family: var(--font-display); font-size: 1.05rem; font-weight: 600; margin: 1.5rem 0 0.4rem; }
+.notes-prose p { margin: 0.9em 0; }
+.notes-prose :is(ul, ol) { margin: 0.8em 0; padding-left: 1.5em; }
+.notes-prose ul { list-style: disc; }
+.notes-prose ol { list-style: decimal; }
+.notes-prose li { margin: 0.3em 0; }
+.notes-prose li::marker { color: theme("colors.mist"); }
+.notes-prose :is(b, strong) { font-weight: 600; color: theme("colors.paper"); }
+.notes-prose a { color: theme("colors.signal"); text-decoration: underline; text-underline-offset: 3px; }
+.notes-prose a:hover { text-decoration-thickness: 2px; }
+.notes-prose mark.k { background: none; color: theme("colors.amber"); font-weight: 600; }
+
+/* Inline code */
+.notes-prose code {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.86em;
+  padding: 0.08em 0.38em;
+}
+.notes-prose :not(pre) > code {
+  border: 0;
+  border-radius: 4px;
   background: theme("colors.panel2");
-  box-shadow: none;
 }
-html[data-theme] .seg-item[aria-current="page"]::after {
-  box-shadow: none;
-}
-html[data-theme] .btn-cyber {
-  clip-path: none;
-  border-radius: var(--trial-radius);
-}
-html[data-theme] .btn-cyber::after {
-  display: none;
-}
-html[data-theme] .btn-cyber:focus-visible {
-  box-shadow: none;
-  outline: 2px solid theme("colors.signal");
-  outline-offset: 2px;
-}
-html[data-theme] .btn-primary,
-html[data-theme] .btn-primary:hover:not(:disabled) {
-  filter: none;
-}
-html[data-theme] .btn-primary::before {
-  background: theme("colors.signal");
-  clip-path: none;
-  border-radius: var(--trial-radius);
-}
-html[data-theme] .btn-primary:hover:not(:disabled)::before {
-  filter: brightness(0.9);
-}
-html[data-theme] .btn-primary:disabled::before {
-  background: transparent;
-}
-/* Resend's primary is the brightest pixel: a white button with black text. */
-html[data-theme="resend"] .btn-primary::before {
-  background: theme("colors.paper");
-}
-html[data-theme] .btn-neon {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px theme("colors.linestrong");
-}
-html[data-theme] .btn-neon:hover:not(:disabled) {
-  background: theme("colors.panel2");
-  text-shadow: none;
-  box-shadow: inset 0 0 0 1px theme("colors.signal");
-}
-html[data-theme] .btn-ghost {
-  background: theme("colors.panel");
-  box-shadow: inset 0 0 0 1px theme("colors.line");
-}
-html[data-theme] .btn-ghost:hover:not(:disabled) {
-  box-shadow: inset 0 0 0 1px theme("colors.linestrong");
-}
-html[data-theme] .lift:hover {
-  border-color: theme("colors.linestrong");
-  box-shadow: none;
-}
-html[data-theme] .field {
-  border-color: theme("colors.linestrong");
-  background: theme("colors.panel");
-  border-radius: calc(var(--trial-radius) - 2px);
-}
-html[data-theme] .field:focus {
-  box-shadow: 0 0 0 3px rgba(var(--glow-cyan), 0.15);
-}
-/* The components' own glow shadows (selected option, minimap cursor, phone nav bar). Only the
-   shadow layer is dropped, so a ring-* on the same element still draws. */
-html[data-theme] [class*="shadow-["] {
-  --tw-shadow: 0 0 #0000 !important;
-  --tw-shadow-colored: 0 0 #0000 !important;
-}
-html[data-theme] .notes-prose :is(.overview, details.q) {
-  background: theme("colors.panel");
+html[data-theme="resend"] .notes-prose :not(pre) > code {
+  background: #0a0a0c;
+  border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
-/* Revision-notes code, after each design's own code block (the reference preview pages' CSS).
-   Claude: its code window — #1f1e1b (the inner tone; #181715 is barely a step from the dark
-   card), a faint hairline, 12px corners, 24px padding, cream text, JetBrains Mono 13/1.7, muted
-   keyword/string/number tints. Resend: a code well — #06060a, 14% white
-   border, 12px corners, 24px padding, Geist Mono 13/1.6, with the traffic-light dots on top. */
-html[data-theme="claude-dark"] {
-  --font-mono: var(--font-trial-mono), ui-monospace, monospace;
-}
-html[data-theme="resend"] {
-  --font-mono: var(--font-trial-geist-mono), ui-monospace, monospace;
-}
-html[data-theme] .notes-prose pre {
+/* Code blocks & CLI outputs */
+.notes-prose .pre-wrap {
+  position: relative;
   margin: 1.4em 0;
+}
+.notes-prose .pre-wrap > pre {
+  margin: 0;
+}
+.notes-prose pre {
+  margin: 1.4em 0;
+  padding: 20px 24px;
+  overflow-x: auto;
   border-radius: 12px;
-  font-size: 13px;
-}
-html[data-theme] .notes-prose pre code {
-  font-size: 13px;
-}
-/* JetBrains Mono draws `==` and `<=` as single glyphs; in teaching code they must read as typed. */
-html[data-theme] :is(pre, code) {
-  font-variant-ligatures: none;
-}
-
-html[data-theme="claude-dark"] .notes-prose pre {
-  padding: 24px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: #1f1e1b;
   color: #faf9f5;
+  font-size: 13px;
   line-height: 1.7;
 }
-html[data-theme="claude-dark"] .notes-prose pre .tk-k { color: #c898b9; }
-html[data-theme="claude-dark"] .notes-prose pre .tk-s { color: #d4a37c; }
-html[data-theme="claude-dark"] .notes-prose pre .tk-n { color: #87b8c4; }
-html[data-theme="claude-dark"] .notes-prose pre .tk-c { color: #8e8b82; font-style: normal; }
+.notes-prose pre code {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: 13px;
+}
+.notes-prose pre .tk-k { color: #c898b9; }
+.notes-prose pre .tk-s { color: #d4a37c; }
+.notes-prose pre .tk-n { color: #87b8c4; }
+.notes-prose pre .tk-c { color: #8e8b82; font-style: normal; }
 
 html[data-theme="resend"] .notes-prose pre {
   padding: 44px 24px 24px;
@@ -1046,13 +509,217 @@ html[data-theme="resend"] .notes-prose pre .tk-s { color: #ffc53d; }
 html[data-theme="resend"] .notes-prose pre .tk-n { color: #ff801f; }
 html[data-theme="resend"] .notes-prose pre .tk-c { color: #888e90; font-style: normal; }
 
-/* Inline code: a small tinted chip, no outline (Resend keeps its hairline). */
-html[data-theme] .notes-prose :not(pre) > code {
-  border: 0;
-  border-radius: 4px;
+/* Copy button injected by NotesCodeScroll inside .pre-wrap */
+.notes-copy-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+  border-radius: 6px;
+  border: 1px solid theme("colors.line");
+  background: rgb(var(--c-panel) / 0.88);
+  padding: 3px 9px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: theme("colors.mist");
+  opacity: 0.78;
+  transition: color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease, background-color 0.15s ease;
+}
+.notes-prose .pre-wrap:hover .notes-copy-btn,
+.notes-copy-btn:focus-visible,
+.notes-copy-btn[data-copied="true"] {
+  opacity: 1;
+}
+.notes-copy-btn:hover {
+  color: theme("colors.paper");
+  border-color: theme("colors.linestrong");
   background: theme("colors.panel2");
 }
-html[data-theme="resend"] .notes-prose :not(pre) > code {
-  background: #0a0a0c;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+.notes-copy-btn[data-copied="true"] {
+  color: theme("colors.correct");
+  border-color: rgb(var(--c-correct) / 0.5);
+}
+
+/* Tables: full width when narrow, horizontal scroll inside .table-wrap when wide */
+.notes-prose .table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 1.2em 0;
+}
+.notes-prose .table-wrap > table {
+  display: table;
+  width: 100%;
+  margin: 0;
+}
+.notes-prose table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: 1.2em 0;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.notes-prose :is(th, td) {
+  border: 1px solid theme("colors.line");
+  padding: 0.55em 0.8em;
+  text-align: left;
+  vertical-align: top;
+}
+.notes-prose th { background: theme("colors.panel2"); font-weight: 600; }
+.notes-prose th[scope="row"] { background: none; font-weight: inherit; min-width: 6em; }
+
+/* KaTeX overflow guard */
+.katex { position: relative; }
+.notes-prose .katex.katex-wide {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  vertical-align: middle;
+}
+.notes-prose .formula,
+.notes-prose .katex-display { overflow-x: auto; overflow-y: hidden; }
+.notes-prose .formula { margin: 0.6em 0; }
+.notes-prose .meta { color: theme("colors.mist"); font-size: 14px; }
+.notes-prose .missing { color: theme("colors.mist"); font-style: italic; }
+
+/* The overview box */
+.notes-prose .overview {
+  margin: 1.5rem 0;
+  padding: 1.1rem 1.4rem;
+  border-radius: 8px;
+  background: theme("colors.panel2");
+  border: 1px solid theme("colors.line");
+}
+.notes-prose .overview h3 { margin-top: 0.4rem; }
+.notes-prose .overview h2.overview-title { font-size: 1.2rem; margin: 0.4rem 0 0.5rem; }
+
+@media (max-width: 639px) {
+  .notes-prose { font-size: 16px; }
+  .notes-prose .overview { padding: 0.9rem 1rem; }
+  .notes-prose :is(ul, ol) { padding-left: 1.25em; }
+  .notes-prose pre { padding: 14px 16px; border-radius: 8px; }
+  html[data-theme="resend"] .notes-prose pre {
+    padding: 38px 16px 14px;
+    background:
+      radial-gradient(circle at 22px 19px, #ff2047 3.5px, transparent 4px),
+      radial-gradient(circle at 36px 19px, #ffc53d 3.5px, transparent 4px),
+      radial-gradient(circle at 50px 19px, #11ff99 3.5px, transparent 4px),
+      #06060a;
+  }
+}
+
+/* Callouts */
+.notes-prose .box {
+  --tone: theme("colors.mist");
+  margin: 1.2em 0;
+  padding: 0.85rem 1.15rem;
+  border-left: 3px solid var(--tone);
+  border-radius: 0 6px 6px 0;
+  background: color-mix(in srgb, var(--tone) 9%, transparent);
+}
+.notes-prose .box > :first-child { margin-top: 0; }
+.notes-prose .box > :last-child { margin-bottom: 0; }
+.notes-prose .box .label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-family: var(--font-display), "Noto Sans TC", sans-serif;
+  font-weight: 600;
+  color: var(--tone);
+}
+.notes-prose .box.exam { --tone: theme("colors.amber"); }
+.notes-prose .box.tip { --tone: theme("colors.iris"); }
+.notes-prose .box.warn { --tone: theme("colors.wrong"); }
+.notes-prose .box.warn .label { color: color-mix(in srgb, var(--tone) 70%, theme("colors.paper")); }
+.notes-prose .box.link { --tone: theme("colors.signal"); }
+.notes-prose .tag {
+  display: inline-block;
+  margin-right: 0.4em;
+  padding: 0 0.55em;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+  vertical-align: 0.15em;
+}
+.notes-prose .tag.exam { background: theme("colors.amber"); color: theme("colors.ink"); }
+.notes-prose .tag.core { background: rgba(var(--glow-cyan), 0.14); color: theme("colors.signal"); }
+
+/* Self-test questions */
+.notes-selftest-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin: -0.35rem 0 0.75rem;
+}
+.notes-selftest-btn {
+  border-radius: 6px;
+  border: 1px solid theme("colors.line");
+  background: theme("colors.panel2");
+  padding: 4px 11px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: theme("colors.paperdim");
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.notes-selftest-btn:hover {
+  color: theme("colors.paper");
+  border-color: theme("colors.linestrong");
+}
+.notes-prose details.q {
+  margin: 0.7rem 0;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  border: 1px solid theme("colors.line");
+  background: theme("colors.panel2");
+  transition: border-color 0.15s ease;
+}
+.notes-prose details.q:hover {
+  border-color: theme("colors.linestrong");
+}
+.notes-prose details.q[open] {
+  border-color: rgb(var(--c-signal) / 0.45);
+}
+.notes-prose details.q summary {
+  cursor: pointer;
+  list-style: none;
+  display: block;
+  position: relative;
+  padding-left: 1.15rem;
+  font-weight: 600;
+}
+.notes-prose details.q summary::-webkit-details-marker {
+  display: none;
+}
+.notes-prose details.q summary::before {
+  content: "›";
+  position: absolute;
+  left: 0;
+  top: 0.22em;
+  color: theme("colors.mist");
+  font-size: 1.1em;
+  line-height: 1;
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+.notes-prose details.q[open] summary {
+  margin-bottom: 0.55rem;
+  color: theme("colors.signal");
+}
+.notes-prose details.q[open] summary::before {
+  transform: rotate(90deg);
+  color: theme("colors.signal");
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
 }

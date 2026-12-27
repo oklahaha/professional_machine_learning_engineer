@@ -30,9 +30,14 @@ function permute(n: number, key: number): number[] {
 function remapExplanation(text: string, map: Record<string, string>): string {
   if (!text) return text;
   return text.replace(
-    /\b(option[s]?\s+)([A-E](?:\s*(?:,|and|&|or|\/)\s*[A-E])*)/gi,
+    /\b(options?\s+)([A-E]\b(?:\s*(?:,\s*(?:and|or)|,|and|&|or|\/)\s*[A-E]\b)*)/gi,
     (_m, pre: string, letters: string) =>
-      pre + letters.replace(/[A-E]/g, (L) => map[L] ?? L),
+      pre +
+      letters.replace(/\b[A-E]\b/gi, (L) => {
+        const mapped = map[L.toUpperCase()];
+        if (!mapped) return L;
+        return L === L.toLowerCase() ? mapped.toLowerCase() : mapped;
+      }),
   );
 }
 
@@ -52,7 +57,7 @@ export function presentQuestion(q: Question, seed: number): Presented {
     question: {
       ...q,
       options,
-      answers: q.answers.map((a) => origToDisplay[a] ?? a),
+      answers: q.answers.map((a) => origToDisplay[a] ?? a).sort(),
       explanation: remapExplanation(q.explanation, origToDisplay),
     },
     origToDisplay,

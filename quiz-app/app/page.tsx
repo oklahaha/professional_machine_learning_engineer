@@ -3,6 +3,7 @@ import ccnaRaw from "@/data/ccna-cards.json";
 import cardsRaw from "@/data/cards.json";
 import mcqRaw from "@/data/dsai-questions.json";
 import pmleRaw from "@/data/questions.json";
+import HomeProgress from "@/components/HomeProgress";
 import StyleToggle from "@/components/StyleToggle";
 import Tile from "@/components/Tile";
 
@@ -43,6 +44,7 @@ export default function Home() {
             { label: "exam sections", value: 6 },
           ]}
           action="Start the Exam Bank"
+          badge={<HomeProgress storageKey="pmle-practice-v3" mode="quiz" />}
         />
         <Tile
           href="/aif"
@@ -55,6 +57,7 @@ export default function Home() {
             { label: "exam domains", value: 5 },
           ]}
           action="Start the Exam Bank"
+          badge={<HomeProgress storageKey="aif-practice-v1" mode="quiz" />}
         />
         <Tile
           href="/ccna"
@@ -68,6 +71,7 @@ export default function Home() {
             { label: "exam domains", value: 5 },
           ]}
           action="Open the CCNA Decks"
+          badge={<HomeProgress storageKey="ccna-cards-srs-v1" mode="srs" />}
         />
         <Tile
           href="/dsai"
@@ -81,6 +85,7 @@ export default function Home() {
             { label: "courses", value: courseCount },
           ]}
           action="Open the MSc Decks"
+          badge={<HomeProgress storageKey="msc-cards-srs-v1" mode="srs" />}
         />
       </div>
     </main>

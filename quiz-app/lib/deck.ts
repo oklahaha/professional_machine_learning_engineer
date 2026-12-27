@@ -38,7 +38,8 @@ export function unitTitle(unit: string, side: "question" | "answer"): string {
 }
 
 export function courseOf(key: string): string {
-  return key.slice(0, key.indexOf("::"));
+  const sep = key.indexOf("::");
+  return sep === -1 ? "" : key.slice(0, sep);
 }
 
 export function isEmptyFilter(f: DeckFilter): boolean {
@@ -101,11 +102,13 @@ export function toggleUnit(f: DeckFilter, course: string, unit: string): DeckFil
   };
 }
 
-/** Drop selections that no longer exist in the deck (an edited CSV, a stale stored filter). */
+/** Drop invalid/duplicate selections and enforce that a unit-narrowed course is not also in `courses`. */
 export function pruneFilter(f: DeckFilter, courses: string[], unitKeys: string[]): DeckFilter {
+  const units = [...new Set(f.units.filter((k) => unitKeys.includes(k)))];
+  const narrowed = new Set(units.map(courseOf));
   return {
-    courses: f.courses.filter((c) => courses.includes(c)),
-    units: f.units.filter((k) => unitKeys.includes(k)),
+    courses: [...new Set(f.courses.filter((c) => courses.includes(c) && !narrowed.has(c)))],
+    units,
   };
 }
 

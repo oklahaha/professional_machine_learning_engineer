@@ -2,10 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-// TEMPORARY: a style trial, to be deleted once one style is chosen. To remove it: delete this
-// file and every <StyleToggle /> (the page headers, next to the mode switch), the STYLE_BOOT
-// script and data-theme attribute in app/layout.tsx, and fold the chosen style's tokens from the
-// end of globals.css into :root.
+// Dual-theme switcher: Claude dark (default) ⇄ Resend.
 export const STYLE_KEY = "ui-style-trial-v1";
 
 const STYLES = [
@@ -85,7 +82,7 @@ export default function StyleToggle() {
       type="button"
       role="switch"
       aria-checked={resend}
-      aria-label="Resend style"
+      aria-label={`Theme: ${current.label}. Switch to ${other.label}`}
       title={`${current.label} style — switch to ${other.label}`}
       onClick={toggle}
       data-on={resend}

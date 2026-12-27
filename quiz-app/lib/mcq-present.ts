@@ -55,7 +55,7 @@ export function presentMcq<Q extends Shuffleable>(q: Q, seed: number): Presented
   });
 
   return {
-    question: { ...q, options, answers: q.answers.map((a) => origToDisplay[a] ?? a) },
+    question: { ...q, options, answers: q.answers.map((a) => origToDisplay[a] ?? a).sort() },
     origToDisplay,
     displayToOrig,
   };

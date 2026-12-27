@@ -21,6 +21,7 @@ test("code and pre are left verbatim", () => {
 test("entities are decoded before KaTeX sees them", () => {
   assert.equal(renderMath("\\( p &lt; 0.05 \\&amp; q \\)", fake), "[I:p < 0.05 \\& q]");
   assert.equal(decodeEntities("&#x3b1;&#946;&nbsp;"), "αβ ");
+  assert.equal(decodeEntities("&#9999999;&#x110000;"), "&#9999999;&#x110000;");
 });
 
 test("a formula that spans a tag is not guessed at", () => {

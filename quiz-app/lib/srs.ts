@@ -68,7 +68,9 @@ export function startOfLocalDay(ms: number): number {
 }
 
 export function endOfLocalDay(ms: number): number {
-  return startOfLocalDay(ms) + DAY - 1;
+  const d = new Date(ms);
+  d.setHours(23, 59, 59, 999);
+  return d.getTime();
 }
 
 /** Local-midnight day bucket for the daily new/review counters. */
@@ -119,9 +121,12 @@ function mix(h: number): number {
 const clampEase = (e: number) => Math.max(MIN_EASE, Math.round(e * 100) / 100);
 const clampInterval = (i: number) => Math.min(MAX_INTERVAL, Math.max(1, Math.round(i)));
 
-/** Reviews are day-granular: a card due "in 1 day" becomes available at tomorrow's midnight. */
+/** Reviews are day-granular: a card due "in 1 day" becomes available at tomorrow's local midnight. */
 function dueInDays(now: number, days: number): number {
-  return startOfLocalDay(now) + days * DAY;
+  const d = new Date(now);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + days);
+  return d.getTime();
 }
 
 /**
@@ -159,14 +164,14 @@ export function schedule(state: CardState, grade: Grade, now: number, fuzzSeed =
       };
     }
     const ease = clampEase(state.ease + EASE_DELTA[grade]);
-    const base =
-      grade === 2
-        ? state.interval * HARD_MULT
-        : grade === 3
-          ? state.interval * state.ease
-          : state.interval * state.ease * EASY_BONUS;
-    // Always move forward by at least a day, or a 1-day interval graded Hard would never grow.
-    const interval = clampInterval(applyFuzz(Math.max(state.interval + 1, Math.round(base)), seed));
+    // Always move forward by at least a day, and keep Hard <= Good <= Easy even after fuzzing.
+    const hardBase = Math.max(state.interval + 1, Math.round(state.interval * HARD_MULT));
+    const goodBase = Math.max(hardBase, Math.round(state.interval * state.ease));
+    const easyBase = Math.max(goodBase, Math.round(state.interval * state.ease * EASY_BONUS));
+    const hard = clampInterval(Math.max(state.interval + 1, applyFuzz(hardBase, seed)));
+    const good = clampInterval(Math.max(hard, applyFuzz(goodBase, seed)));
+    const easy = clampInterval(Math.max(good, applyFuzz(easyBase, seed)));
+    const interval = grade === 2 ? hard : grade === 3 ? good : easy;
     return { ...next, ease, interval, due: dueInDays(now, interval) };
   }
 

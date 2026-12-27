@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import Link from "next/link";
 import type { Card, CardImage } from "@/lib/cards";
 import { unitTitle } from "@/lib/deck";
 import { courseLabel } from "@/lib/dsai";
@@ -16,6 +18,8 @@ type Props = {
   previews: Record<Grade, string>;
   onReveal: () => void;
   onGrade: (grade: Grade) => void;
+  noteHref?: string; // optional link to the matching revision note page (shown on the answer side)
+  noteLabel?: string;
 };
 
 /**
@@ -43,17 +47,40 @@ const GRADE_TONE: Record<Grade, string> = {
 const EASE = new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /**
- * A CCNA picture. Labels hidden by the card are covered by boxes placed in percent, so they stay on
- * their labels at any width; the one being asked for carries the question mark. White behind, since
- * the pictures are drawn for a white page.
- *
- * The pictures are not in the repo, so a copy built from git has none: the alt text then takes the
- * picture's place. It says what the picture shows and which label is hidden, so the card still works.
- * A card shrinks a wide picture until its small print is unreadable, so the same text goes under it: from
- * 480px on a phone, from 900px on a desktop, where the card is about 620px wide.
+ * A CCNA picture with percentage-positioned masks and a portaled tap-to-zoom lightbox
+ * (rendered onto document.body so 3D card transforms and overflow-hidden never clip it,
+ * while preserving all hidden masks so zooming on the Question side never reveals answers).
  */
 function Picture({ image }: { image: CardImage }) {
   const [missing, setMissing] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const wasZoomed = useRef(false);
+
+  useEffect(() => {
+    if (zoomed) {
+      wasZoomed.current = true;
+      closeRef.current?.focus();
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          setZoomed(false);
+        } else if (e.key === "Tab") {
+          // Only one focusable control inside the modal: keep Tab trapped on Close.
+          e.preventDefault();
+          closeRef.current?.focus();
+        }
+      };
+      window.addEventListener("keydown", onKey);
+      return () => window.removeEventListener("keydown", onKey);
+    }
+    if (wasZoomed.current) {
+      wasZoomed.current = false;
+      triggerRef.current?.focus();
+    }
+  }, [zoomed]);
+
   if (missing) {
     return (
       <p className="mx-auto max-w-prose rounded-md border border-linestrong px-4 py-3 font-sans text-base leading-relaxed text-paperdim">
@@ -61,16 +88,20 @@ function Picture({ image }: { image: CardImage }) {
       </p>
     );
   }
-  return (
-    <>
-      <div className="relative mx-auto max-w-full [container-type:inline-size]" style={{ width: image.width }}>
+
+  const maskedCanvas = (inLightbox: boolean) => (
+    <div
+      className="relative mx-auto max-w-full rounded-md bg-white p-1.5 [container-type:inline-size]"
+      style={{ width: inLightbox ? Math.max(image.width, 960) : image.width }}
+    >
+      <div className="relative">
         <img
           src={image.src}
           alt={image.alt}
           width={image.width}
           height={image.height}
           onError={() => setMissing(true)}
-          className="h-auto w-full rounded-md bg-white"
+          className="block h-auto w-full rounded-[4px]"
         />
         {image.masks?.map((m, i) => (
           <span
@@ -84,14 +115,34 @@ function Picture({ image }: { image: CardImage }) {
               top: `${m.y}%`,
               width: `${m.w}%`,
               height: `${m.h}%`,
-              // As tall as the box at most: cqw is 1% of the picture's width as shown.
-              fontSize: `min(1rem, ${(m.h * image.height) / image.width}cqw)`,
+              fontSize: `min(1.1rem, ${(m.h * image.height) / image.width}cqw)`,
             }}
           >
             {m.ask && "?"}
           </span>
         ))}
       </div>
+    </div>
+  );
+
+  return (
+    <>
+      <div className="relative mx-auto max-w-full" style={{ width: image.width }}>
+        {maskedCanvas(false)}
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setZoomed(true);
+          }}
+          aria-label="Zoom picture"
+          className="absolute right-2.5 top-2.5 rounded-md border border-line bg-ink/85 px-2.5 py-1 font-display text-xs font-medium text-paperdim transition hover:border-signal hover:text-paper"
+        >
+          Zoom
+        </button>
+      </div>
+
       {image.width > 480 && (
         // aria-hidden: a screen reader has just read it as the picture's alt text.
         <p
@@ -101,25 +152,59 @@ function Picture({ image }: { image: CardImage }) {
           {image.alt}
         </p>
       )}
+
+      {zoomed &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Zoomed card picture"
+            onClick={(e) => {
+              e.stopPropagation();
+              setZoomed(false);
+            }}
+            onKeyDown={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/85 p-4 sm:p-8"
+          >
+            <div className="flex w-full max-w-5xl items-center justify-end">
+              <button
+                ref={closeRef}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setZoomed(false);
+                }}
+                className="btn-cyber btn-ghost px-3.5 py-1.5 text-sm"
+              >
+                Close (Esc)
+              </button>
+            </div>
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="max-h-[82dvh] w-full max-w-5xl overflow-auto rounded-lg"
+            >
+              {maskedCanvas(true)}
+            </div>
+          </div>,
+          document.body,
+        )}
     </>
   );
 }
 
 /**
- * Card text, with any fenced listing kept as a <pre>. Its long lines wrap rather than scroll: the card is
- * one button, so nothing inside it can take the focus that arrow keys need.
- * The CCNA deck fences its command prompts. Inline `code` and $math$ go through RichText.
+ * Card text, with any fenced listing kept as a <pre>. Its long lines wrap rather than scroll.
  */
 function Body({ text, images, className }: { text: string; images?: CardImage[]; className: string }) {
   const segments = splitCodeBlocks(text);
   return (
-    // break-words: a full IPv6 address is one 39-character word, wider than a phone's card.
     <div className="space-y-3 break-words">
       {segments.map((seg, i) =>
         seg.kind === "code" ? (
           <pre
             key={i}
-            className="whitespace-pre-wrap rounded-md border border-signal/20 bg-ink/80 p-3 sm:p-4"
+            className="whitespace-pre-wrap rounded-md border border-line bg-ink/80 p-3 sm:p-4"
           >
             <code className="block font-mono text-[13px] leading-relaxed text-paperdim sm:text-sm">
               {seg.content}
@@ -144,17 +229,19 @@ export default function Flashcard({
   previews,
   onReveal,
   onGrade,
+  noteHref,
+  noteLabel,
 }: Props) {
   const phase = PHASE_CHIP[state.phase];
-  // `revealed` (owned by the parent) is "this card has been answered" — it unlocks grading and
-  // never goes back. `peekFront` is only which face is showing once it has: clicking a revealed
-  // card turns it back over to re-read the question. The parent keys this component by card id,
-  // so a new card always starts face-down.
   const [peekFront, setPeekFront] = useState(false);
   const showBack = revealed && !peekFront;
 
-  // On a phone the card sits under the rail, so the grade buttons that appear on reveal land below
-  // the screen. Scroll just enough to show them ("nearest" does nothing if they already are).
+  // When the last learning card is requeued as queue[0], `card.id` stays the same while `revealed`
+  // resets to false — clear `peekFront` so the next reveal always flips to the answer face.
+  useEffect(() => {
+    if (!revealed) setPeekFront(false);
+  }, [revealed]);
+
   const gradesRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!revealed) return;
@@ -167,21 +254,13 @@ export default function Flashcard({
     else setPeekFront((v) => !v);
   }
 
-  // A focused card turns over on space/Enter, revealed or not. The window-level shortcut in
-  // FlashcardApp skips key presses aimed at a [role=button], so this never fires twice.
-  function onKeyDown(e: React.KeyboardEvent) {
-    if (e.key === " " || e.key === "Enter") {
-      e.preventDefault();
-      flip();
-    }
+  function onSurfaceClick(e: React.MouseEvent) {
+    if ((e.target as HTMLElement).closest("a, button, [role='dialog']")) return;
+    flip();
   }
 
-  // A one-line answer (a term, a formula, a call signature) is set at the question's size, so it
-  // reads as the answer rather than as a caption lost in the middle of an empty card.
   const shortBack = card.back.length <= 80 && !card.back.includes("\n");
 
-  // Where the card stands in its schedule, said in full on the answer side: a tooltip alone
-  // would hide it from touch and keyboard users.
   const schedule =
     state.phase === "review"
       ? `${state.interval}-day interval, ease ${EASE.format(state.ease)}, ${state.lapses} ${
@@ -191,7 +270,6 @@ export default function Flashcard({
 
   const header = (side: "question" | "answer") => (
     <div className="hud-strip flex items-center gap-3 px-4 py-3 sm:px-6">
-      {/* Wraps on a phone: a CCNA domain is a phrase, not a course code. */}
       <div className="flex min-w-0 flex-wrap items-center gap-x-3">
         <span translate="no" className="font-display text-sm font-semibold text-signal">
           {courseLabel(card.course)}
@@ -215,8 +293,6 @@ export default function Flashcard({
     </div>
   );
 
-  // Both faces share one grid cell, so the card is as tall as the taller face and does not
-  // jump when it turns over.
   const face =
     "holo-card holo-solid col-start-1 row-start-1 flex flex-col overflow-hidden rounded-lg [backface-visibility:hidden]";
 
@@ -224,20 +300,15 @@ export default function Flashcard({
     <section className="animate-cell-in">
       <div className="[perspective:1600px]">
         <div
-          role="button"
-          tabIndex={0}
-          onClick={flip}
-          onKeyDown={onKeyDown}
-          className="grid cursor-pointer rounded-lg outline-none transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] [transform-style:preserve-3d] focus-visible:ring-2 focus-visible:ring-signal/60 motion-reduce:transition-none"
+          onClick={onSurfaceClick}
+          className="grid cursor-pointer rounded-lg transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] [transform-style:preserve-3d] motion-reduce:transition-none"
           style={{ transform: showBack ? "rotateY(180deg)" : "none" }}
         >
-          {/* No aria-label: it would replace the card's content as its name, and a screen reader
-              would announce the hint but never the question. The name comes from the visible face
-              (the hidden one is aria-hidden), led by this hint. */}
-          <span className="sr-only">
-            {showBack ? "Answer side, activate to see the question again." : "Question side, activate to see the answer."}
-          </span>
-          <div className={face} aria-hidden={showBack}>
+          <div
+            className={`${face} ${showBack ? "pointer-events-none" : ""}`}
+            aria-hidden={showBack}
+            inert={showBack}
+          >
             {header("question")}
             <div className="flex min-h-[16rem] flex-1 flex-col justify-center p-6 sm:min-h-[18rem] sm:p-10">
               <Body
@@ -246,12 +317,22 @@ export default function Flashcard({
                 className="whitespace-pre-line text-center font-display text-xl font-medium leading-snug tracking-tight text-paper [text-wrap:balance] sm:text-[26px]"
               />
             </div>
-            <div className="hud-label border-t border-signal/15 px-4 py-2.5 text-center">
-              {revealed ? "Tap to flip back" : "Tap the card or press space to flip"}
+            <div className="border-t border-line px-4 py-2 text-center">
+              <button
+                type="button"
+                onClick={flip}
+                className="hud-label rounded px-2 py-0.5 transition hover:text-paper"
+              >
+                {revealed ? "Tap to flip back to answer" : "Tap the card or press space to flip"}
+              </button>
             </div>
           </div>
 
-          <div className={`${face} [transform:rotateY(180deg)]`} aria-hidden={!showBack}>
+          <div
+            className={`${face} [transform:rotateY(180deg)] ${!showBack ? "pointer-events-none" : ""}`}
+            aria-hidden={!showBack}
+            inert={!showBack}
+          >
             {header("answer")}
             <div className="flex min-h-[16rem] flex-1 flex-col justify-center p-6 sm:min-h-[18rem] sm:p-10">
               <Body
@@ -264,16 +345,27 @@ export default function Flashcard({
                 }`}
               />
             </div>
-            <div className="hud-label border-t border-signal/15 px-4 py-2.5 text-center">
-              {schedule}. Tap to see the question.
+            <div className="hud-label flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-line px-4 py-2 text-center">
+              <button
+                type="button"
+                onClick={flip}
+                className="rounded px-2 py-0.5 transition hover:text-paper"
+              >
+                {schedule}. Tap to see the question.
+              </button>
+              {noteHref && noteLabel && (
+                <Link
+                  href={noteHref}
+                  className="font-display font-medium text-signal underline-offset-4 transition hover:underline"
+                >
+                  {noteLabel} →
+                </Link>
+              )}
             </div>
           </div>
         </div>
       </div>
 
-      {/* The interval on each button is the scheduler run four times — it cannot drift
-          from what actually happens when you click. Grading stays available whichever face
-          is up: flipping back to re-read the question must not cost you the grade. */}
       {revealed && (
         <div ref={gradesRef} className="animate-verdict-in mt-5 grid scroll-mb-4 grid-cols-2 gap-2 sm:grid-cols-4">
           {GRADES.map((g) => (

@@ -24,8 +24,27 @@ export function splitInline(text: string): Run[] {
       i += 2;
       continue;
     }
+    if (c === "$" && text[i + 1] === "$") {
+      buf += "$$"; // "$$" is not display math in the decks — keep both literal
+      i += 2;
+      continue;
+    }
     if (c === "`" || c === "$") {
-      const end = text.indexOf(c, i + 1);
+      let end = -1;
+      if (c === "$") {
+        for (let j = i + 1; j < text.length; j++) {
+          if (text[j] === "\\" && text[j + 1] === "$") {
+            j++;
+            continue;
+          }
+          if (text[j] === "$") {
+            end = j;
+            break;
+          }
+        }
+      } else {
+        end = text.indexOf(c, i + 1);
+      }
       const body = end === -1 ? "" : text.slice(i + 1, end);
       if (end !== -1 && body.trim()) {
         flush();

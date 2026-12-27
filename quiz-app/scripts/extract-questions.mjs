@@ -188,8 +188,8 @@ function stripFurniture(full) {
 function collapse(s) { return s.replace(/\s+/g, " ").trim(); }
 
 function parseBlock(num, body) {
-  const am = body.match(/Answer:\s*([A-E])(?![A-Za-z])/);
-  const answers = am ? [am[1]] : [];
+  const am = body.match(/Answer:\s*([A-E](?:[\s,]*[A-E])*)(?![A-Za-z])/);
+  const answers = am ? [...new Set(am[1].match(/[A-E]/g) ?? [])] : [];
   const ansPos = am ? am.index : body.length;
   const head = body.slice(0, ansPos);
   const tail = body.slice(ansPos);
@@ -202,7 +202,7 @@ function parseBlock(num, body) {
     opts.push({ label: om[1], text: collapse(om[2]) });
   }
   const stem = collapse(head.slice(0, opts.length ? firstStart : head.length));
-  let expl = tail.replace(/^Answer:\s*[A-E]\s*/, "").replace(/^\s*Explanation\s*/, "");
+  let expl = tail.replace(/^Answer:\s*[A-E](?:[\s,]*[A-E])*\s*/, "").replace(/^\s*Explanation\s*/, "");
   expl = collapse(expl);
   // `domain` (exam-guide section 1..6) cannot be derived from the PDF — it is a judgment
   // call made per question and stored in the committed JSON. A freshly extracted bank is
@@ -225,7 +225,8 @@ function computeFlags(q) {
 }
 
 function main() {
-  const pdfPath = process.argv[2] ? resolve(process.argv[2]) : DEFAULT_PDF;
+  const posArgs = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+  const pdfPath = posArgs[0] ? resolve(posArgs[0]) : DEFAULT_PDF;
   const pdfBuf = readFileSync(pdfPath);
   const full = stripFurniture(extractText(pdfBuf));
   const parts = full.split(/Question #:\s*(\d+)/);
@@ -260,6 +261,11 @@ function main() {
     }
   }
 
+  if (questions.length < 250) {
+    console.error(`FATAL: only ${questions.length} questions parsed — extraction likely broke; nothing written.`);
+    process.exit(1);
+  }
+
   mkdirSync(dirname(OUT), { recursive: true });
   writeFileSync(OUT, JSON.stringify(questions, null, 2) + "\n");
 
@@ -268,7 +274,6 @@ function main() {
   console.log(`  clean: ${clean}`);
   console.log(`  needsReview: ${flagged.length} -> ids [${flagged.map((q) => q.id).join(", ")}]`);
   console.log(`  flag reasons:`, reasons);
-  if (questions.length < 250) { console.error("FATAL: too few questions parsed — extraction likely broke."); process.exit(1); }
 }
 
 main();

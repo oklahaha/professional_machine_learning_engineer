@@ -31,7 +31,11 @@ test("tampered order, pos, answers and domains are coerced, not trusted", () => 
   assert.deepEqual(p.domains, [2]);
 });
 
-test("unreadable storage is ignored", () => {
+test("unreadable, array, or NaN-keyed storage is rejected or sanitized", () => {
   assert.equal(parsePractice("{oops", 3, isDomain), null);
   assert.equal(parsePractice("null", 3, isDomain), null);
+  assert.equal(parsePractice("[]", 3, isDomain), null);
+  const p = parsePractice(saved({ answers: { foo: ["A"], 7: ["B"] }, domains: [3, 3] }), 3, isDomain)!;
+  assert.deepEqual(p.answers, { 7: ["B"] });
+  assert.deepEqual(p.domains, [3]);
 });

@@ -42,7 +42,7 @@ function parseCsv(text) {
           i++;
         } else quoted = false;
       } else field += c;
-    } else if (c === DQ) {
+    } else if (c === DQ && field === "") {
       quoted = true;
     } else if (c === ",") {
       row.push(field);
@@ -54,6 +54,7 @@ function parseCsv(text) {
       field = "";
     } else field += c;
   }
+  if (quoted) throw new Error("unterminated quoted CSV field");
   if (field !== "" || row.length) {
     row.push(field);
     rows.push(row);
@@ -92,6 +93,10 @@ for (const file of files) {
   let kept = 0;
   rows.forEach((r, i) => {
     const line = i + (hasHeader ? 2 : 1); // 1-based
+    if (r.length > 3) {
+      console.error(`FAILED — ${file}:${line} has ${r.length} columns (expected 2 or 3). Quote fields containing commas.`);
+      process.exit(1);
+    }
     const front = norm(r[0]);
     const back = norm(r[1]);
     const tag = norm(r[2]);

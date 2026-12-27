@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 
 type Props = {
@@ -8,10 +9,11 @@ type Props = {
   blurb: string;
   stats: { label: string; value: number | string }[];
   action: string; // the button's words: what opening the tile does
+  badge?: ReactNode; // optional live progress pill (e.g. "12 due")
 };
 
-/** A big pickable card: the source chooser on `/` and the mode chooser on `/dsai`. */
-export default function Tile({ href, glyph, title, subtitle, blurb, stats, action }: Props) {
+/** A big pickable card: the source chooser on `/` and the mode chooser on `/dsai` and `/ccna`. */
+export default function Tile({ href, glyph, title, subtitle, blurb, stats, action, badge }: Props) {
   return (
     <Link
       href={href}
@@ -21,10 +23,13 @@ export default function Tile({ href, glyph, title, subtitle, blurb, stats, actio
         <span aria-hidden className="neon-glyph mt-1 text-xl">
           {glyph}
         </span>
-        <div className="min-w-0">
-          <h2 className="font-display text-2xl font-semibold tracking-tight text-paper sm:text-[28px]">
-            {title}
-          </h2>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-2xl font-semibold tracking-tight text-paper sm:text-[28px]">
+              {title}
+            </h2>
+            {badge}
+          </div>
           <p className="hud-label mt-1">{subtitle}</p>
         </div>
       </div>

@@ -59,9 +59,9 @@ for (const c of cards) {
   // one would put a card in a course that does not exist, where nothing would ever show it.
   // COURSE::UNIT when the CSV row carried no tag (the DSAI norm), COURSE::UNIT::topic when it did.
   const parts = String(c.tag ?? "").split("::");
-  if (parts.length < 2 || parts.length > 3 || parts.some((p) => !p.trim()))
+  if (parts.length < 2 || parts.some((p) => !p.trim()))
     hard.push(`${where}: tag must be COURSE::UNIT[::topic] (got ${JSON.stringify(c.tag)})`);
-  else if (parts[0] !== c.course || parts[1] !== c.unit || (parts[2] ?? "") !== (c.topic ?? ""))
+  else if (parts[0] !== c.course || parts[1] !== c.unit || parts.slice(2).join("::") !== (c.topic ?? ""))
     hard.push(`${where}: tag ${c.tag} disagrees with ${c.course}/${c.unit}/${c.topic}`);
 
   // The id IS the content hash — spaced-repetition state is stored against it. A hand-edit that

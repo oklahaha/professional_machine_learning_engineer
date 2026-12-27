@@ -74,6 +74,7 @@ for (const file of files) {
     if (new Set(labels).size !== labels.length) hard.push(`${where}: duplicate option labels`);
     if (options.some((o) => !o.label || !o.text)) hard.push(`${where}: option with no label or text`);
     if (answers.length === 0) hard.push(`${where}: no answer`);
+    if (new Set(answers).size !== answers.length) hard.push(`${where}: duplicate answers [${answers.join(", ")}]`);
     for (const a of answers)
       if (!labels.includes(a)) hard.push(`${where}: answer ${a} is not one of ${labels.join("/")}`);
 

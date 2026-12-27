@@ -49,4 +49,4 @@ export function contentId(course, unit, text) {
   return (a + b).slice(0, 12);
 }
 
-export const norm = (s) => (s ?? "").replace(/\s+/g, " ").trim();
+export const norm = (s) => String(s ?? "").replace(/\s+/g, " ").trim();

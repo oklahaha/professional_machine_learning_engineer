@@ -175,7 +175,7 @@ Body:    only for POST, PUT and PATCH</code></pre>
 <table>
 <tr><th></th><th>NETCONF</th><th>RESTCONF</th><th>gRPC</th></tr>
 <tr><td>Transport</td><td><b>SSH</b>（TCP 830）/ TLS</td><td><b>HTTPS</b></td><td><b>HTTP/2</b></td></tr>
-<tr><td>Encoding</td><td><b>XML</b></td><td><b>XML 或 JSON</b></td><td>Protocol Buffers</td></tr>
+<tr><td>Encoding</td><td><b>XML</b></td><td><b>XML 或 JSON</b></td><td>常用 Protocol Buffers（Protobuf，投影片寫 GPB）</td></tr>
 <tr><td>操作</td><td><code>&lt;get-config&gt;</code>、<code>&lt;edit-config&gt;</code></td><td>GET、POST、PUT、PATCH、DELETE</td><td>RPC</td></tr>
 <tr><td>特點</td><td>設計嚟取代 SNMP</td><td>簡單版，<b>唔係</b>取代 NETCONF</td><td>適合收集 telemetry</td></tr>
 </table>
@@ -243,20 +243,25 @@ all:
 <p><b>Ad-hoc</b>：一次過問所有 routers，唔使寫 playbook：</p>
 <pre class="plain"><code>$ <b>ansible routers -i hosts.ini -m cisco.ios.ios_command \</b>
     -a "commands='show ip interface brief'" --ask-pass</code></pre>
-<p><b>Playbook</b>：檢查 OSPF neighbors，再印出來：</p>
+<p><b>Playbook</b>：將以下內容儲存做 <code>check.yml</code>，檢查 OSPF neighbors 同 routes：</p>
 <pre class="plain"><code>---
 - name: Check OSPF on every router
   hosts: routers
   gather_facts: false
   tasks:
-    - name: Read the neighbors
+    - name: Read neighbors and routes
       cisco.ios.ios_command:
         commands:
           - show ip ospf neighbor
+          - show ip route ospf
       register: result
     - name: Print them
       ansible.builtin.debug:
         var: result.stdout_lines</code></pre>
+<p>先睇清楚目標，再喺 lab 跑。<code>--limit r1</code> 會喺 play 的 <code>routers</code> 組內再篩選，只揀 inventory 名叫 r1 的設備。第一行只列出目標，第二行先執行。例子假設已裝所需 collections，同埋設定好 SSH 同 enable 驗證。</p>
+<pre class="plain"><code>$ ansible-playbook -i hosts.yml check.yml --limit r1 --list-hosts
+$ ansible-playbook -i hosts.yml check.yml --limit r1</code></pre>
+<p><code>register: result</code> 將每部設備的答覆分開存。<code>result.stdout[0]</code> 係第一條命令的文字，<code>result.stdout[1]</code> 先係 routes。要逐行睇第二個結果，用 <code>result.stdout_lines[1]</code>。即使 recap 顯示 <code>failed=0</code>，都要對預期鄰居、角色同 prefix，先知網絡係咪正常。</p>
 <p>同一個 inventory，用 <code>ios_config</code> <b>設定</b>介面同 NTP（用 <code>parents:</code> 進入 interface sub-mode，用 <code>save_when: modified</code> 有改動先自動 save）：</p>
 <pre class="plain"><code>---
 - name: Configure NTP and interface description
@@ -400,7 +405,7 @@ r2  : ok=0   changed=0   unreachable=1   failed=0</code></pre>
 <tr><td><b>Infrastructure as code (IaC)</b></td><td><b>Git</b> 入面的 declarative <b>desired-state</b> 檔案 + CI/CD</td><td>有版本、PR review、CI/CD 自動測試部署、可由零重建</td><td>成個 team 要改變流程</td><td>Terraform / Ansible + Git + CI/CD</td></tr>
 </table>
 </div>
-<p>記法：問「<b>真正的設定放喺邊</b>？」就分得清。特別留意 <b>Automation-based 對 IaC</b>：跑一條 script / playbook 幫 50 部機加 NTP 係 <b>Automation-based</b>；將整個網絡的<b>目標狀態（desired state）</b>寫成 declarative code 放喺 <b>Git</b>，經 code review 同 <b>CI/CD pipeline</b> 自動驗證同部署，先係 <b>IaC</b>。現實多數混用，例如 campus 用 Catalyst Center，分店用 Meraki，再用 Ansible 做例行檢查。</p>
+<p>記法：問「<b>真正的設定放喺邊</b>？」就分得清。特別留意 <b>Automation-based 對 IaC</b>：跑一條 script / playbook 幫 50 部機加 NTP 係 <b>Automation-based</b>；將基礎設施的定義寫成可重複部署的 code，就係 <b>IaC</b>。常見做法係用 declarative code 描述<b>目標狀態（desired state）</b>，放喺 Git 做 review，再經 CI/CD 驗證同部署。現實多數混用，例如 campus 用 Catalyst Center，分店用 Meraki，再用 Ansible 做例行檢查。</p>
 <p><b>Cisco Meraki</b>：設備插電連上 Internet，就自動登記同攞設定，適合好多細分店、冇駐場 IT。</p>
 <div class="box link"><span class="label">🔗 跨章連繫</span><p>SNMP 見 <a href="s34.html">Section 34</a>；WLC 見 <a href="s37.html">Section 37</a>；MPLS 同 IPsec VPN 見 <a href="s31.html">Section 31</a>；Catalyst Center 的 AI 功能見 <a href="s39.html">Section 39</a>。</p></div>
 
@@ -423,8 +428,8 @@ r2  : ok=0   changed=0   unreachable=1   failed=0</code></pre>
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
 <li>YAML 睇縮排、Ansible 用；Control Node（Linux / macOS，非原生 Windows）SSH 推去 agentless Managed Nodes</li>
-<li>Ansible：push、agentless、YAML、hybrid（tasks 順序執行但 module 具 idempotent）；支援 INI / YAML inventory、<code>ansible_become_method: enable</code>、<code>--check</code>（dry-run）、<b>Ansible Vault</b> 加密機密</li>
-<li><code>ios_command</code> 睇（changed 永遠 0）、<code>ios_config</code> 改（<code>parents:</code> 進 sub-mode、<code>save_when: modified</code>）；changed = 0 只代表冇 task 報告有改動，唔代表設定啱</li>
+<li>Ansible：push、agentless、YAML、hybrid（tasks 有次序，部分 modules 可做到 idempotent）；支援 INI / YAML inventory、<code>ansible_become_method: enable</code>、<code>--check</code>（dry-run）、<b>Ansible Vault</b> 加密機密</li>
+<li><code>ios_command</code> 跑 EXEC 命令（一般 show 任務報 changed=0）、<code>ios_config</code> 改（<code>parents:</code> 進 sub-mode、<code>save_when: modified</code>）；changed = 0 只代表冇 task 報告有改動，唔代表設定啱</li>
 <li>Data 轉送、control 決定、management 設定；North = apps（REST）；south = 設備</li>
 <li>APIC = data center；Catalyst Center = enterprise</li>
 <li>五種管理：Device（SSH/WebUI）、Cloud（Meraki/Catalyst Cloud）、Controller（Catalyst Center/WLC/APIC/SD-WAN Manager）、Automation（任務 script/playbook）、IaC（Git declarative desired state + CI/CD）</li>

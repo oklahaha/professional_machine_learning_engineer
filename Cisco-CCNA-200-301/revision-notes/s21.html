@@ -211,12 +211,12 @@ SW1#<b>show vtp status</b></code></pre>
 <table>
 <tr><th>接乜</th><th>Port 模式</th><th>PoE</th><th>留意</th></tr>
 <tr><td>Desktop、printer</td><td>Access，一個 VLAN</td><td>唔使</td><td>PortFast + BPDU guard</td></tr>
-<tr><td>IoT（camera、sensor）</td><td>Access，<b>獨立 VLAN</b></td><td>通常要</td><td>Port security，限制佢去到邊</td></tr>
+<tr><td>IoT（camera、sensor）</td><td>Access，<b>獨立 VLAN</b></td><td>通常要</td><td>Port security 限制來源 MAC，用 ACL 控制可到達的目的地</td></tr>
 <tr><td>IP phone（後面接 PC）</td><td>Access VLAN + <b>voice VLAN</b></td><td>要</td><td>兩個 VLAN，但<b>唔係</b>設成 trunk</td></tr>
-<tr><td>AP，<b>controller-based</b></td><td><b>Access</b>（AP management VLAN）</td><td>要，多數 PoE+</td><td>FlexConnect 先用 trunk</td></tr>
-<tr><td>AP，<b>standalone</b></td><td><b>Trunk</b>（每個 SSID 一個 VLAN）</td><td>要</td><td>Native VLAN 通常係管理 VLAN</td></tr>
+<tr><td>AP，<b>controller-based</b></td><td><b>Access</b>（AP management VLAN）</td><td>要，多數 PoE+</td><td>集中轉發只需管理 VLAN；本地轉發多個 tagged VLAN 先需要 trunk</td></tr>
+<tr><td>AP，<b>standalone</b></td><td>多個 tagged VLAN 用 <b>trunk</b>；單一 untagged VLAN 可用 access</td><td>要</td><td>Native VLAN 通常係管理 VLAN</td></tr>
 <tr><td>Virtualised host（例如 ESXi）</td><td><b>Trunk</b></td><td>唔使</td><td>VMs 分屬幾個 VLANs。ESXi standard switch（vSS）<b>唔支援 LACP</b>；<b>vDS</b> 先支援 LACP</td></tr>
-<tr><td>Network appliance（firewall、WLC、LB）</td><td>Trunk</td><td>唔使</td><td>常用 <b>LACP port channel</b>（舊 AireOS WLC 用 static LAG），兩條線互相後備</td></tr>
+<tr><td>Network appliance（firewall、WLC、LB）</td><td>多個 tagged VLAN 用 trunk，單一 untagged VLAN 用 access</td><td>唔使</td><td>常用 <b>LACP port channel</b>（舊 AireOS WLC 用 static LAG），兩條線互相後備</td></tr>
 </table>
 </div>
 <pre class="plain"><code>! 2.2a PC or printer (access + PortFast + BPDU guard)
@@ -310,6 +310,8 @@ Gi1/0/3    auto   off         0.0     n/a            n/a    30.0</code></pre>
 <details class="q"><summary>Q10. 新裝的 AP 冇著燈，<code>show power inline</code> 顯示 Oper = power-deny。點解？</summary><p>多數係 switch 的 PoE budget 用晒，亦可能係 AP 要的電多過個 port 的上限。減少其他設備用電、用 <code>max</code> 限制，或者加 power supply。</p></details>
 <details class="q"><summary>Q11. 一部 ESXi host 有 VLAN 10、20、30 的 VMs，用兩條線接 switch。Port 點設？</summary><p>兩個 port <b>各自</b>設 trunk，allowed VLAN 10,20,30，<b>唔好綁</b>：ESXi 的 standard switch 唔支援 LACP，佢自己會分配兩條線。用 distributed switch 兼設咗 LAG，先至用 <code>channel-group 1 mode active</code>。</p></details>
 
+<details class="q"><summary>Q12. Firewall 兩條線分別用嚟做 active / standby，冇開 LACP，每條都只收 VLAN 40 的 untagged frame。Switch 要用 trunk 同 LACP 嗎？</summary><p>兩樣都唔需要。兩個獨立 access port 都放 VLAN 40。先對設備文件確認 failover 模式，再查 <code>show interfaces switchport</code> 同切換後的 MAC 學習位置。</p></details>
+
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
 <li>VLAN = broadcast domain = subnet；跨 VLAN 要 L3；Normal 1–1005 存 <code>flash:vlan.dat</code>、Extended 1006–4094 存 <code>running-config</code></li>
@@ -318,7 +320,7 @@ Gi1/0/3    auto   off         0.0     n/a            n/a    30.0</code></pre>
 <li>Native = untagged、default 1、兩邊要一樣（唔夾會 CDP 報錯 + PVST+ <code>PVID_Inc</code>）、改做冇用的 VLAN</li>
 <li><code>allowed vlan add / remove / except / all / none</code>，唔好漏 <code>add</code>；睇 <code>show interfaces trunk</code> 全部 4 段</li>
 <li>DTP：auto + auto = access；VLAN Hopping 防禦：靜態 access + <code>switchport nonegotiate</code>、專用 native VLAN / <code>vlan dot1q tag native</code></li>
-<li>Trunk：standalone/FlexConnect AP、ESXi（vSS 冇 LACP、vDS 有 LACP）+ <code>portfast edge trunk</code>、WLC/appliance；access：PC、controller-based AP</li>
+<li>先睇有冇 802.1Q tag：AP、ESXi、appliance 送多個 tagged VLAN 就用 trunk；PC 或只需 untagged 管理 VLAN 的 AP 用 access。LACP 要兩邊支援（vSS 冇，vDS 可設）</li>
 <li>PoE（PSE/PD）：<b>802.3af</b> 15.4/12.95W、<b>802.3at</b> 30/25.5W、<b>802.3bt</b> 60/51W &amp; 90/71.3W；CDP/LLDP-MED 協商；<code>power inline auto / static / never</code>、<code>show power inline</code></li>
 </ul></div>
 <div class="box exam"><span class="label">📘 課程速記（v2.0 冇列出）</span><ul>

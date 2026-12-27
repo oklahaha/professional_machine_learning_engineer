@@ -20,7 +20,7 @@
     <li>七步：<b>Define → Gather → Analyze → Eliminate → Propose → Test → Solve and Document</b></li>
     <li>Top down 由 L7 落去；bottom up 由 L1 上去；divide and conquer 由中間開始</li>
     <li>Ping 測 <b>L3 雙向</b> connectivity；traceroute 搵<b>邊一跳</b>出事；telnet 去指定 port 測 <b>L4 或以上</b></li>
-    <li>Ping 通 = L1、L2、L3 正常，向上搵；ping 唔通 = 向下搵，但先排除 firewall 擋咗 ICMP</li>
+    <li>Ping 通只證明今次 ICMP 來回成功。再測實際服務；ping 唔通先分清 timeout、unreachable 同過濾</li>
     <li>Test hypothesis 失敗，要返去前面的步驟，唔係亂試</li>
   </ol>
 </div>
@@ -61,7 +61,7 @@
 <tr><td><b>Bottom up</b></td><td>L1 → L7</td><td>完全冇 connectivity，懷疑線或者 interface</td></tr>
 <tr><td><b>Divide and conquer</b></td><td>由中間（通常 L3）開始，再決定向上定向下</td><td>未有頭緒，想最快收窄</td></tr>
 </table>
-<div class="box tip"><span class="label">💡 Divide and conquer 點解快</span><p>一個 ping 就將七層分成兩半。<b>通</b>：L1 至 L3 冇事，淨係睇 L4 至 L7。<b>唔通</b>：問題喺 L3 或以下。同估數字遊戲由中間估起一樣道理。</p></div>
+<div class="box tip"><span class="label">💡 Divide and conquer 點解快</span><p>先試 L3，可以決定下一步查邊度。<b>通</b>：用相同來源試實際服務，細 ping 仍然測唔到大封包的 MTU 問題。<b>唔通</b>：由近到遠查 link、鄰居、來回 route 同 ICMP 過濾。</p></div>
 <h3>其他三招</h3>
 <ul>
 <li><b>Compare configurations</b>：同一部正常的設備比較設定，搵分別</li>
@@ -91,7 +91,7 @@ Router1#<b>ping 10.10.0.10</b>
 Success rate is 0 percent (0/5)</code></pre>
 <p>10.10.30.2 係 Router3 向住 Router2 嗰邊的 interface，去到，即係 Router1、Router2 同中間的線都正常。去 PC2 就唔得。如果 routing 設定冇錯，最可疑就係 <b>Router3</b>（例如佢向住 PC2 嗰個 interface），或者 <b>PC2</b> 自己：熄咗、gateway 設錯，或者佢的 firewall 擋 ping。</p>
 <h3>例題：用 telnet 測 port</h3>
-<pre class="plain"><code>C:\&gt; <b>ping 10.10.0.20</b>             reply, so Layers 1-3 are fine
+<pre class="plain"><code>C:\&gt; <b>ping 10.10.0.20</b>             ICMP echo reply received
 C:\&gt; <b>telnet 10.10.0.20 80</b>        connects: web service is listening
 C:\&gt; <b>telnet 10.10.0.20 443</b>       fails: service down or port blocked</code></pre>
 <div class="box link"><span class="label">🔗 跨章連繫</span><p>Ping 的結果符號（<code>!</code>、<code>.</code>、<code>U</code>）、extended ping 同 traceroute 的例子喺 <a href="s18.html">Section 18</a>；Layer 1 同 Layer 2 排錯喺 <a href="s14.html">Section 14</a>。</p></div>
@@ -116,7 +116,7 @@ cable/Wi-Fi    DHCP          VLAN, ARP      routing, NAT     DNS</code></pre>
 <h3>有線 Client 排錯清單（Wired Checklist）</h3>
 <div class="box exam"><span class="label">⭐ 考試重點：有線端逐項查（Topic 1.6）</span>
 <ol>
-<li><b>本機 TCP/IP stack</b>：先 <code>ping 127.0.0.1</code>（IPv6 用 <code>::1</code>）；唔通即係本機 OS 或網卡 driver 出事</li>
+<li><b>本機 TCP/IP stack</b>：先 <code>ping 127.0.0.1</code>（IPv6 用 <code>::1</code>）；呢個測試留喺本機，唔會經網卡、網線或 switch。冇回應先查本機 stack 同過濾設定</li>
 <li><b>NIC、網線同 speed/duplex</b>：檢查網線、牆口、介面有冇被 disable、link 燈有冇著，以及 <b>speed / duplex mismatch</b>（會引致極慢同大量 error）</li>
 <li><b>IP / Mask / Gateway</b>：核對 static 設定有冇打錯（mask 錯或 gateway 錯會出唔到街），或者 DHCP 失敗攞咗 <code>169.254.x.x</code></li>
 <li><b>Duplicate IP（撞 IP）</b>：兩部機用同一個 IP 會時通時斷，留意系統撞 IP 提示或查 switch/router 的 ARP</li>

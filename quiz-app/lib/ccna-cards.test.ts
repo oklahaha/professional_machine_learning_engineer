@@ -103,6 +103,20 @@ test("the question side does not name the section, which is often the answer", (
   assert.equal(unitTitle("Lecture_1", "question"), "Lecture 1"); // DSAI's give nothing away
 });
 
+test("review notes precede the original Anki answer and reach every cloze of a corrected note", () => {
+  const corrected = cards.filter((c) => c.back.startsWith("CCNA: "));
+  for (const c of corrected) {
+    assert.ok(!isAdded(c), c.id);
+    assert.match(c.back, /^CCNA: .+\n\nOriginal deck: \S/, c.id);
+  }
+  assert.match(byId.get("1648855980803-0")!.back, /^CCNA: .*low 24 bits.*\n\nOriginal deck: Neighbor Solicitation$/);
+  for (const [ord, gap] of ["broadcast", "unicast"].entries()) {
+    const parts = byId.get(`1648769883509-${ord}`)!.back.split("\n\nOriginal deck: ");
+    assert.match(parts[0], /^CCNA: .*VLAN/);
+    assert.equal(parts[1], gap);
+  }
+});
+
 test("no Anki or HTML markup survives, and no text turns into maths", () => {
   for (const c of cards)
     for (const text of [c.front, c.back]) {

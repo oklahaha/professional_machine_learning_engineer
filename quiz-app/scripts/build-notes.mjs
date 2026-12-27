@@ -25,10 +25,6 @@ import { dataPath, sourceDir } from "./dsai-common.mjs";
 
 const rawArgs = process.argv.slice(2);
 const dirIdx = rawArgs.indexOf("--dir");
-if (dirIdx !== -1 && (!rawArgs[dirIdx + 1] || rawArgs[dirIdx + 1].startsWith("--"))) {
-  console.error("FAILED — --dir requires a path argument");
-  process.exit(1);
-}
 const posArgs = rawArgs.filter((_, i) => dirIdx === -1 || (i !== dirIdx && i !== dirIdx + 1));
 const CCNA = posArgs.includes("ccna");
 const DIR =

@@ -22,7 +22,7 @@
     <li>Default mask：A /8、B /16、C /24；D 同 E 冇 default mask</li>
     <li>Private（RFC 1918）：<b>10.0.0.0/8</b>、<b>172.16.0.0/12</b>、<b>192.168.0.0/16</b></li>
     <li>特殊範圍：<b>127.0.0.0/8</b> loopback、<b>169.254.0.0/16</b> APIPA（DHCP 失敗）、<b>100.64.0.0/10</b> CGNAT</li>
-    <li>Class D = multicast（<code>224.0.0.0/24</code> link-local TTL=1 唔 route；<code>239.0.0.0/8</code> 內部專用）</li>
+    <li>Class D = multicast（<code>224.0.0.0/24</code> link-local，唔會跨 router；<code>239.0.0.0/8</code> 內部專用）</li>
   </ol>
 </div>
 
@@ -83,7 +83,7 @@ Multicast:  SRC 10.10.10.10   DST 239.0.0.1     one copy, many hosts</code></pre
 <div class="box exam"><span class="label">⭐ 考試重點：Multicast 範圍與常考地址</span>
 <table>
 <tr><th>地址 / 範圍</th><th>用途與特性</th></tr>
-<tr><td><b><code>224.0.0.0/24</code></b></td><td><b>Link-Local Control Block</b>：固定 <b>TTL = 1</b>，router <b>永遠唔會轉發</b>過下一跳</td></tr>
+<tr><td><b><code>224.0.0.0/24</code></b></td><td><b>Link-Local Control Block</b>：由本地 link 使用，router 唔會跨介面轉發。<b>TTL 視乎 protocol</b>，例如 VRRP 用 255</td></tr>
 <tr><td><code>224.0.0.1</code></td><td>同網段所有 hosts（All Hosts）</td></tr>
 <tr><td><code>224.0.0.2</code></td><td>同網段所有 routers（All Routers / <b>HSRPv1</b>）</td></tr>
 <tr><td><code>224.0.0.5</code> / <code>.6</code></td><td><b>OSPF</b>（所有 OSPF routers / DR 與 BDR）</td></tr>
@@ -118,8 +118,10 @@ Multicast:  SRC 10.10.10.10   DST 239.0.0.1     one copy, many hosts</code></pre
 <details class="q"><summary>Q5. 下列邊個係 private：172.15.4.4、172.31.4.4、192.168.300.1、11.0.0.1？</summary><p>只有 172.31.4.4。172.15 喺範圍外；192.168.300.1 根本唔合法（octet 最大 255）；11.0.0.1 係 public。</p></details>
 <details class="q"><summary>Q6. <code>ping 127.0.0.1</code> 成功，證明咗乜？冇證明乜？</summary><p>證明部機自己的 TCP/IP stack 正常。冇證明 cable、network card 或者 network 有冇問題，因為 packet 冇離開部機。</p></details>
 <details class="q"><summary>Q7. Multicast packet 的 source address 會唔會係 Class D？</summary><p>唔會。Source 係 sender 的 unicast address，只有 destination 係 multicast group。</p></details>
-<details class="q"><summary>Q8. 一部 PC 攞到 <code>169.254.18.42</code>，代表乜？Router 會唔會幫佢 forward 去出面？</summary><p>屬於 <b>APIPA（169.254.0.0/16，RFC 3927）</b>，代表部機搵唔到 DHCP server，自動揀咗一個 link-local 地址（並做 ARP 碰撞檢查）。只限同一 LAN 使用，router 唔會轉發。</p></details>
-<details class="q"><summary>Q9. <code>224.0.0.2</code>、<code>224.0.0.18</code>、<code>224.0.0.102</code> 同 <code>239.0.0.0/8</code> 各自代表乜？</summary><p>224.0.0.2 = All routers / HSRPv1；224.0.0.18 = VRRP；224.0.0.102 = HSRPv2（呢三個都屬於 224.0.0.0/24，TTL=1 唔會被 route）；239.0.0.0/8 = 機構內部專用（administratively scoped）multicast。</p></details>
+<details class="q"><summary>Q8. 一部 PC 攞到 <code>169.254.18.42</code>，代表乜？Router 會唔會幫佢 forward 去出面？</summary><p>屬於 <b>APIPA（169.254.0.0/16，RFC 3927）</b>，常見原因係部機攞唔到 DHCP 租約，自動揀咗一個 link-local 地址（並做 ARP 碰撞檢查）。只限同一 LAN 使用，router 唔會轉發。</p></details>
+<details class="q"><summary>Q9. <code>224.0.0.2</code>、<code>224.0.0.18</code>、<code>224.0.0.102</code> 同 <code>239.0.0.0/8</code> 各自代表乜？</summary><p>224.0.0.2 = All routers / HSRPv1；224.0.0.18 = VRRP；224.0.0.102 = HSRPv2（呢三個都屬於 224.0.0.0/24，限於本地 link，VRRP 用 TTL 255）；239.0.0.0/8 = 機構內部專用（administratively scoped）multicast。</p></details>
+
+<details class="q"><summary>Q10. ISP 派咗 <code>100.90.8.7</code> 俾客戶 router。佢係 RFC 1918 private address 嗎？可唔可以假定佢係公網 IP？</summary><p>兩樣都唔係。第二個 octet 90 落喺 64–127，屬於 <code>100.64.0.0/10</code> shared address space，常見於 CGNAT。</p></details>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
@@ -128,7 +130,7 @@ Multicast:  SRC 10.10.10.10   DST 239.0.0.1     one copy, many hosts</code></pre
 <li>Hosts：A 16,777,214；B 65,534；C 254；Networks：A 126；B 16,384；C 2,097,152</li>
 <li>Private（RFC 1918）：10/8（1 個 A）、172.16/12（16 個 B，172.16–31）、192.168/16（256 個 C）</li>
 <li>特別範圍：0/8 this network、100.64/10 CGNAT（RFC 6598）、127/8 loopback、169.254/16 APIPA（RFC 3927，DHCP 失敗、唔 route）、RFC 5737 文件段（192.0.2/24、198.51.100/24、203.0.113/24）</li>
-<li>Multicast：224.0.0.0/24 link-local（TTL=1 唔 route：.1 hosts、.2 routers/HSRPv1、.5/.6 OSPF、.18 VRRP、.102 HSRPv2）；239.0.0.0/8 內部專用</li>
+<li>Multicast：224.0.0.0/24 link-local（唔轉發，TTL 視乎 protocol：.1 hosts、.2 routers/HSRPv1、.5/.6 OSPF、.18 VRRP、.102 HSRPv2）；239.0.0.0/8 內部專用</li>
 <li>分配層級：IANA → 5 RIRs（ARIN/RIPE/APNIC/LACNIC/AFRINIC）→ ISP → 企業/用戶</li>
 <li>唔夠地址 → 短期 private + NAT，長期 IPv6；今日係 classless（CIDR）</li>
 </ul></div>

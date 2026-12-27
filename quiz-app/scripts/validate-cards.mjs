@@ -7,31 +7,13 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { contentId, norm } from "./dsai-common.mjs";
 
 const DATA = resolve(dirname(fileURLToPath(import.meta.url)), "..", "data", "cards.json");
 const cards = JSON.parse(readFileSync(DATA, "utf8"));
 
 const hard = []; // integrity errors -> non-zero exit
 const soft = []; // worth a look, not worth blocking
-
-// Keep in sync with scripts/build-cards.mjs. Duplicated rather than imported so this script
-// stays a standalone zero-dep check, the same way validate-questions.mjs duplicates SECTIONS.
-function fnv1a(str, basis) {
-  let h = basis >>> 0;
-  for (let i = 0; i < str.length; i++) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h >>> 0;
-}
-
-function cardId(course, unit, front) {
-  const key = `${course}::${unit}::${front}`;
-  return (
-    fnv1a(key, 0x811c9dc5).toString(16).padStart(8, "0") +
-    fnv1a(key, 0x7f4a7c15).toString(16).padStart(8, "0")
-  ).slice(0, 12);
-}
 
 if (!Array.isArray(cards) || cards.length === 0) {
   console.error("FAILED — data/cards.json is not a non-empty array. Run `npm run cards`.");
@@ -68,7 +50,7 @@ for (const c of cards) {
   // changes the front without rebuilding leaves an id pointing at text it no longer describes,
   // and the schedule silently belongs to the wrong card.
   if (typeof c.front === "string" && typeof c.course === "string" && typeof c.unit === "string") {
-    const expect = cardId(c.course, c.unit, c.front);
+    const expect = contentId(c.course, c.unit, norm(c.front));
     if (c.id !== expect)
       hard.push(`${where}: stale id — content hashes to ${expect}. Re-run \`npm run cards\`.`);
   }

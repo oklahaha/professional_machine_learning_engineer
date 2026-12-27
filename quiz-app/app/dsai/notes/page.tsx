@@ -10,13 +10,9 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <NotesIndex source={DSAI_NOTES}>
-      <p>
-        {DSAI_NOTES.notes.length} lectures, one page each: the concepts explained in Traditional Chinese with the
-        English terms kept, worked examples, a self-test and a one-page cheat sheet.
-      </p>
-      <p className="text-base leading-relaxed text-mist">
-        Exam markers are inferred from what the slides stress, repeat and work through — they are not
-        the lecturer&rsquo;s announced scope.
+      <p>DSAI · Worked examples and self-tests in Traditional Chinese with English technical terms.</p>
+      <p className="text-sm leading-relaxed text-mist">
+        Exam markers reflect the emphasis in the slides. Check the lecturer&rsquo;s guidance for exam scope.
       </p>
     </NotesIndex>
   );

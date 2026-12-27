@@ -21,9 +21,9 @@
   <ol>
     <li>2.4 GHz 三條唔重疊的 channel：<b>1、6、11</b></li>
     <li>CAPWAP：<b>UDP 5246（control）、5247（data）</b></li>
-    <li>Lightweight AP 接 <b>access</b> port；autonomous AP 同 WLC 接 <b>trunk</b></li>
+    <li>集中轉發的 AP 通常用 <b>access</b>；本地橋接多個 tagged VLAN 的 AP 或 WLC 用 <b>trunk</b></li>
     <li>WPA2 = <b>AES-CCMP</b>；WPA3 Personal 用 <b>SAE</b> 取代 PSK handshake</li>
-    <li>Personal = <b>pre-shared key</b>；Enterprise = <b>802.1X + RADIUS</b></li>
+    <li>Personal：<b>WPA2 用 PSK，WPA3 用 SAE</b>；Enterprise = <b>802.1X + RADIUS</b></li>
   </ol>
   <p><b>⏭️ v2.0 冇列出：</b>第 5 節（WLC GUI）。AP 接 switch 的 port 設定（第 4 節）仍然要識。</p>
 </div>
@@ -39,7 +39,7 @@
 <tr><th>模式</th><th>點運作</th></tr>
 <tr><td><b>Ad hoc</b>（IBSS，Independent Basic Service Set）</td><td>裝置<b>直接</b>互通，冇 AP</td></tr>
 <tr><td><b>Infrastructure</b></td><td>全部經 <b>AP</b>，AP 再接去有線 network</td></tr>
-<tr><td><b>Wi-Fi Direct</b></td><td>連住 AP 同時又可以點對點，例如 Miracast 投影、直接打印。唔係 ad hoc</td></tr>
+<tr><td><b>Wi-Fi Direct</b></td><td>唔靠既有 AP 都可以直接連線，例如投影、打印。由一部裝置做 Group Owner，唔係 IBSS。部分裝置可以同時連住原本 WLAN</td></tr>
 <tr><td><b>Wireless bridge</b></td><td>拉唔到線的兩座大廈，用無線連起</td></tr>
 <tr><td><b>Mesh</b></td><td>AP 一個 radio 服務用戶（2.4 GHz），另一個做 AP 之間的 backhaul（5 GHz）</td></tr>
 </table>
@@ -82,7 +82,7 @@
 <tr><th></th><th>Autonomous AP</th><th>Lightweight AP（On-prem WLC）</th><th>Cloud-managed AP（Cisco Meraki）</th></tr>
 <tr><td>設定喺</td><td>每個 AP 自己</td><td>本地 <b>WLC</b></td><td><b>雲端 Dashboard</b></td></tr>
 <tr><td>Traffic 路徑</td><td>AP 直接放落 switch 的 VLAN</td><td>經 <b>CAPWAP tunnel</b> 去 WLC，由 WLC 放落 VLAN</td><td>用戶 data 喺本地 switch 出去；management 連雲端</td></tr>
-<tr><td>Switch port 去 AP</td><td><b>Trunk</b>（所有 WLAN 的 VLAN）</td><td><b>Access</b>（AP management VLAN）</td><td><b>Trunk</b>（多 SSID 對本地 VLAN）或 access</td></tr>
+<tr><td>Switch port 去 AP</td><td><b>Trunk</b>（多個 tagged VLAN）或 access（單一 untagged VLAN）</td><td><b>Access</b>（AP management VLAN）</td><td><b>Trunk</b>（多 SSID 對本地 VLAN）或 access</td></tr>
 <tr><td>適合</td><td>細 office</td><td>大型 campus</td><td>多分行、零本地控制器維護</td></tr>
 </table>
 </div>
@@ -194,14 +194,14 @@ Switch(config-if)#<b>switchport trunk allowed vlan 10,11,21,22</b></code></pre>
 <li><b>DFS（Dynamic Frequency Selection）</b>：5 GHz 部分 UNII-2 / 2e channel 同雷達共用；AP 偵測到雷達訊號必須<b>強制切換 channel</b> 避讓</li>
 <li><b>TPC（Transmit Power Control）</b>：自動調控發射功率，減少 co-channel 干擾並符合 DFS 規範</li>
 <li><b>Channel Bonding 取捨</b>：頻寬越闊速度越快，但 (1) 可用唔重疊 channel <b>減半</b>（高密度環境易撞車）；(2) 頻寬每加一倍，<b>noise floor 上升 +3 dB</b>（SNR 跌 3 dB，距離變短）。<b>2.4 GHz 絕對唔好 bond</b></li>
-<li><b>6 GHz（Wi-Fi 6E）</b>：提供多達 <b>59 條 20 MHz 唔重疊 channel</b>，<b>強制使用 WPA3</b></li>
+<li><b>6 GHz（Wi-Fi 6E）</b>：提供多達 <b>59 條 20 MHz 唔重疊 channel</b>，可用數量視乎地區。認證網絡用 <b>WPA3</b>，免密碼的訪客網絡用 <b>Enhanced Open（OWE）</b>。兩者都要求 PMF，唔支援 WPA2 或傳統明文 Open</li>
 </ul>
 <table>
 <tr><th></th><th>2.4 GHz</th><th>5 GHz</th><th>6 GHz</th></tr>
 <tr><td>覆蓋</td><td><b>最遠</b>，穿牆最好</td><td>近啲</td><td>最近</td></tr>
 <tr><td>擠迫</td><td>好擠（微波爐、Bluetooth 都用）</td><td>較少干擾</td><td><b>最少</b></td></tr>
-<tr><td>唔重疊 channel（20 MHz）</td><td>3 條（1、6、11）</td><td>約 <b>25 條</b>（UNII）</td><td><b>59 條</b></td></tr>
-<tr><td>要求</td><td>乜裝置都得（唔好 bond）</td><td>部分 channel 要行 <b>DFS / TPC</b> 讓雷達</td><td>Wi-Fi 6E 或以上，<b>強制 WPA3</b></td></tr>
+<tr><td>唔重疊 channel（20 MHz）</td><td>3 條（1、6、11）</td><td>約 <b>25 條</b>（UNII）</td><td>最多 <b>59 條</b>（美國完整頻段）</td></tr>
+<tr><td>要求</td><td>乜裝置都得（唔好 bond）</td><td>部分 channel 要行 <b>DFS / TPC</b> 讓雷達</td><td>支援 6 GHz 的 AP 同 client，<b>WPA3 或 OWE，必須用 PMF</b></td></tr>
 </table>
 </div>
 <table>
@@ -259,7 +259,7 @@ Switch(config-if)#<b>switchport trunk allowed vlan 10,11,21,22</b></code></pre>
 </table>
 <table>
 <tr><th></th><th>Personal</th><th>Enterprise</th></tr>
-<tr><td>認證</td><td><b>PSK</b>，全部人同一個密碼</td><td><b>802.1X / EAP</b>，每人自己的帳戶</td></tr>
+<tr><td>認證</td><td>共享密碼，WPA2 用 <b>PSK</b>，WPA3 用 <b>SAE</b></td><td><b>802.1X / EAP</b>，按人或設備用帳戶或憑證認證</td></tr>
 <tr><td>Server</td><td>唔使</td><td><b>RADIUS</b>（AAA）</td></tr>
 <tr><td>適合</td><td>屋企、細 office</td><td>公司</td></tr>
 </table>
@@ -267,9 +267,9 @@ Switch(config-if)#<b>switchport trunk allowed vlan 10,11,21,22</b></code></pre>
 <p><b>SAE</b>（Simultaneous Authentication of Equals）令攻擊者捉到 handshake 之後，都唔可以離線慢慢試密碼。WPA3 亦防到 <b>KRACK</b> 攻擊。</p>
 <div class="box exam"><span class="label">⭐ 考試重點：WPA3 強化機制與 802.1X / EAP（Topic 1.5）</span>
 <ul>
-<li><b>PMF（Protected Management Frames / 802.11w）</b>：保護管理 frame，防止 <b>Deauthentication DoS 攻擊</b>；WPA2 可選，<b>WPA3 強制啟用</b></li>
+<li><b>PMF（Protected Management Frames / 802.11w）</b>：保護指定管理 frame，減少偽造 deauthentication 導致的斷線；WPA2 可選，<b>WPA3 強制啟用</b></li>
 <li><b>OWE（Enhanced Open）</b>：取代明文開放式 Wi-Fi，唔使密碼都自動加密每個 client 的連線</li>
-<li><b>WPA2/WPA3 Transition Mode</b>：同一個 SSID 同時兼容 WPA2-PSK 同 WPA3-SAE 裝置（PMF 設為 optional），方便過渡</li>
+<li><b>WPA2/WPA3 Transition Mode</b>：喺 2.4 / 5 GHz 用同一個 SSID 同時兼容 WPA2-PSK 同 WPA3-SAE 裝置（PMF 設為 optional），方便過渡</li>
 <li><b>WPA3-Enterprise 192-bit</b>：高保安環境套件，用 <b>GCMP-256</b>（AES-256）</li>
 <li><b>802.1X 三個角色</b>：<b>Supplicant</b>（Client 裝置）、<b>Authenticator</b>（把關的 AP / WLC / Switch）、<b>Authentication Server（AS）</b>（RADIUS，例如 Cisco ISE）</li>
 </ul>
@@ -298,6 +298,8 @@ Switch(config-if)#<b>switchport trunk allowed vlan 10,11,21,22</b></code></pre>
 <details class="q"><summary>Q11. 貨倉放滿金屬架，client 嘅 RSSI 好強（−50 dBm）但速度仍然好差。最可能係咩 RF 現象？</summary><p>Multipath：金屬不停反射，同一訊號分幾條路到。</p></details>
 <details class="q"><summary>Q12. AP 的 transmit power 由 14 dBm 加到 17 dBm，功率變咗幾多倍？</summary><p>兩倍（+3 dB）。</p></details>
 
+<details class="q"><summary>Q13. 同一個位置，RSSI 維持 −60 dBm，但 noise 由 −85 升到 −70 dBm。點解訊號格數冇變，下載反而慢咗？</summary><p>SNR = RSSI − noise，由 <b>25 dB</b> 跌到 <b>10 dB</b>。先比較受影響時段的 channel 使用率、干擾同重傳。單睇 RSSI 會漏咗噪音。</p></details>
+
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
 <li>BSS 一個 AP；BSSID = MAC；SSID = 名；ESS = 多 AP 同名；DS = 有線；Cell overlap 10–15%（voice 15–20%）；Hidden Node 用 RTS/CTS；802.11 frames = Management / Control / Data</li>
@@ -305,9 +307,9 @@ Switch(config-if)#<b>switchport trunk allowed vlan 10,11,21,22</b></code></pre>
 <li>三種架構：Autonomous（trunk）、Lightweight + WLC（access，FlexConnect local switching 用 trunk）、Cloud-managed（Meraki）；Catalyst 9800 支援 LACP（AireOS 用 mode on）</li>
 <li>CAPWAP UDP 5246 control、5247 data；Discovery 次序：primed/舊 WLC → static → DHCP 43 → DNS <code>CISCO-CAPWAP-CONTROLLER</code> → broadcast；Join 失敗查 DTLS/NTP、UDP 5246/5247、license、地區碼</li>
 <li>Split MAC：AP 加密 + beacon（FlexConnect local switching 亦做 802.11↔802.3）；WLC 認證 + roaming + RF；FlexConnect 分 Connected / Standalone + Local / Central Auth</li>
-<li>2.4 GHz：1 / 6 / 11（唔好 bond）；5 GHz：~25 條 UNII、DFS（避雷達）、TPC、bonding 每倍 +3 dB noise floor；6 GHz：59 條、強制 WPA3</li>
+<li>2.4 GHz：1 / 6 / 11（唔好 bond）；5 GHz：~25 條 UNII、DFS（避雷達）、TPC、bonding 每倍 +3 dB noise floor；6 GHz：最多 59 條、WPA3 或 OWE，PMF 必開</li>
 <li>a 5、b/g 2.4、n 兩個、ac 5、ax 兩個（6E 加 6）</li>
-<li>WEP（Open/Shared + RC4）、WPA TKIP、WPA2 AES-CCMP、WPA3 SAE + GCMP（Enterprise 192-bit 用 GCMP-256）、<b>PMF（802.11w）</b>防 deauth、<b>OWE</b>、Transition Mode</li>
+<li>WEP（Open/Shared + RC4）、WPA TKIP、WPA2 AES-CCMP、WPA3 Personal 用 SAE，資料可用 CCMP / GCMP（Enterprise 192-bit 用 GCMP-256）、<b>PMF（802.11w）</b>防 deauth、<b>OWE</b>、Transition Mode</li>
 <li>Personal PSK/SAE；Enterprise 802.1X（Supplicant / Authenticator / AS）+ RADIUS；EAP：<code>EAP-TLS</code>（雙向憑證）、<code>PEAP</code>、<code>EAP-TTLS</code>、<code>EAP-FAST</code>（PAC）</li>
 <li>RF：Attenuation、Absorption、Reflection、Multipath、Refraction、Diffraction、Scattering、Fresnel Zone（60%）；天線：Omni（dipole）vs Directional（patch/Yagi/dish）</li>
 <li>Co-channel = 同一條；adjacent = 重疊；+3 dB = ×2，+10 dB = ×10</li>

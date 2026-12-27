@@ -160,19 +160,25 @@ Extended IP access list 100
 <li>括號入面係 <b>match counter</b>，唔使加 <code>log</code> 都有，排錯好有用；測試前可用 <code>clear access-list counters</code> 歸零重新數</li>
 </ul>
 <h3>Named Extended ACL 完整例子</h3>
-<p>要求：允許 10.10.30.0/24 瀏覽 10.10.20.5 的 HTTP / HTTPS、做 DNS 查詢、收 ping 回覆，以及收外部回程 TCP traffic；其餘記錄後丟棄：</p>
-<pre class="plain"><code>R2(config)#<b>ip access-list extended SALES-WEB-IN</b>
-R2(config-ext-nacl)#<b>remark Allow Web, DNS, ping reply, return TCP</b>
-R2(config-ext-nacl)#<b>permit tcp 10.10.30.0 0.0.0.255 host 10.10.20.5 eq www</b>
-R2(config-ext-nacl)#<b>permit tcp 10.10.30.0 0.0.0.255 host 10.10.20.5 eq 443</b>
-R2(config-ext-nacl)#<b>permit udp 10.10.30.0 0.0.0.255 any eq domain</b>
-R2(config-ext-nacl)#<b>permit icmp any 10.10.30.0 0.0.0.255 echo-reply</b>
-R2(config-ext-nacl)#<b>permit tcp any 10.10.30.0 0.0.0.255 established</b>
-R2(config-ext-nacl)#<b>deny ip any any log</b>
-R2(config)#<b>interface G0/0</b>
-R2(config-if)#<b>ip access-group SALES-WEB-IN in</b>
+<p>要求：Sales 只可以用 HTTP / HTTPS 連 10.10.20.5、向 10.10.20.53 查 DNS、ping 10.10.20.5。其餘由 Sales 入嚟的 IPv4 流量記錄後丟棄。沿用上圖，以下係另一套獨立政策，取代 ACL 100。</p>
+<pre class="plain"><code><b>ip access-list extended SALES-WEB-IN</b>
+ <b>remark Sales requests entering Gi0/0</b>
+ <b>permit tcp 10.10.30.0 0.0.0.255 host 10.10.20.5 eq www</b>
+ <b>permit tcp 10.10.30.0 0.0.0.255 host 10.10.20.5 eq 443</b>
+ <b>permit udp 10.10.30.0 0.0.0.255 host 10.10.20.53 eq 53</b>
+ <b>permit tcp 10.10.30.0 0.0.0.255 host 10.10.20.53 eq 53</b>
+ <b>permit icmp 10.10.30.0 0.0.0.255 host 10.10.20.5 echo</b>
+ <b>deny ip any any log</b>
+ <b>exit</b>
+<b>interface G0/0</b>
+ <b>ip access-group SALES-WEB-IN in</b>
+<b>end</b>
 
-R2#<b>clear access-list counters SALES-WEB-IN</b></code></pre>
+R2#<b>show ip interface G0/0 | include access list</b>
+R2#<b>show ip access-lists SALES-WEB-IN</b></code></pre>
+<div class="box exam"><span class="label">⭐ 沿封包方向讀 ACE</span>
+<p>PC 的 TCP SYN 由 G0/0 <b>入</b>，目的 port 443，命中第二條 permit。Server 的 SYN-ACK 由 G0/1 入、G0/0 <b>出</b>，source port 443，唔經呢條 inbound ACL。Ping 亦一樣，呢度要配 <code>echo</code>。回程若另有 ACL，就要喺嗰度處理 <code>echo-reply</code>。</p>
+<p>由 Sales PC 測 HTTPS、DNS 同 ping，再測一項應被拒絕的服務。比較前後 counter，確認命中預期行。支援 <code>log-input</code> 的 IOS 仲可以記錄入口 interface 同來源 MAC（如適用），方便追查來源。大量 logging 會增加負荷。</p></div>
 
 <h2>7. 修改現有 ACL</h2>
 <p>ACE 自動編號 10、20、30…，留咗空位俾你插入：</p>
@@ -196,6 +202,8 @@ R1(config)#<b>ip access-list resequence 110 10 10</b></code></pre>
 <details class="q"><summary>Q7. G0/1 已經有 <code>ip access-group 100 in</code>。再打 <code>ip access-group 120 in</code> 會點？</summary><p>120 取代 100，同一方向只可以有一條。</p></details>
 <details class="q"><summary>Q8. 點樣喺 ACE 10 同 20 之間加一條？</summary><p><code>ip access-list extended &lt;名或號碼&gt;</code>，再打以 15 開頭的 ACE。</p></details>
 <details class="q"><summary>Q9. 邊個 keyword 匹配一段 port 範圍？邊個會將匹配記錄去 console 或 syslog？</summary><p><code>range</code>；<code>log</code>。</p></details>
+
+<details class="q"><summary>Q10. Sales PC 的 DNS 查詢有時成功，有時 capture 顯示 UDP 回覆被截短，再送 TCP SYN 去 53 就失敗。只准 <code>udp ... eq 53</code> 夠嗎？</summary><p>唔夠。核對同一來源到指定 DNS server 的 <code>tcp ... eq 53</code> 有冇喺 deny 之前，並睇重試時邊條 ACE 的 counter 增加。</p></details>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>

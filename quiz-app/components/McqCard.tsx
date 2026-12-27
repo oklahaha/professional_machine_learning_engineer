@@ -78,18 +78,17 @@ export default function McqCard({
   const ready = selected.length === correct.length;
   const remaining = correct.length - selected.length;
 
-  // Check answer and Try again each remove the button you pressed, which would drop keyboard
-  // focus to <body> and send the next Tab back to the top of the page. Hand it on instead: to the
-  // verdict once checked, to the options once cleared. Only after a press — never on load.
-  const handOff = useRef(false);
+  // Hand focus to the verdict for both Enter and Check Answer, but never on load or navigation.
+  const previous = useRef({ id: question.id, revealed });
   const verdictRef = useRef<HTMLSpanElement>(null);
   const optionsRef = useRef<HTMLUListElement>(null);
   useEffect(() => {
-    if (!handOff.current) return;
-    handOff.current = false;
+    const last = previous.current;
+    previous.current = { id: question.id, revealed };
+    if (last.id !== question.id || last.revealed === revealed || !document.hasFocus()) return;
     if (revealed) verdictRef.current?.focus();
     else optionsRef.current?.querySelector<HTMLButtonElement>("button")?.focus(); // cleared: the first is the tab stop
-  }, [revealed]);
+  }, [question.id, revealed]);
 
   return (
     <section
@@ -247,10 +246,7 @@ export default function McqCard({
             <button
               type="button"
               disabled={!ready}
-              onClick={() => {
-                handOff.current = true;
-                onCheck();
-              }}
+              onClick={onCheck}
               className="btn-cyber btn-primary px-6 py-3 text-base"
             >
               <span aria-hidden className="text-[13px]">▶</span>
@@ -292,16 +288,13 @@ export default function McqCard({
               className="btn-cyber btn-neon px-5 py-2.5 text-sm sm:ml-2"
             >
               Next <span aria-hidden>→</span>
-              <span className="hidden text-[12px] opacity-60 sm:inline">(Enter)</span>
+              <span className="hidden text-[12px] sm:inline">(Enter)</span>
             </button>
           )}
           {revealed && (
             <button
               type="button"
-              onClick={() => {
-                handOff.current = true;
-                onClear();
-              }}
+              onClick={onClear}
               className="btn-cyber btn-ghost px-4 py-2.5 text-sm"
             >
               Try Again

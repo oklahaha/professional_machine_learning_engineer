@@ -18,7 +18,7 @@ html[data-theme="claude-dark"] {
   --c-paperdim: 218 218 219;
   --c-signal: 204 120 92;
   --c-correct: 93 184 114;
-  --c-wrong: 198 69 69;
+  --c-wrong: 244 126 126;
   --c-amber: 232 165 90;
   --c-iris: 93 184 166;
   --c-plasma: 204 120 92;
@@ -48,7 +48,7 @@ html[data-theme="resend"] {
   --c-paperdim: 216 217 219;
   --c-signal: 59 158 255;
   --c-correct: 17 255 153;
-  --c-wrong: 255 32 71;
+  --c-wrong: 255 94 118;
   --c-amber: 255 197 61;
   --c-iris: 255 128 31;
   --c-plasma: 255 128 31;
@@ -113,6 +113,8 @@ summary,
   outline: 2px solid theme("colors.signal");
   outline-offset: 2px;
 }
+
+body:has(dialog[open]) { overflow: hidden; }
 
 /* thin console-style scrollbar */
 * {
@@ -223,9 +225,6 @@ summary,
     @apply font-semibold text-ink;
     isolation: isolate;
   }
-  html[data-theme="claude-dark"] .btn-primary:not(:disabled) {
-    color: #fff;
-  }
   .btn-primary::before {
     content: "";
     position: absolute;
@@ -238,7 +237,7 @@ summary,
     background: theme("colors.paper");
   }
   .btn-primary:hover:not(:disabled)::before {
-    filter: brightness(0.9);
+    filter: brightness(1.08);
   }
   .btn-primary:focus-visible {
     outline: 2px solid theme("colors.paper");
@@ -298,6 +297,30 @@ summary,
   .study-rail {
     @apply flex min-w-0 flex-col gap-3 md:grid md:grid-cols-2 lg:col-start-1 lg:row-start-1 lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto;
   }
+  .study-main > section {
+    overflow-wrap: anywhere;
+  }
+  .study-main > section .katex {
+    display: inline-block;
+    max-width: 100%;
+    /* Leave room for subscripts and accents without turning a short formula into a scroller. */
+    padding: 0.32em 0.2em;
+    margin-block: -0.32em;
+    overflow-x: auto;
+    vertical-align: middle;
+  }
+  .quiz-score {
+    @apply holo flex flex-wrap items-end justify-between gap-x-3 gap-y-1 rounded-lg px-4 py-3 sm:px-5 sm:py-4 md:col-span-2;
+  }
+  .question-map {
+    @apply relative -m-1 flex max-h-[40dvh] flex-wrap gap-1 overflow-y-auto p-1 lg:max-h-none lg:gap-[3px] lg:overflow-visible;
+  }
+  .question-map button {
+    @apply h-8 w-8 rounded text-xs font-medium tabular-nums lg:h-2 lg:w-2 lg:rounded-[2px] lg:transition-transform lg:hover:scale-150;
+  }
+  .question-map button[aria-current] {
+    @apply ring-2 ring-signal ring-offset-1 ring-offset-ink;
+  }
   .seg-sep {
     @apply mx-1 h-4 w-px shrink-0 bg-signal/20;
   }
@@ -325,6 +348,24 @@ summary,
     box-shadow: 0 0 0 3px rgba(var(--glow-cyan), 0.15);
     outline: none;
   }
+}
+
+@media (max-width: 639px) {
+  /* Keep iOS from zooming in when an input gets focus. */
+  input.field { font-size: 16px; }
+  .study-rail { gap: 0.5rem; }
+  .study-rail button[aria-expanded] { min-height: 1.5rem; }
+}
+@media (max-width: 374px) {
+  .seg-item { padding-inline: 0.5rem; }
+  .quiz-score { padding-inline: 0.65rem; column-gap: 0.375rem; }
+  .quiz-score .readout { font-size: 1.25rem; }
+  .quiz-score dd { font-size: 1rem; }
+  .quiz-score dl { column-gap: 0.5rem; }
+}
+
+@media (pointer: coarse) and (min-width: 1024px) {
+  .question-map button { height: 1.5rem; width: 1.5rem; }
 }
 
 input[type="search"]::-webkit-search-cancel-button {
@@ -471,6 +512,9 @@ html[data-theme="resend"] .notes-prose :not(pre) > code {
 .notes-prose .pre-wrap > pre {
   margin: 0;
 }
+.notes-prose .pre-wrap:has(.notes-copy-btn) > pre {
+  padding-top: 44px;
+}
 .notes-prose pre {
   margin: 1.4em 0;
   padding: 20px 24px;
@@ -524,13 +568,7 @@ html[data-theme="resend"] .notes-prose pre .tk-c { color: #888e90; font-style: n
   font-weight: 500;
   line-height: 1.4;
   color: theme("colors.mist");
-  opacity: 0.78;
-  transition: color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease, background-color 0.15s ease;
-}
-.notes-prose .pre-wrap:hover .notes-copy-btn,
-.notes-copy-btn:focus-visible,
-.notes-copy-btn[data-copied="true"] {
-  opacity: 1;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
 }
 .notes-copy-btn:hover {
   color: theme("colors.paper");

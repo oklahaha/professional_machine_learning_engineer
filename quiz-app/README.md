@@ -6,9 +6,9 @@ Four study sources in one app. The home page (`/`) lets you pick one:
   (`data/aif-questions.json`, extracted from `../AIF-C01/`).
 - **PMLE** (`/pmle`) — a multiple-choice quiz for the Google Professional Machine Learning Engineer
   exam. Source PDFs live in `../PMLE/`.
-- **DSAI** (`/dsai`) — an MSc in Data Science and Artificial Intelligence, from `../DSAI/`, with two
-  modes: **spaced-repetition flashcards** (`/dsai/flashcards`, from the `*.csv` files) and a
-  **multiple-choice quiz** (`/dsai/quiz`, from the `*.json` files).
+- **DSAI** (`/dsai`) — an MSc in Data Science and Artificial Intelligence, from `../DSAI/`, with
+  **spaced-repetition flashcards** (`/dsai/flashcards`, from the `*.csv` files), a
+  **multiple-choice quiz** (`/dsai/quiz`, from the `*.json` files) and **revision notes** (`/dsai/notes`).
 - **CCNA** (`/ccna`) — the Cisco CCNA 200-301 exam, version 2.0, from `../Cisco-CCNA-200-301/`:
   **flashcards** (`/ccna/flashcards`) and **revision notes** (`/ccna/notes`), on the DSAI screens.
 
@@ -21,6 +21,8 @@ A responsive (web + mobile) multiple-choice quiz app for preparing for the **Goo
 Machine Learning Engineer** certification exam. It reframes studying as *evaluating a model (you)*:
 practice one question at a time with instant correct/incorrect feedback and an explanation, a live
 **accuracy** readout, and a **coverage minimap** of the whole question bank that fills in as you go.
+On phones and tablets, open **Question map** to jump to a numbered question. PMLE, AIF and DSAI
+also support typing a question number in the navigation bar and pressing Enter.
 
 Every question is tagged with its section of the official exam guide, so the **exam sections** panel
 doubles as a scorecard and a filter: it shows your accuracy per section next to how much that section
@@ -44,9 +46,11 @@ into the app at build time, so there is no backend or database.
   live only in the image-based `试题答案评论` PDF, so they were recovered by OCR (poppler `pdftoppm`
   at 200 DPI → `tesseract`), which yields the **community-voted** correct answer per question. Each
   carries `source: "ExamTopics #N (community-voted answer)"` and a written explanation.
-- **74** more from the newest dump, `Professional Machine Learning Engineer 339题 答案修正版.pdf`. That
+- **74** more from `Professional Machine Learning Engineer 339题 答案修正版.pdf`. That
   PDF has a clean text layer (plain `pdftotext` reads it), and being the best source in the repo it was
-  also used to repair 33 of the defective records above.
+  also used to repair 33 of the defective records above. Q235 was subsequently repaired from the
+  matching Q72 without changing either question id.
+- **34** more from `Professional Machine Learning Engineer 375题 答案修正版.pdf` (see `REVIEW-375.md`).
 
 Each record is
 `{ id, question, options, answers, domain, explanation, needsReview, flags, source?, reviewNote? }`.
@@ -67,7 +71,7 @@ section compares to the section's real weight on the exam.
 
 ## DSAI flashcards (`/dsai/flashcards`)
 
-Anki-style spaced repetition over **407 cards** covering four MSc courses (COM6001, COM6002, COM6004,
+Anki-style spaced repetition over **1,813 cards** covering four MSc courses (COM6001, COM6002, COM6004,
 COM6005). Show the front, reveal the back, then grade yourself **Again / Hard / Good / Easy** — each
 button carries the interval it will actually schedule, because the label is the scheduler run four
 times rather than a separate estimate.
@@ -100,24 +104,27 @@ card's schedule — so `npm run cards` prints an id diff against the committed b
 ## DSAI quiz (`/dsai/quiz`)
 
 Multiple choice built from the `*.json` files in `../DSAI/` by `npm run mcq` →
-`data/dsai-questions.json` (211 questions). Each source file is an array of
+`data/dsai-questions.json` (853 questions). Each source file is an array of
 `{ question, options: [{ label, text, Explanation }], answers, hints, course, week }`; course and unit
 are taken from the **file name**, so a question files under the same course/unit as its deck's
 flashcards. Every option carries its own explanation, shown under the option once you check; the
-hint can be revealed before answering. Filter by course or individual lecture, sequential or
-shuffled order. Ids are content hashes, like the cards. Keyboard: **A–D / 1–4** pick, **Enter**
+hint can be revealed before answering. Filter by course or lecture. Questions and choices are shuffled. Ids are content hashes, like the cards. Keyboard: **A–D / 1–4** pick, **Enter**
 checks, **h** hint, **← →** move.
 
 ## CCNA (`/ccna`)
 
-**899 flashcards** and **38 pages of revision notes** — an exam guide and one page per course section —
+**999 flashcards** and **38 pages of revision notes** — an exam guide and one page per course section —
 filed under the five domains of the v2.0 exam (from 3 February 2027). Cards are scheduled exactly like the
 DSAI ones, with their own progress and daily limits. The 130 cards on topics v2.0 leaves out sit in a group
 of their own, off until you pick it.
 
+The notes index accepts an exact section (`Section 3` or `s03`), exam domain (`2.0`) or topic
+(`4.7`). Bookmark the filtered page or use Back after reading a note to return to the same results.
+
 - `npm run cards:ccna` builds `data/ccna-cards.json` and the pictures in `public/ccna-cards/` from the Anki
-  package (814 cards) and `../Cisco-CCNA-200-301/v2-cards.json` (85 cards written here for topics new in
-  v2.0). Ids do not depend on a card's section or domain, so a rebuild keeps review history.
+  package (814 cards) and `../Cisco-CCNA-200-301/v2-cards.json` (185 original cards). The extractor puts
+  corrections and context above the original answer on 56 imported cards. IDs survive a change of
+  section or domain. Keep authored prompts stable when correcting answers.
 - `npm run notes:ccna` builds `data/ccna-notes.json` from `../Cisco-CCNA-200-301/revision-notes/*.html`.
 
 The course's slides and Anki deck are not in the repo, and neither are the card pictures, which are slides
@@ -125,7 +132,8 @@ too. The built JSON is, so the app builds without them and shows a description i
 have the pictures there as well, copy `public/ccna-cards/` over, or run `npm run cards:ccna` next to the Anki
 package.
 
-There is no CCNA quiz yet.
+The [coverage review](REVIEW-CCNA.md) lists sources, gaps and examples. The exam guide ends with three
+troubleshooting cases. There is no CCNA quiz yet.
 
 ## Develop
 

@@ -39,7 +39,7 @@
       {
         "label": "B",
         "text": "It sorts the list in ascending alphabetical order based on the initial class letter.",
-        "Explanation": ""
+        "Explanation": "The key uses only the last three digits of each ID. Sorting those numbers in descending order gives `a005`, `b003`, then `a002`."
       },
       {
         "label": "C",

@@ -10,7 +10,13 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 /** `--dir <path>` overrides the default ../../DSAI (one level above quiz-app/). */
 export function sourceDir(argv = process.argv) {
   const at = argv.indexOf("--dir");
-  return at !== -1 && argv[at + 1] ? resolve(argv[at + 1]) : resolve(HERE, "..", "..", "DSAI");
+  if (at === -1) return resolve(HERE, "..", "..", "DSAI");
+  const path = argv[at + 1];
+  if (!path || path.startsWith("--")) {
+    console.error("FAILED — --dir requires a path argument");
+    process.exit(1);
+  }
+  return resolve(path);
 }
 
 export const dataPath = (name) => resolve(HERE, "..", "data", name);
@@ -49,4 +55,6 @@ export function contentId(course, unit, text) {
   return (a + b).slice(0, 12);
 }
 
-export const norm = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+// Preserve spaces in examples. Existing progress ids still use the original compact text.
+export const studyText = (s) => String(s ?? "").trim();
+export const norm = (s) => studyText(s).replace(/\s+/g, " ");

@@ -74,7 +74,7 @@ R1(config)#<b>ip host LinuxA 172.23.4.2</b></code></pre>
 <tr><td>用 IP 開到網站，用名唔得</td><td><b>A</b>，或者 <b>CNAME</b> 指去的名</td></tr>
 <tr><td>IPv4 用戶得，IPv6 用戶唔得</td><td><b>AAAA</b></td></tr>
 <tr><td>example.com 得，www.example.com 唔得</td><td>www 的 <b>CNAME</b> 或 A</td></tr>
-<tr><td>網站正常，但<b>收唔到 email</b></td><td><b>MX</b>（確認冇指去 CNAME），再查 mail server 自己的 A</td></tr>
+<tr><td>網站正常，但<b>收唔到 email</b></td><td><b>MX</b>（確認冇指去 CNAME），再查 mail server 自己的 A / AAAA</td></tr>
 <tr><td><b>寄出</b>的 email 被拒收</td><td><b>PTR</b> 同 <b>FCrDNS</b>：好多 mail server 會反查寄件 IP</td></tr>
 <tr><td>成個 domain 乜都查唔到</td><td><b>NS delegation / glue record</b> 有冇指錯；嗰部 name server 仲答唔答；domain 有冇過期</td></tr>
 <tr><td>內部同外部查同一個名攞到唔同 IP（或內網連去 public IP 失敗）</td><td><b>Split-horizon（Split）DNS</b>：同一 domain 分 internal / external 兩份 zone，檢查 client 有冇指啱內部 DNS server</td></tr>
@@ -99,7 +99,7 @@ $ <b>dig example.com AAAA +short</b>
 2001:db8:10::80
 $ <b>dig @8.8.8.8 www.example.com</b>              ! query a specific server
 $ <b>dig -x 203.0.113.10 +short</b>                ! reverse DNS (PTR)</code></pre>
-<p><b>Aliases</b> 即係 www 係 CNAME，真名係 web01。MX 的 preference <b>細的先用</b>。<b>Authoritative vs Non-authoritative answer</b>：見到 <code>Non-authoritative answer</code> <b>唔係錯誤</b>，只係代表答案來自 recursive DNS server 的 <b>cache</b>；直接問該 domain 的 authoritative name server 先會出 authoritative answer。排錯時用 <code>nslookup &lt;host&gt; 8.8.8.8</code> 或 <code>dig @8.8.8.8 &lt;host&gt;</code> 指定另一部 DNS server，就可以即刻判斷係本機/內部 DNS 出事定係公網 record 錯。</p>
+<p><b>Aliases</b> 即係 www 係 CNAME，真名係 web01。MX 的 preference <b>細的先用</b>。<b>Authoritative vs Non-authoritative answer</b>：見到 <code>Non-authoritative answer</code> <b>唔係錯誤</b>，代表回覆者唔係該 zone 的權威來源，可能用咗 cache，亦可能啱啱遞迴查到；直接問該 domain 的 authoritative name server 先會出 authoritative answer。排錯時用 <code>nslookup &lt;host&gt; 8.8.8.8</code> 或 <code>dig @8.8.8.8 &lt;host&gt;</code> 指定另一部 DNS server，比較結果。只用公開名稱測公用 resolver，內部名稱要用獲准的內部 DNS。Split DNS 本身可以有唔同答案。</p>
 <table>
 <tr><th>回覆 / 徵狀</th><th>意思</th></tr>
 <tr><td><b><code>NXDOMAIN</code></b>（Non-existent domain）</td><td>個名唔存在：打錯字、冇加 record，或問錯 zone</td></tr>
@@ -233,8 +233,10 @@ $ <b>dig -x 203.0.113.10 +short</b>                ! reverse DNS (PTR)</code></p
 <details class="q"><summary>Q6. 要令 router 識得用 DNS server 172.16.1.1 查名，打乜指令？</summary><p><code>ip name-server 172.16.1.1</code>（同確認 <code>ip domain-lookup</code> 冇被關）。</p></details>
 <details class="q"><summary>Q7. MAC address table 同 ARP cache 有咩分別？</summary><p>MAC table 喺 switch，記 MAC 對 port，用嚟喺 L2 轉發；ARP cache 喺 host 同 router，記 IP 對 MAC，用嚟砌 L2 header。</p></details>
 <details class="q"><summary>Q8. DNS server 送 reply 俾 Host A 時，點解唔使再 ARP？</summary><p>佢較早前回覆 Router A 的 ARP request 時，已經將 Router A 的 IP 同 MAC 記入 ARP cache，而 Router A 正正係佢的 default gateway。</p></details>
-<details class="q"><summary>Q9. 公司搬咗 mail server。網站正常，但外面寄嚟的 email 全部收唔到。查邊兩個 records？</summary><p>MX（仲指緊舊 server？），同埋 MX 指住嗰個名的 A record。</p></details>
+<details class="q"><summary>Q9. 公司搬咗 mail server。網站正常，但外面寄嚟的 email 全部收唔到。查邊兩個 records？</summary><p>MX（仲指緊舊 server？），同埋 MX 指住嗰個名的 A / AAAA record。</p></details>
 <details class="q"><summary>Q10. <code>nslookup intranet.corp.com</code> 顯示 Request timed out。係 record 錯，定係收唔到 server 回覆？</summary><p>收唔到回覆：server 的 IP 錯、route 有問題、server 停咗，或者 UDP 53 被擋。Record 唔存在的話，server 會答 Non-existent domain。</p></details>
+
+<details class="q"><summary>Q11. 同一部 PC 查短記錄正常，查較長回覆見 <code>UDP 53, TC=1</code>，之後連去 TCP 53 一直 timeout。應該查乜？</summary><p>TC 代表截短，resolver 嘗試用 TCP 再問。沿路查 DNS server 有冇接收 TCP 53、ACL 同 firewall 有冇容許連線同回程。淨係測 UDP 成功唔夠。</p></details>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>

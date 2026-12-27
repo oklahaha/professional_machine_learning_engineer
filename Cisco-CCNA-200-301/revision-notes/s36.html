@@ -183,6 +183,8 @@
 <details class="q"><summary>Q9. 一間 service provider 有兩個客戶都用 192.168.1.0/24。用咩技術喺同一部 router 分開？</summary><p>VRF（L3 獨立 routing table）。</p></details>
 <details class="q"><summary>Q10. Colo 同 IaaS 差喺邊？點解 Dedicated Server 唔算真 Private Cloud？</summary><p>Colo 只提供地方、電、冷氣、保安，server 係你買；IaaS 的硬件同 hypervisor 都係 provider 的，你只租 VM。Dedicated server 欠缺 NIST cloud 特徵（on-demand self-service、rapid elasticity、resource pooling）。</p></details>
 
+<details class="q"><summary>Q11. 兩個 app 要唔同版本的 library；另一對 app 要各自啟動 Windows 同 Linux kernel。應該點揀？</summary><p>前者可以用不同 container image 包好依賴，共用相容 host kernel。後者用兩部 VM，各自啟動 guest OS。即使 container engine 跑喺 VM 入面，該批普通 containers 仍然共用嗰部 VM 的 kernel。</p></details>
+
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記（Topic 1.2 必溫）</span><ul>
 <li><b>Hypervisor</b>：抽象硬件（vCPU/vRAM/vDisk/vNIC）、資源排程、隔離；支援 Snapshot、Cloning、<b>Live Migration（vMotion）</b>、HA、overcommitment、vCenter 中央管理</li>

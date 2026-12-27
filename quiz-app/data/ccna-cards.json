@@ -497,6 +497,16 @@
     "back": "Network Layer"
   },
   {
+    "id": "facdb13ac2f3",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "3_Host-to-Host_Communications",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::3_Host-to-Host_Communications::added for v2.0",
+    "deck": "Section 3",
+    "front": "When a host sends HTTP over TCP and Ethernet, name the units from Layer 4 down to Layer 1.",
+    "back": "TCP segment → IP packet → Ethernet frame → bits. A router removes the incoming frame and builds a new one for the next link."
+  },
+  {
     "id": "1647531097524-0",
     "course": "2.0 Switching and Network Access",
     "unit": "4_The_IOS_Operating_System",
@@ -695,6 +705,16 @@
     "deck": "Section 4",
     "front": "The 'show' command that displays the entire running configuration on the router.",
     "back": "`show running-config`\nor\n`show run`"
+  },
+  {
+    "id": "ca05d933579f",
+    "course": "2.0 Switching and Network Access",
+    "unit": "4_The_IOS_Operating_System",
+    "topic": "added for v2.0",
+    "tag": "2.0 Switching and Network Access::4_The_IOS_Operating_System::added for v2.0",
+    "deck": "Section 4",
+    "front": "You are at `SW1(config-if)#`. How can you check all interface IPs and line states without leaving configuration mode?",
+    "back": "`do show ip interface brief`. Compare Status (physical or administrative state) with Protocol (line protocol)."
   },
   {
     "id": "1648586409599-0",
@@ -922,6 +942,26 @@
         }
       ]
     }
+  },
+  {
+    "id": "a7f5cd4f5dbf",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "5_The_Transport_Layer",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::5_The_Transport_Layer::added for v2.0",
+    "deck": "Section 5",
+    "front": "A TCP segment starts at sequence 4000 and carries 600 data bytes. With no gaps, SYN or FIN, what ACK should follow?",
+    "back": "4600. The ACK names the next byte expected, so the receiver has all bytes through 4599."
+  },
+  {
+    "id": "7ca48a3091d1",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "5_The_Transport_Layer",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::5_The_Transport_Layer::added for v2.0",
+    "deck": "Section 5",
+    "front": "Two laptops use TCP source port 51000 to reach the same web server on port 443. What distinguishes the flows before NAT?",
+    "back": "Their source IPs. A flow is identified by the protocol, both IP addresses and both port numbers."
   },
   {
     "id": "1648589881003-0",
@@ -1352,7 +1392,17 @@
     "tag": "1.0 Network Infrastructure and Connectivity::6_The_Network_Layer",
     "deck": "Section 6",
     "front": "All \"0\"s in the host portion designates the […] address which is not allowed to be allocated to a host.",
-    "back": "network"
+    "back": "CCNA: This is the network address on an ordinary IPv4 LAN. Both addresses on an RFC 3021 /31 point-to-point link are usable.\n\nOriginal deck: network"
+  },
+  {
+    "id": "f318cf3c5196",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "6_The_Network_Layer",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::6_The_Network_Layer::added for v2.0",
+    "deck": "Section 6",
+    "front": "An IPv4 packet reaches a router with TTL 1 and still needs another hop. What happens?",
+    "back": "The router discards it and normally returns ICMP Time Exceeded. Traceroute relies on this behaviour."
   },
   {
     "id": "1648591834197-0",
@@ -1555,6 +1605,26 @@
     "back": "224.0.0.0\n239.255.255.255"
   },
   {
+    "id": "8f38d7d45223",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "7_IP_Address_Classes",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::7_IP_Address_Classes::added for v2.0",
+    "deck": "Section 7",
+    "front": "Is every IPv4 address outside RFC 1918 usable as a public host address? Give an example.",
+    "back": "No. For example, `169.254.0.0/16` is IPv4 link-local and `100.64.0.0/10` is shared address space for providers."
+  },
+  {
+    "id": "522d417664c6",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "7_IP_Address_Classes",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::7_IP_Address_Classes::added for v2.0",
+    "deck": "Section 7",
+    "front": "A capture shows VRRP advertisements to 224.0.0.18 with TTL 255. Can routers forward them off this link?",
+    "back": "No. 224.0.0.0/24 is link-local control multicast. VRRP requires TTL 255 on receipt. The scope is not determined by TTL alone."
+  },
+  {
     "id": "1648638445219-0",
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "8_Subnetting",
@@ -1592,7 +1662,7 @@
     "tag": "1.0 Network Infrastructure and Connectivity::8_Subnetting",
     "deck": "Section 8",
     "front": "To calculate the number of available hosts, the formula is […].",
-    "back": "(2^host bits) - 2"
+    "back": "CCNA: Use this formula for ordinary IPv4 LANs. A /31 point-to-point link has two endpoints and a /32 names one address.\n\nOriginal deck: (2^host bits) - 2"
   },
   {
     "id": "1648709617861-0",
@@ -1764,7 +1834,7 @@
     "tag": "1.0 Network Infrastructure and Connectivity::8_Subnetting",
     "deck": "Section 8",
     "front": "How many subnets like 172.205.7.0/25 are available on the corresponding network?",
-    "back": "512"
+    "back": "CCNA: 512 assumes the parent is 172.205.0.0/16. Subtract the parent length from 25 to find the borrowed bits. CIDR alone does not specify that parent.\n\nOriginal deck: 512"
   },
   {
     "id": "1648712572746-0",
@@ -2445,7 +2515,7 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "8_Subnetting",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::8_Subnetting",
+    "tag": "1.0 Network Infrastructure and Connectivity::8_Subnetting::added for v2.0",
     "deck": "Section 8",
     "front": "A PC is set to 10.1.1.200/25 with default gateway 10.1.1.1. Why can it not reach other subnets?",
     "back": "The gateway is outside the PC's own subnet, 10.1.1.128/25"
@@ -2455,20 +2525,60 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "8_Subnetting",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::8_Subnetting",
+    "tag": "1.0 Network Infrastructure and Connectivity::8_Subnetting::added for v2.0",
     "deck": "Section 8",
     "front": "A router refuses a new interface address with \"% 10.1.1.0 overlaps with GigabitEthernet0/0\". What is wrong?",
-    "back": "The subnet overlaps one that is already on another interface. Every interface needs its own subnet"
+    "back": "The new subnet overlaps one already on another routed interface in the same routing table. Check both masks and assign non-overlapping LAN prefixes."
   },
   {
     "id": "6a643948dbfc",
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "8_Subnetting",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::8_Subnetting",
+    "tag": "1.0 Network Infrastructure and Connectivity::8_Subnetting::added for v2.0",
     "deck": "Section 8",
     "front": "Is 172.32.5.1 a private address?",
     "back": "No. The private range is 172.16.0.0 to 172.31.255.255"
+  },
+  {
+    "id": "9e9d00085fbf",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "8_Subnetting",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::8_Subnetting::added for v2.0",
+    "deck": "Section 8",
+    "front": "Allocate the first aligned subnets in 10.20.4.0/24 for 100, 50 and 25 usable addresses. What is left?",
+    "back": "`10.20.4.0/25`, `10.20.4.128/26`, `10.20.4.192/27`. The free block is `10.20.4.224/27` (.224–.255)."
+  },
+  {
+    "id": "781cc95cf048",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "8_Subnetting",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::8_Subnetting::added for v2.0",
+    "deck": "Section 8",
+    "front": "What are the network, broadcast and usable range for 172.20.77.9/20?",
+    "back": "The third-octet block size is 16. Network 172.20.64.0, broadcast 172.20.79.255, hosts 172.20.64.1–172.20.79.254."
+  },
+  {
+    "id": "f949b07098e2",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "8_Subnetting",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::8_Subnetting::added for v2.0",
+    "deck": "Section 8",
+    "front": "A host at 10.1.1.50 should use /25 but has /24. How will it try to reach 10.1.1.180 on the other LAN?",
+    "back": "It treats .180 as local and ARPs for .180 instead of the gateway. Correct the mask. Proxy ARP could hide the mistake."
+  },
+  {
+    "id": "412027300d39",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "8_Subnetting",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::8_Subnetting::added for v2.0",
+    "deck": "Section 8",
+    "front": "Which endpoints can use 192.0.2.8/31 on an RFC 3021 point-to-point link?",
+    "back": "Both 192.0.2.8 and 192.0.2.9. The usual subtraction of two addresses does not apply on this link."
   },
   {
     "id": "1648718786605-0",
@@ -2478,7 +2588,7 @@
     "tag": "1.0 Network Infrastructure and Connectivity::9_Ethernet",
     "deck": "Section 9",
     "front": "[…] are encoded and decoded into bits at Layer 2.",
-    "back": "Frames"
+    "back": "CCNA: Layer 2 groups bits into frames. Layer 1 encodes bits as physical signals on the medium.\n\nOriginal deck: Frames"
   },
   {
     "id": "1648718786605-1",
@@ -2488,7 +2598,7 @@
     "tag": "1.0 Network Infrastructure and Connectivity::9_Ethernet",
     "deck": "Section 9",
     "front": "Frames are encoded and decoded into […] at Layer 2.",
-    "back": "bits"
+    "back": "CCNA: Layer 2 groups bits into frames. Layer 1 encodes bits as physical signals on the medium.\n\nOriginal deck: bits"
   },
   {
     "id": "1648718823402-0",
@@ -2518,7 +2628,7 @@
     "tag": "1.0 Network Infrastructure and Connectivity::9_Ethernet",
     "deck": "Section 9",
     "front": "The first 24 bits of the MAC address is the […] which uniquely identifies the manufacturer of the Ethernet port.",
-    "back": "OUI (Organizationally Unique Identifier)"
+    "back": "CCNA: This 24-bit OUI rule describes a traditional globally assigned MAC with a 24-bit vendor prefix. Locally assigned addresses need not identify a vendor.\n\nOriginal deck: OUI (Organizationally Unique Identifier)"
   },
   {
     "id": "1648719027376-0",
@@ -2698,6 +2808,16 @@
     }
   },
   {
+    "id": "c7d3098b7946",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "9_Ethernet",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::9_Ethernet::added for v2.0",
+    "deck": "Section 9",
+    "front": "A frame arrives with a bad Ethernet FCS on a store-and-forward switch. What happens, and which counters help confirm it?",
+    "back": "The switch discards the frame. Check for increasing CRC and input errors on the receiving port. A bad FCS alone does not identify the cause."
+  },
+  {
     "id": "1648761327715-0",
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "10_Ethernet_Connection_Media",
@@ -2765,7 +2885,7 @@
     "tag": "1.0 Network Infrastructure and Connectivity::10_Ethernet_Connection_Media",
     "deck": "Section 10",
     "front": "These Ethernet cables are used to connect devices of different types together, such as a PC or router to a switch or hub.",
-    "back": "Straight-through cables"
+    "back": "CCNA: On legacy 10/100 Ethernet without auto-MDI-X, a straight-through cable connects MDI to MDI-X. A PC and a router are both normally MDI.\n\nOriginal deck: Straight-through cables"
   },
   {
     "id": "1648761861669-0",
@@ -2845,7 +2965,7 @@
     "tag": "1.0 Network Infrastructure and Connectivity::10_Ethernet_Connection_Media",
     "deck": "Section 10",
     "front": "What's the maximum length of UTP cables?",
-    "back": "100 meters"
+    "back": "CCNA: 100 m is the usual 1000BASE-T channel limit, including patch leads. Reach depends on the Ethernet standard and cable category.\n\nOriginal deck: 100 meters"
   },
   {
     "id": "1648765104193-0",
@@ -2922,7 +3042,7 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "10_Ethernet_Connection_Media",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::10_Ethernet_Connection_Media",
+    "tag": "1.0 Network Infrastructure and Connectivity::10_Ethernet_Connection_Media::added for v2.0",
     "deck": "Section 10",
     "front": "In what unit does a switch show the light level a fibre transceiver sends (Tx) and receives (Rx)?",
     "back": "dBm"
@@ -2932,20 +3052,50 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "10_Ethernet_Connection_Media",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::10_Ethernet_Connection_Media",
+    "tag": "1.0 Network Infrastructure and Connectivity::10_Ethernet_Connection_Media::added for v2.0",
     "deck": "Section 10",
     "front": "A fibre link is down. Tx power is normal on both switches, but Rx power on one side is below the low alarm. Where is the fault?",
-    "back": "In the fibre between them: dirty, bent or broken, or too long for the transceiver"
+    "back": "Start with the path from the far Tx to the low Rx. Check the connectors, fibre loss, optics and receiver. Power readings alone cannot locate the fault."
   },
   {
     "id": "d2a4ba361c78",
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "10_Ethernet_Connection_Media",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::10_Ethernet_Connection_Media",
+    "tag": "1.0 Network Infrastructure and Connectivity::10_Ethernet_Connection_Media::added for v2.0",
     "deck": "Section 10",
     "front": "How much power can a switch port supply under 802.3af, 802.3at and 802.3bt?",
     "back": "802.3af (PoE): 15.4 W\n802.3at (PoE+): 30 W\n802.3bt: 60 W (Type 3) or 90 W (Type 4)"
+  },
+  {
+    "id": "a2dc8956a47b",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "10_Ethernet_Connection_Media",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::10_Ethernet_Connection_Media::added for v2.0",
+    "deck": "Section 10",
+    "front": "A copper link works at 100 Mb/s but fails at 1 Gb/s. The tester reports an open pair on pins 4 and 5. Why does this fit?",
+    "back": "100BASE-TX uses 1–2 and 3–6. 1000BASE-T needs all four pairs, including 4–5 and 7–8. Check both terminations."
+  },
+  {
+    "id": "b1e084a98e56",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "10_Ethernet_Connection_Media",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::10_Ethernet_Connection_Media::added for v2.0",
+    "deck": "Section 10",
+    "front": "A 90 m copper run must support 10GBASE-T. Would you specify Cat 6 or Cat 6A?",
+    "back": "Cat 6A supports a 100 m channel. Cat 6 has a shorter, installation-dependent reach at 10 Gb/s."
+  },
+  {
+    "id": "860e8627008f",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "10_Ethernet_Connection_Media",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::10_Ethernet_Connection_Media::added for v2.0",
+    "deck": "Section 10",
+    "front": "An optic allows Rx from −18 to −3 dBm. Is −1 dBm good because it is stronger?",
+    "back": "No. It exceeds the receiver maximum by 2 dB. Check the optic pair and link budget for overload."
   },
   {
     "id": "1648763393700-0",
@@ -3195,7 +3345,7 @@
     "tag": "1.0 Network Infrastructure and Connectivity::11_Cisco_Device_Functions",
     "deck": "Section 11",
     "front": "Whenever a switch receives a frame for the […] address or an unknown unicast address, it will be flooded out all ports apart from the one it was received on.",
-    "back": "broadcast"
+    "back": "CCNA: Flooding stays within the frame's VLAN and uses only eligible forwarding ports other than the ingress port.\n\nOriginal deck: broadcast"
   },
   {
     "id": "1648769883509-1",
@@ -3205,7 +3355,17 @@
     "tag": "1.0 Network Infrastructure and Connectivity::11_Cisco_Device_Functions",
     "deck": "Section 11",
     "front": "Whenever a switch receives a frame for the broadcast address or an unknown […] address, it will be flooded out all ports apart from the one it was received on.",
-    "back": "unicast"
+    "back": "CCNA: Flooding stays within the frame's VLAN and uses only eligible forwarding ports other than the ingress port.\n\nOriginal deck: unicast"
+  },
+  {
+    "id": "181e650486c5",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "11_Cisco_Device_Functions",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::11_Cisco_Device_Functions::added for v2.0",
+    "deck": "Section 11",
+    "front": "A switch learns a MAC in VLAN 10. An unknown unicast to that MAC arrives in VLAN 20. Where does it go by default?",
+    "back": "It floods only through other forwarding ports carrying VLAN 20. Lookup uses the VLAN as well as the MAC address."
   },
   {
     "id": "1648769998534-0",
@@ -3295,7 +3455,7 @@
     "tag": "1.0 Network Infrastructure and Connectivity::12_The_Life_of_a_Packet",
     "deck": "Section 12",
     "front": "You are tasked to create a primary domain named 'flackbox.com'. What command will you enter?",
-    "back": "`ip domain-name flackbox.com`"
+    "back": "CCNA: This sets the device's default DNS suffix. It does not create a public DNS zone or register a domain.\n\nOriginal deck: `ip domain-name flackbox.com`"
   },
   {
     "id": "1648838997695-0",
@@ -3634,7 +3794,7 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "12_The_Life_of_a_Packet",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::12_The_Life_of_a_Packet",
+    "tag": "1.0 Network Infrastructure and Connectivity::12_The_Life_of_a_Packet::added for v2.0",
     "deck": "Section 12",
     "front": "Which DNS record maps a name to an IPv6 address?",
     "back": "AAAA"
@@ -3644,7 +3804,7 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "12_The_Life_of_a_Packet",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::12_The_Life_of_a_Packet",
+    "tag": "1.0 Network Infrastructure and Connectivity::12_The_Life_of_a_Packet::added for v2.0",
     "deck": "Section 12",
     "front": "Which DNS record makes one name an alias of another name?",
     "back": "CNAME"
@@ -3654,17 +3814,17 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "12_The_Life_of_a_Packet",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::12_The_Life_of_a_Packet",
+    "tag": "1.0 Network Infrastructure and Connectivity::12_The_Life_of_a_Packet::added for v2.0",
     "deck": "Section 12",
     "front": "A company's website opens, but mail sent to its domain does not arrive. Which DNS record do you check first?",
-    "back": "MX, then the A record of the mail server it names"
+    "back": "Check MX and then the A or AAAA records of the target mail server. A working web address does not verify mail delivery."
   },
   {
     "id": "16d808530c81",
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "12_The_Life_of_a_Packet",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::12_The_Life_of_a_Packet",
+    "tag": "1.0 Network Infrastructure and Connectivity::12_The_Life_of_a_Packet::added for v2.0",
     "deck": "Section 12",
     "front": "Which DNS record maps an IP address back to a name?",
     "back": "PTR"
@@ -3674,7 +3834,7 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "12_The_Life_of_a_Packet",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::12_The_Life_of_a_Packet",
+    "tag": "1.0 Network Infrastructure and Connectivity::12_The_Life_of_a_Packet::added for v2.0",
     "deck": "Section 12",
     "front": "Which DNS record names the servers that are responsible for a domain?",
     "back": "NS"
@@ -3684,10 +3844,50 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "12_The_Life_of_a_Packet",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::12_The_Life_of_a_Packet",
+    "tag": "1.0 Network Infrastructure and Connectivity::12_The_Life_of_a_Packet::added for v2.0",
     "deck": "Section 12",
     "front": "What command looks up the mail servers of example.com on a Windows PC?",
     "back": "`nslookup -type=mx example.com`"
+  },
+  {
+    "id": "80350e2f337b",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "12_The_Life_of_a_Packet",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::12_The_Life_of_a_Packet::added for v2.0",
+    "deck": "Section 12",
+    "front": "A PC sends a packet to a remote server via its default router. Which destination addresses go in the first Ethernet frame and IP packet?",
+    "back": "Ethernet uses the gateway MAC. IP uses the remote server IP. Each routed Ethernet hop builds a fresh frame."
+  },
+  {
+    "id": "e7812aa26bd6",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "12_The_Life_of_a_Packet",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::12_The_Life_of_a_Packet::added for v2.0",
+    "deck": "Section 12",
+    "front": "A DNS reply over UDP has the TC bit set. The retry times out. Which transport should you check?",
+    "back": "TCP port 53. TC means truncated, so the resolver can retry over TCP. Allowing only UDP 53 can break larger answers."
+  },
+  {
+    "id": "1c1b1304dc93",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "12_The_Life_of_a_Packet",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::12_The_Life_of_a_Packet::added for v2.0",
+    "deck": "Section 12",
+    "front": "A resolver returns NOERROR with no AAAA answer, but an A query works. Does the name exist, and how does NXDOMAIN differ?",
+    "back": "The name exists but has no IPv6 address in this example (NODATA). NXDOMAIN means the queried name does not exist."
+  },
+  {
+    "id": "9d3070e9cd6d",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "12_The_Life_of_a_Packet",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::12_The_Life_of_a_Packet::added for v2.0",
+    "deck": "Section 12",
+    "front": "Two MX records have preferences 10 and 30. Which host is tried first, and what must that target resolve to?",
+    "back": "Lower wins, so try 10 first. Its target should have A or AAAA records directly, without a CNAME."
   },
   {
     "id": "1648845177552-0",
@@ -4087,7 +4287,7 @@
     "tag": "1.0 Network Infrastructure and Connectivity::13_Troubleshooting_Methodology",
     "deck": "Section 13",
     "front": "This command does a ping, hop by hop, from the source to the destination, and it will often indicate which router along the path has got the problem.",
-    "back": "Traceroute"
+    "back": "CCNA: Traceroute sends probes with increasing TTLs. Classic IOS uses UDP probes and learns hops from ICMP replies. Windows tracert normally sends ICMP Echo.\n\nOriginal deck: Traceroute"
   },
   {
     "id": "1648845758175-0",
@@ -4127,7 +4327,7 @@
     "tag": "1.0 Network Infrastructure and Connectivity::13_Troubleshooting_Methodology",
     "deck": "Section 13",
     "front": "The traceroute command sends the ping with increasing […] values.",
-    "back": "Time To Live (TTL)"
+    "back": "CCNA: The field is TTL. Cisco IOS typically sends UDP probes here, even though the question calls them pings.\n\nOriginal deck: Time To Live (TTL)"
   },
   {
     "id": "1648848423337-0",
@@ -4174,7 +4374,7 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "13_Troubleshooting_Methodology",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::13_Troubleshooting_Methodology",
+    "tag": "1.0 Network Infrastructure and Connectivity::13_Troubleshooting_Methodology::added for v2.0",
     "deck": "Section 13",
     "front": "Which commands show the IP address and the default route on a Linux host?",
     "back": "`ip addr` and `ip route`"
@@ -4184,7 +4384,7 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "13_Troubleshooting_Methodology",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::13_Troubleshooting_Methodology",
+    "tag": "1.0 Network Infrastructure and Connectivity::13_Troubleshooting_Methodology::added for v2.0",
     "deck": "Section 13",
     "front": "What command shows the default gateway on macOS?",
     "back": "`netstat -rn`"
@@ -4194,7 +4394,7 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "13_Troubleshooting_Methodology",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::13_Troubleshooting_Methodology",
+    "tag": "1.0 Network Infrastructure and Connectivity::13_Troubleshooting_Methodology::added for v2.0",
     "deck": "Section 13",
     "front": "What Windows command shows the connected SSID, its signal, channel and security type?",
     "back": "`netsh wlan show interfaces`"
@@ -4204,7 +4404,7 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "13_Troubleshooting_Methodology",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::13_Troubleshooting_Methodology",
+    "tag": "1.0 Network Infrastructure and Connectivity::13_Troubleshooting_Methodology::added for v2.0",
     "deck": "Section 13",
     "front": "A PC can ping 8.8.8.8 but cannot open any website by name. What do you check?",
     "back": "DNS: which server the PC uses, and whether `nslookup` gets an answer"
@@ -4214,10 +4414,40 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "13_Troubleshooting_Methodology",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::13_Troubleshooting_Methodology",
+    "tag": "1.0 Network Infrastructure and Connectivity::13_Troubleshooting_Methodology::added for v2.0",
     "deck": "Section 13",
     "front": "A laptop sees the company SSID but keeps asking for the password. Name two likely causes.",
     "back": "A wrong pre-shared key, or a security type (WPA2, WPA3) that the laptop and the WLAN do not share"
+  },
+  {
+    "id": "5fec59a1662f",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "13_Troubleshooting_Methodology",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::13_Troubleshooting_Methodology::added for v2.0",
+    "deck": "Section 13",
+    "front": "A Windows PC has 169.254.80.5/16 and no gateway after joining Wi-Fi. Which check comes before changing DNS?",
+    "back": "Use `ipconfig /all` to check DHCP, then trace the lease exchange and client VLAN. A link-local address gives no routed path by itself."
+  },
+  {
+    "id": "43301046b59f",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "13_Troubleshooting_Methodology",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::13_Troubleshooting_Methodology::added for v2.0",
+    "deck": "Section 13",
+    "front": "On Linux using systemd-resolved, /etc/resolv.conf lists 127.0.0.53. How do you find the upstream DNS servers?",
+    "back": "`resolvectl status`. The loopback address is a local stub. Check the servers for the active link, including any VPN."
+  },
+  {
+    "id": "d78000c51b2e",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "13_Troubleshooting_Methodology",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::13_Troubleshooting_Methodology::added for v2.0",
+    "deck": "Section 13",
+    "front": "On a Mac, two APs advertise the same SSID. How can you identify the serving radio and compare the signal after moving?",
+    "back": "Option-click the Wi-Fi menu and compare BSSID, channel, RSSI and noise. The SSID can stay the same across a roam."
   },
   {
     "id": "1648848821516-0",
@@ -4417,7 +4647,7 @@
     "tag": "2.0 Switching and Network Access::14_Router_and_Switch_Basics",
     "deck": "Section 14",
     "front": "This \"show interfaces brief\" command output indicates a Layer 2 issue or a speed mismatch on serial interfaces.",
-    "back": "up/down\nNote: On Ethernet interfaces, a speed mismatch would lead to a \"down/down\" status."
+    "back": "CCNA: Use `show ip interface brief`. Up/down means physical up, line protocol down. Check the link layer and, on serial links, encapsulation and clocking.\n\nOriginal deck: up/down\nNote: On Ethernet interfaces, a speed mismatch would lead to a \"down/down\" status."
   },
   {
     "id": "1710545180085-0",
@@ -4434,7 +4664,7 @@
     "course": "2.0 Switching and Network Access",
     "unit": "14_Router_and_Switch_Basics",
     "topic": "added for v2.0",
-    "tag": "2.0 Switching and Network Access::14_Router_and_Switch_Basics",
+    "tag": "2.0 Switching and Network Access::14_Router_and_Switch_Basics::added for v2.0",
     "deck": "Section 14",
     "front": "What command shows the IP address and software version of each CDP neighbour?",
     "back": "`show cdp neighbors detail`"
@@ -4444,7 +4674,7 @@
     "course": "2.0 Switching and Network Access",
     "unit": "14_Router_and_Switch_Basics",
     "topic": "added for v2.0",
-    "tag": "2.0 Switching and Network Access::14_Router_and_Switch_Basics",
+    "tag": "2.0 Switching and Network Access::14_Router_and_Switch_Basics::added for v2.0",
     "deck": "Section 14",
     "front": "What command turns on LLDP for the whole switch?\n```\nSwitch(config)# ?\n```",
     "back": "`lldp run`"
@@ -4454,10 +4684,40 @@
     "course": "2.0 Switching and Network Access",
     "unit": "14_Router_and_Switch_Basics",
     "topic": "added for v2.0",
-    "tag": "2.0 Switching and Network Access::14_Router_and_Switch_Basics",
+    "tag": "2.0 Switching and Network Access::14_Router_and_Switch_Basics::added for v2.0",
     "deck": "Section 14",
     "front": "In `show cdp neighbors`, which column is your own port and which is the neighbour's?",
     "back": "Local Intrfce is yours. Port ID is the neighbour's"
+  },
+  {
+    "id": "a396a410dfc2",
+    "course": "2.0 Switching and Network Access",
+    "unit": "14_Router_and_Switch_Basics",
+    "topic": "added for v2.0",
+    "tag": "2.0 Switching and Network Access::14_Router_and_Switch_Basics::added for v2.0",
+    "deck": "Section 14",
+    "front": "One end reports late collisions, the other rising CRC errors on a slow 100 Mb/s link. What do you compare?",
+    "back": "Compare actual speed and duplex at both ends. Suspect a half/full mismatch. Use auto on both if supported and recheck the counters under load."
+  },
+  {
+    "id": "4803557e67dd",
+    "course": "2.0 Switching and Network Access",
+    "unit": "14_Router_and_Switch_Basics",
+    "topic": "added for v2.0",
+    "tag": "2.0 Switching and Network Access::14_Router_and_Switch_Basics::added for v2.0",
+    "deck": "Section 14",
+    "front": "A diagram says SW1 Gi1/0/8 connects to SW2 Gi1/0/24. On SW1, LLDP shows local Gi1/0/8, system SW2, port ID Gi1/0/23. What do you verify?",
+    "back": "Check the reverse entry on SW2 Gi1/0/23 and the patching. If confirmed, correct the remote port on the diagram. LLDP describes a direct neighbour."
+  },
+  {
+    "id": "043bba8b74b8",
+    "course": "2.0 Switching and Network Access",
+    "unit": "14_Router_and_Switch_Basics",
+    "topic": "added for v2.0",
+    "tag": "2.0 Switching and Network Access::14_Router_and_Switch_Basics::added for v2.0",
+    "deck": "Section 14",
+    "front": "On a full-duplex link, received PAUSE frames increase while CRC and collision counts stay at zero. What is the peer asking for?",
+    "back": "Ethernet flow control asks this port to pause transmission temporarily. Check congestion and buffering at the peer before blaming the cable."
   },
   {
     "id": "1648928916271-0",
@@ -4547,7 +4807,7 @@
     "tag": "4.0 Network Services and Security::15_Cisco_Device_Management",
     "deck": "Section 15",
     "front": "To replace a configuration, factory reset the device and then copy the new configuration into the […].",
-    "back": "startup-config"
+    "back": "CCNA: A factory reset is unnecessary for a restore and can destroy access. Back up first. Copying to startup-config replaces the saved configuration for the next boot. Copying to running-config merges.\n\nOriginal deck: startup-config"
   },
   {
     "id": "1648929445236-0",
@@ -4587,7 +4847,7 @@
     "tag": "4.0 Network Services and Security::15_Cisco_Device_Management",
     "deck": "Section 15",
     "front": "What configuration register value will allow you to boot into ROMMON?",
-    "back": "0x2120"
+    "back": "CCNA: On classic routers using this register layout, a zero boot field selects ROMMON. 0x2120 also changes console speed to 19200. 0x2100 keeps 9600.\n\nOriginal deck: 0x2120"
   },
   {
     "id": "1648929879886-0",
@@ -4664,7 +4924,7 @@
     "course": "4.0 Network Services and Security",
     "unit": "15_Cisco_Device_Management",
     "topic": "added for v2.0",
-    "tag": "4.0 Network Services and Security::15_Cisco_Device_Management",
+    "tag": "4.0 Network Services and Security::15_Cisco_Device_Management::added for v2.0",
     "deck": "Section 15",
     "front": "SCP and SFTP both run over which protocol, on which TCP port?",
     "back": "SSH, port 22"
@@ -4674,7 +4934,7 @@
     "course": "4.0 Network Services and Security",
     "unit": "15_Cisco_Device_Management",
     "topic": "added for v2.0",
-    "tag": "4.0 Network Services and Security::15_Cisco_Device_Management",
+    "tag": "4.0 Network Services and Security::15_Cisco_Device_Management::added for v2.0",
     "deck": "Section 15",
     "front": "What command lets other hosts copy files to and from this router with SCP?\n```\nRouter(config)# ?\n```",
     "back": "`ip scp server enable`"
@@ -4684,7 +4944,7 @@
     "course": "4.0 Network Services and Security",
     "unit": "15_Cisco_Device_Management",
     "topic": "added for v2.0",
-    "tag": "4.0 Network Services and Security::15_Cisco_Device_Management",
+    "tag": "4.0 Network Services and Security::15_Cisco_Device_Management::added for v2.0",
     "deck": "Section 15",
     "front": "What must already work on a router before its SCP server can be used?",
     "back": "SSH, AAA login and EXEC authorization, and a user at privilege level 15"
@@ -4694,7 +4954,7 @@
     "course": "4.0 Network Services and Security",
     "unit": "15_Cisco_Device_Management",
     "topic": "added for v2.0",
-    "tag": "4.0 Network Services and Security::15_Cisco_Device_Management",
+    "tag": "4.0 Network Services and Security::15_Cisco_Device_Management::added for v2.0",
     "deck": "Section 15",
     "front": "What command saves the running configuration to an SCP server?",
     "back": "`copy running-config scp:`"
@@ -4704,10 +4964,30 @@
     "course": "4.0 Network Services and Security",
     "unit": "15_Cisco_Device_Management",
     "topic": "added for v2.0",
-    "tag": "4.0 Network Services and Security::15_Cisco_Device_Management",
+    "tag": "4.0 Network Services and Security::15_Cisco_Device_Management::added for v2.0",
     "deck": "Section 15",
     "front": "You copied a new IOS image to flash. How do you check that the file is intact?",
-    "back": "Run `verify /md5` on it and compare the result with the hash Cisco publishes"
+    "back": "Use the algorithm Cisco publishes for that image, for example `verify /sha512 flash:image.bin` where supported. Compare the full digest and do not install a mismatch."
+  },
+  {
+    "id": "3f2c4f080256",
+    "course": "4.0 Network Services and Security",
+    "unit": "15_Cisco_Device_Management",
+    "topic": "added for v2.0",
+    "tag": "4.0 Network Services and Security::15_Cisco_Device_Management::added for v2.0",
+    "deck": "Section 15",
+    "front": "On an IOS XE router supporting SFTP, how do you pull image.bin from 192.0.2.10 as user ops into local flash?",
+    "back": "`copy sftp://ops@192.0.2.10/image.bin flash:`. Check free space and any required SSH source interface first, then verify the image digest."
+  },
+  {
+    "id": "bcd50959fe92",
+    "course": "4.0 Network Services and Security",
+    "unit": "15_Cisco_Device_Management",
+    "topic": "added for v2.0",
+    "tag": "4.0 Network Services and Security::15_Cisco_Device_Management::added for v2.0",
+    "deck": "Section 15",
+    "front": "An SCP backup is copied into running-config. A line absent from the backup still exists. Why?",
+    "back": "The copy merges configurations. Check the resulting running configuration before saving. SCP secures the transfer and does not change merge behaviour."
   },
   {
     "id": "1649006680825-0",
@@ -4727,7 +5007,7 @@
     "tag": "3.0 IP Routing::16_Routing_Fundamentals",
     "deck": "Section 16",
     "front": "[…] routes always have a /32 mask and show the IP address configured on the interface.",
-    "back": "Local"
+    "back": "CCNA: An IPv4 local interface route is /32. Its IPv6 counterpart is /128.\n\nOriginal deck: Local"
   },
   {
     "id": "1649007015436-0",
@@ -4767,7 +5047,7 @@
     "tag": "3.0 IP Routing::16_Routing_Fundamentals",
     "deck": "Section 16",
     "front": "Which of the following has the longest prefix match?\n192.168.10.0/24\n192.168.10.0/28\n192.168.0.0/16",
-    "back": "192.168.10.0/28"
+    "back": "CCNA: The /28 is longest only for destinations it covers, such as 192.168.10.5. For 192.168.10.20 the /24 wins.\n\nOriginal deck: 192.168.10.0/28"
   },
   {
     "id": "1649007854956-0",
@@ -4777,7 +5057,7 @@
     "tag": "3.0 IP Routing::16_Routing_Fundamentals",
     "deck": "Section 16",
     "front": "When multiple equal length routes are added for the same destination, the router will add them all to the routing table and […] between them.",
-    "back": "load balance"
+    "back": "CCNA: Equal prefix length alone is insufficient. Load sharing needs eligible equal-cost paths to the same prefix, within the platform's multipath limit.\n\nOriginal deck: load balance"
   },
   {
     "id": "1649007936053-0",
@@ -4880,7 +5160,7 @@
     "course": "3.0 IP Routing",
     "unit": "16_Routing_Fundamentals",
     "topic": "added for v2.0",
-    "tag": "3.0 IP Routing::16_Routing_Fundamentals",
+    "tag": "3.0 IP Routing::16_Routing_Fundamentals::added for v2.0",
     "deck": "Section 16",
     "front": "You configured a static route, but `show ip route` does not list it. Name two possible reasons.",
     "back": "Its next hop or exit interface is not reachable, or a route to the same prefix with a lower administrative distance is in use"
@@ -4890,10 +5170,40 @@
     "course": "3.0 IP Routing",
     "unit": "16_Routing_Fundamentals",
     "topic": "added for v2.0",
-    "tag": "3.0 IP Routing::16_Routing_Fundamentals",
+    "tag": "3.0 IP Routing::16_Routing_Fundamentals::added for v2.0",
     "deck": "Section 16",
     "front": "Pings from R1 arrive at a host behind R2, but no reply comes back. What is most likely missing?",
     "back": "A return route to R1's network"
+  },
+  {
+    "id": "0bad44b7a8df",
+    "course": "3.0 IP Routing",
+    "unit": "16_Routing_Fundamentals",
+    "topic": "added for v2.0",
+    "tag": "3.0 IP Routing::16_Routing_Fundamentals::added for v2.0",
+    "deck": "Section 16",
+    "front": "Installed routes are S 10.0.0.0/8 via A, O 10.2.0.0/16 via B and S* 0.0.0.0/0 via C. Where do 10.2.5.7 and 10.3.5.7 go?",
+    "back": "10.2.5.7 → B (/16). 10.3.5.7 → A (/8). Forwarding uses the longest matching installed prefix, even if its AD is higher."
+  },
+  {
+    "id": "d37798dc59d0",
+    "course": "3.0 IP Routing",
+    "unit": "16_Routing_Fundamentals",
+    "topic": "added for v2.0",
+    "tag": "3.0 IP Routing::16_Routing_Fundamentals::added for v2.0",
+    "deck": "Section 16",
+    "front": "Write a backup route to 10.8.0.0/16 via 192.0.2.2 that loses to OSPF for the same prefix. Use distance 120.",
+    "back": "`ip route 10.8.0.0 255.255.0.0 192.0.2.2 120`. OSPF wins at 110. The backup needs a resolvable next hop when the primary disappears."
+  },
+  {
+    "id": "27e3e27e1ce3",
+    "course": "3.0 IP Routing",
+    "unit": "16_Routing_Fundamentals",
+    "topic": "added for v2.0",
+    "tag": "3.0 IP Routing::16_Routing_Fundamentals::added for v2.0",
+    "deck": "Section 16",
+    "front": "Why does a floating 10.8.1.0/24 static route with AD 200 carry traffic even though OSPF advertises 10.8.0.0/16?",
+    "back": "The prefixes differ, so both can be installed. The /24 wins for 10.8.1.x. Match the primary prefix and length if this should be its backup."
   },
   {
     "id": "1649061048207-0",
@@ -5269,7 +5579,7 @@
     "tag": "3.0 IP Routing::17_Dynamic_Routing_Protocols",
     "deck": "Section 17",
     "front": "Which of the following routes is the most preferred?\n10.10.1.0/24 RIP route\n10.10.1.0/24 EIGRP route\n10.10.1.0/24 OSPF route",
-    "back": "10.10.1.0/24 EIGRP route"
+    "back": "CCNA: This assumes internal EIGRP (default AD 90). With external EIGRP (170), OSPF (110) beats both RIP (120) and external EIGRP for this prefix.\n\nOriginal deck: 10.10.1.0/24 EIGRP route"
   },
   {
     "id": "1649062514754-0",
@@ -5382,6 +5692,16 @@
     "back": "Distance Vector"
   },
   {
+    "id": "b431ae93a776",
+    "course": "3.0 IP Routing",
+    "unit": "17_Dynamic_Routing_Protocols",
+    "topic": "added for v2.0",
+    "tag": "3.0 IP Routing::17_Dynamic_Routing_Protocols::added for v2.0",
+    "deck": "Section 17",
+    "front": "Read `O 10.8.0.0/16 [110/25] via 192.0.2.1`. Which number is used to compare two intra-area OSPF paths, and what is the next hop?",
+    "back": "25 is the OSPF cost, 110 the administrative distance. The next hop is 192.0.2.1."
+  },
+  {
     "id": "1649107931719-0",
     "course": "2.0 Switching and Network Access",
     "unit": "18_Connectivity_Troubleshooting",
@@ -5449,7 +5769,7 @@
     "tag": "2.0 Switching and Network Access::18_Connectivity_Troubleshooting",
     "deck": "Section 18",
     "front": "The ping will have this result if the router discards the packet.",
-    "back": "U (Unreachable)"
+    "back": "CCNA: U requires an ICMP Destination Unreachable reply. A silent discard normally gives a timeout (a dot).\n\nOriginal deck: U (Unreachable)"
   },
   {
     "id": "1649108287997-0",
@@ -5546,17 +5866,17 @@
     "course": "2.0 Switching and Network Access",
     "unit": "18_Connectivity_Troubleshooting",
     "topic": "added for v2.0",
-    "tag": "2.0 Switching and Network Access::18_Connectivity_Troubleshooting",
+    "tag": "2.0 Switching and Network Access::18_Connectivity_Troubleshooting::added for v2.0",
     "deck": "Section 18",
     "front": "A capture shows the same TCP SYN sent several times with no answer. What does it tell you?",
-    "back": "The SYN or its reply is being lost: a routing fault, or a firewall or ACL that silently drops it"
+    "back": "The handshake did not complete at this capture point. Check both paths, filtering and whether the server received the SYN. This trace alone cannot locate the loss."
   },
   {
     "id": "0cc523684071",
     "course": "2.0 Switching and Network Access",
     "unit": "18_Connectivity_Troubleshooting",
     "topic": "added for v2.0",
-    "tag": "2.0 Switching and Network Access::18_Connectivity_Troubleshooting",
+    "tag": "2.0 Switching and Network Access::18_Connectivity_Troubleshooting::added for v2.0",
     "deck": "Section 18",
     "front": "A capture shows a TCP SYN answered by an RST. What does it tell you?",
     "back": "The connection was refused. Usually the host is up and nothing listens on that port, but a firewall on the way can send the RST too"
@@ -5566,17 +5886,17 @@
     "course": "2.0 Switching and Network Access",
     "unit": "18_Connectivity_Troubleshooting",
     "topic": "added for v2.0",
-    "tag": "2.0 Switching and Network Access::18_Connectivity_Troubleshooting",
+    "tag": "2.0 Switching and Network Access::18_Connectivity_Troubleshooting::added for v2.0",
     "deck": "Section 18",
     "front": "A capture on a PC shows ARP requests for the default gateway and no replies. Which layers do you check?",
-    "back": "Layers 1 and 2: cable, switch port, VLAN"
+    "back": "Check the configured gateway IP and subnet first, then the local link, VLAN, trunk and gateway interface. An unanswered ARP alone does not identify the fault."
   },
   {
     "id": "8a5d6db17499",
     "course": "2.0 Switching and Network Access",
     "unit": "18_Connectivity_Troubleshooting",
     "topic": "added for v2.0",
-    "tag": "2.0 Switching and Network Access::18_Connectivity_Troubleshooting",
+    "tag": "2.0 Switching and Network Access::18_Connectivity_Troubleshooting::added for v2.0",
     "deck": "Section 18",
     "front": "Which switch feature copies one port's traffic to another port for a packet analyser?",
     "back": "SPAN (Switched Port Analyzer)"
@@ -5586,10 +5906,40 @@
     "course": "2.0 Switching and Network Access",
     "unit": "18_Connectivity_Troubleshooting",
     "topic": "added for v2.0",
-    "tag": "2.0 Switching and Network Access::18_Connectivity_Troubleshooting",
+    "tag": "2.0 Switching and Network Access::18_Connectivity_Troubleshooting::added for v2.0",
     "deck": "Section 18",
     "front": "On an IOS XE router, which command family records packets on the device itself, to view or export as a pcap file?",
     "back": "`monitor capture` (Embedded Packet Capture)"
+  },
+  {
+    "id": "4af0c7541ee7",
+    "course": "2.0 Switching and Network Access",
+    "unit": "18_Connectivity_Troubleshooting",
+    "topic": "added for v2.0",
+    "tag": "2.0 Switching and Network Access::18_Connectivity_Troubleshooting::added for v2.0",
+    "deck": "Section 18",
+    "front": "A router can ping a server with its default source, but an extended ping sourced from its LAN interface fails. What changed?",
+    "back": "The source IP changed. Check the server side's return route to the LAN and source-specific filters. The first ping tested only the egress address."
+  },
+  {
+    "id": "2d3e097e36c6",
+    "course": "2.0 Switching and Network Access",
+    "unit": "18_Connectivity_Troubleshooting",
+    "topic": "added for v2.0",
+    "tag": "2.0 Switching and Network Access::18_Connectivity_Troubleshooting::added for v2.0",
+    "deck": "Section 18",
+    "front": "Traceroute shows asterisks at hop 3 and replies from hops 4 and 5, including the destination. Is hop 3 dropping all transit traffic?",
+    "back": "No. Later replies prove some probes passed. Hop 3 may suppress or rate-limit ICMP Time Exceeded."
+  },
+  {
+    "id": "4a99696faec8",
+    "course": "2.0 Switching and Network Access",
+    "unit": "18_Connectivity_Troubleshooting",
+    "topic": "added for v2.0",
+    "tag": "2.0 Switching and Network Access::18_Connectivity_Troubleshooting::added for v2.0",
+    "deck": "Section 18",
+    "front": "A small IPv4 ping succeeds. A larger one with DF set returns ICMP fragmentation needed. What does this isolate?",
+    "back": "A smaller path MTU than the large packet requires. DF prevents fragmentation. Check tunnel overhead and interface MTUs along the path."
   },
   {
     "id": "1649000507744-0",
@@ -5839,7 +6189,7 @@
     "tag": "3.0 IP Routing::20_OSPF",
     "deck": "Section 20",
     "front": "Adjacent OSPF routers will tell each other the networks they know about using this packet.",
-    "back": "DataBase Description (DBD)"
+    "back": "CCNA: A DBD summarises the database with LSA headers. LSR requests missing or newer LSAs, LSU carries the actual LSAs and LSAck acknowledges them.\n\nOriginal deck: DataBase Description (DBD)"
   },
   {
     "id": "1649003452186-0",
@@ -5859,7 +6209,7 @@
     "tag": "3.0 IP Routing::20_OSPF",
     "deck": "Section 20",
     "front": "What OSPF packet contains a list of LSAs which should be updated?",
-    "back": "Link State Update (LSU)"
+    "back": "CCNA: LSU carries complete LSAs. The list requesting specific missing or newer LSAs is an LSR.\n\nOriginal deck: Link State Update (LSU)"
   },
   {
     "id": "1649003573913-0",
@@ -5929,7 +6279,7 @@
     "tag": "3.0 IP Routing::20_OSPF",
     "deck": "Section 20",
     "front": "Serial interfaces transmit at what rate by default?",
-    "back": "1.544 Mbps"
+    "back": "CCNA: There is no universal serial transmit rate. A classic serial interface may show BW 1544 Kbit/sec for metrics. Actual timing comes from the DCE clock.\n\nOriginal deck: 1.544 Mbps"
   },
   {
     "id": "1649004105782-0",
@@ -5979,7 +6329,7 @@
     "tag": "3.0 IP Routing::20_OSPF",
     "deck": "Section 20",
     "front": "This is how often a router sends Hello packets. The default is 10 secs.",
-    "back": "Hello Interval"
+    "back": "CCNA: 10 s is typical on OSPF broadcast and point-to-point links. Check the actual Hello and Dead timers with `show ip ospf interface`.\n\nOriginal deck: Hello Interval"
   },
   {
     "id": "1649006010868-0",
@@ -5999,7 +6349,7 @@
     "tag": "3.0 IP Routing::20_OSPF",
     "deck": "Section 20",
     "front": "In a multi-area setup, the OSPF […] area does generally not contain end users. It is for transit traffic only.",
-    "back": "area 0 or \"backbone\""
+    "back": "CCNA: Area 0 carries inter-area transit traffic. OSPF also permits user networks in area 0.\n\nOriginal deck: area 0 or \"backbone\""
   },
   {
     "id": "1649006045137-1",
@@ -6009,7 +6359,7 @@
     "tag": "3.0 IP Routing::20_OSPF",
     "deck": "Section 20",
     "front": "In a multi-area setup, the OSPF area 0 or \"backbone\" area does generally not contain end users. It is for […] traffic only.",
-    "back": "transit"
+    "back": "CCNA: Area 0 carries inter-area transit traffic. OSPF also permits user networks in area 0.\n\nOriginal deck: transit"
   },
   {
     "id": "1649006073742-0",
@@ -6029,7 +6379,7 @@
     "tag": "3.0 IP Routing::20_OSPF",
     "deck": "Section 20",
     "front": "Routers which have all their OSPF interfaces in this area are Backbone Routers.",
-    "back": "Area 0"
+    "back": "CCNA: One interface in area 0 is sufficient to be a backbone router. An ABR attached to area 0 qualifies too.\n\nOriginal deck: Area 0"
   },
   {
     "id": "1649006166357-0",
@@ -6116,7 +6466,7 @@
     "course": "3.0 IP Routing",
     "unit": "20_OSPF",
     "topic": "added for v2.0",
-    "tag": "3.0 IP Routing::20_OSPF",
+    "tag": "3.0 IP Routing::20_OSPF::added for v2.0",
     "deck": "Section 20",
     "front": "What command runs OSPFv3 process 1 in area 0 on this interface?\n```\nRouter(config-if)# ?\n```",
     "back": "`ipv6 ospf 1 area 0`"
@@ -6126,7 +6476,7 @@
     "course": "3.0 IP Routing",
     "unit": "20_OSPF",
     "topic": "added for v2.0",
-    "tag": "3.0 IP Routing::20_OSPF",
+    "tag": "3.0 IP Routing::20_OSPF::added for v2.0",
     "deck": "Section 20",
     "front": "Which multicast addresses does OSPFv3 use in place of 224.0.0.5 and 224.0.0.6?",
     "back": "FF02::5 and FF02::6"
@@ -6136,7 +6486,7 @@
     "course": "3.0 IP Routing",
     "unit": "20_OSPF",
     "topic": "added for v2.0",
-    "tag": "3.0 IP Routing::20_OSPF",
+    "tag": "3.0 IP Routing::20_OSPF::added for v2.0",
     "deck": "Section 20",
     "front": "A router has only IPv6 addresses, and its OSPFv3 process stays inactive. What must you configure?",
     "back": "A router ID, such as `router-id 1.1.1.1`. It is a 32-bit value even in OSPFv3"
@@ -6146,7 +6496,7 @@
     "course": "3.0 IP Routing",
     "unit": "20_OSPF",
     "topic": "added for v2.0",
-    "tag": "3.0 IP Routing::20_OSPF",
+    "tag": "3.0 IP Routing::20_OSPF::added for v2.0",
     "deck": "Section 20",
     "front": "Which type of IPv6 address do OSPFv3 neighbours use to send Hellos, and as the next hop of learned routes?",
     "back": "Link-local"
@@ -6156,7 +6506,7 @@
     "course": "3.0 IP Routing",
     "unit": "20_OSPF",
     "topic": "added for v2.0",
-    "tag": "3.0 IP Routing::20_OSPF",
+    "tag": "3.0 IP Routing::20_OSPF::added for v2.0",
     "deck": "Section 20",
     "front": "Two OSPFv3 routers on one link have global addresses in different prefixes. Can they become neighbours?",
     "back": "Yes. OSPFv3 runs per link over link-local addresses, so the prefixes need not match"
@@ -6166,7 +6516,7 @@
     "course": "3.0 IP Routing",
     "unit": "20_OSPF",
     "topic": "added for v2.0",
-    "tag": "3.0 IP Routing::20_OSPF",
+    "tag": "3.0 IP Routing::20_OSPF::added for v2.0",
     "deck": "Section 20",
     "front": "What command lists OSPFv3 neighbours and their states?",
     "back": "`show ipv6 ospf neighbor`"
@@ -6176,10 +6526,80 @@
     "course": "3.0 IP Routing",
     "unit": "20_OSPF",
     "topic": "added for v2.0",
-    "tag": "3.0 IP Routing::20_OSPF",
+    "tag": "3.0 IP Routing::20_OSPF::added for v2.0",
     "deck": "Section 20",
     "front": "What letter marks an OSPFv3 route in `show ipv6 route`, and what is its administrative distance?",
     "back": "O, with distance 110"
+  },
+  {
+    "id": "65fd298a12d5",
+    "course": "3.0 IP Routing",
+    "unit": "20_OSPF",
+    "topic": "added for v2.0",
+    "tag": "3.0 IP Routing::20_OSPF::added for v2.0",
+    "deck": "Section 20",
+    "front": "Enable OSPFv2 process 10 in area 0 on just the interface with primary IP 10.0.12.1. Which router-mode statement matches it exactly?",
+    "back": "`network 10.0.12.1 0.0.0.0 area 0`. This selects the interface. It does not change its advertised LAN prefix to /32."
+  },
+  {
+    "id": "0672e3e5c904",
+    "course": "3.0 IP Routing",
+    "unit": "20_OSPF",
+    "topic": "added for v2.0",
+    "tag": "3.0 IP Routing::20_OSPF::added for v2.0",
+    "deck": "Section 20",
+    "front": "In OSPFv2, how can you advertise a matched user LAN on Gi0/2 without sending Hellos to clients?",
+    "back": "Under `router ospf 10`, use `passive-interface Gi0/2`. The LAN stays advertised. Check the passive list with `show ip protocols`."
+  },
+  {
+    "id": "35b0c71be222",
+    "course": "3.0 IP Routing",
+    "unit": "20_OSPF",
+    "topic": "added for v2.0",
+    "tag": "3.0 IP Routing::20_OSPF::added for v2.0",
+    "deck": "Section 20",
+    "front": "Two OSPF routers stay in EXSTART and keep exchanging database descriptions. What should you compare first?",
+    "back": "Compare IP MTUs on both ends with `show ip interface`. A mismatch can block database exchange even when Hellos work. Also verify unique router IDs."
+  },
+  {
+    "id": "3c75103164fc",
+    "course": "3.0 IP Routing",
+    "unit": "20_OSPF",
+    "topic": "added for v2.0",
+    "tag": "3.0 IP Routing::20_OSPF::added for v2.0",
+    "deck": "Section 20",
+    "front": "Two DROTHER routers on one Ethernet show 2WAY with each other and FULL with the DR and BDR. What should you fix?",
+    "back": "Nothing. A broadcast segment needs full adjacencies with the DR and BDR. Two DROTHERs can stay at 2-Way."
+  },
+  {
+    "id": "beaef9fd030b",
+    "course": "3.0 IP Routing",
+    "unit": "20_OSPF",
+    "topic": "added for v2.0",
+    "tag": "3.0 IP Routing::20_OSPF::added for v2.0",
+    "deck": "Section 20",
+    "front": "On a fresh OSPF broadcast segment, priorities are A=0, B=1, C=50. A has the highest router ID. All participate from the start. Who wins?",
+    "back": "C is DR, B is BDR. Zero excludes A. A higher priority router joining later does not displace an elected DR."
+  },
+  {
+    "id": "43ecc2828196",
+    "course": "3.0 IP Routing",
+    "unit": "20_OSPF",
+    "topic": "added for v2.0",
+    "tag": "3.0 IP Routing::20_OSPF::added for v2.0",
+    "deck": "Section 20",
+    "front": "Two routers share a dedicated Ethernet link. Which interface command skips the DR election for OSPFv2 and which for classic IPv6 OSPFv3?",
+    "back": "Configure both ends alike. For v2 use `ip ospf network point-to-point`. For classic v3 use `ipv6 ospf network point-to-point`. Expect FULL with no DR role."
+  },
+  {
+    "id": "6527aa5cec11",
+    "course": "3.0 IP Routing",
+    "unit": "20_OSPF",
+    "topic": "added for v2.0",
+    "tag": "3.0 IP Routing::20_OSPF::added for v2.0",
+    "deck": "Section 20",
+    "front": "With an OSPF reference bandwidth of 1000 Mb/s, a path uses outgoing links of 1 Gb/s and 100 Mb/s. What is their combined cost?",
+    "back": "1 + 10 = 11. Add the outgoing costs. Use the same reference bandwidth throughout the OSPF domain."
   },
   {
     "id": "1649091567995-0",
@@ -6436,7 +6856,7 @@
     "course": "2.0 Switching and Network Access",
     "unit": "21_VLANs",
     "topic": "added for v2.0",
-    "tag": "2.0 Switching and Network Access::21_VLANs",
+    "tag": "2.0 Switching and Network Access::21_VLANs::added for v2.0",
     "deck": "Section 21",
     "front": "What command puts an IP phone's traffic in VLAN 20 on this access port?\n```\nSwitch(config-if)# ?\n```",
     "back": "`switchport voice vlan 20`"
@@ -6446,7 +6866,7 @@
     "course": "2.0 Switching and Network Access",
     "unit": "21_VLANs",
     "topic": "added for v2.0",
-    "tag": "2.0 Switching and Network Access::21_VLANs",
+    "tag": "2.0 Switching and Network Access::21_VLANs::added for v2.0",
     "deck": "Section 21",
     "front": "What does the default PoE setting `power inline auto` do?",
     "back": "Detects a powered device and supplies power if the switch has enough left"
@@ -6456,7 +6876,7 @@
     "course": "2.0 Switching and Network Access",
     "unit": "21_VLANs",
     "topic": "added for v2.0",
-    "tag": "2.0 Switching and Network Access::21_VLANs",
+    "tag": "2.0 Switching and Network Access::21_VLANs::added for v2.0",
     "deck": "Section 21",
     "front": "What command turns off PoE on this port?\n```\nSwitch(config-if)# ?\n```",
     "back": "`power inline never`"
@@ -6466,7 +6886,7 @@
     "course": "2.0 Switching and Network Access",
     "unit": "21_VLANs",
     "topic": "added for v2.0",
-    "tag": "2.0 Switching and Network Access::21_VLANs",
+    "tag": "2.0 Switching and Network Access::21_VLANs::added for v2.0",
     "deck": "Section 21",
     "front": "What command shows a switch's PoE budget and how much each port is using?",
     "back": "`show power inline`"
@@ -6476,10 +6896,60 @@
     "course": "2.0 Switching and Network Access",
     "unit": "21_VLANs",
     "topic": "added for v2.0",
-    "tag": "2.0 Switching and Network Access::21_VLANs",
+    "tag": "2.0 Switching and Network Access::21_VLANs::added for v2.0",
     "deck": "Section 21",
     "front": "A server runs virtual machines in several VLANs. What kind of switch port does it need?",
-    "back": "A trunk that allows those VLANs"
+    "back": "If one uplink carries tagged traffic for several VLANs, use an 802.1Q trunk allowing them. Separate untagged uplinks could each use an access port."
+  },
+  {
+    "id": "5e3adc7dbc5f",
+    "course": "2.0 Switching and Network Access",
+    "unit": "21_VLANs",
+    "topic": "added for v2.0",
+    "tag": "2.0 Switching and Network Access::21_VLANs::added for v2.0",
+    "deck": "Section 21",
+    "front": "A trunk currently allows 10,20. Which interface command adds VLAN 30 while preserving both?",
+    "back": "`switchport trunk allowed vlan add 30`. Omitting `add` replaces the list. Check both ends with `show interfaces trunk`."
+  },
+  {
+    "id": "e9054011b3f5",
+    "course": "2.0 Switching and Network Access",
+    "unit": "21_VLANs",
+    "topic": "added for v2.0",
+    "tag": "2.0 Switching and Network Access::21_VLANs::added for v2.0",
+    "deck": "Section 21",
+    "front": "VLAN 30 is allowed on a trunk but missing from 'allowed and active'. What do you check before STP?",
+    "back": "Check the local VLAN database with `show vlan brief`. If active but missing from the final forwarding list, check STP and pruning."
+  },
+  {
+    "id": "15c23ecaa1ce",
+    "course": "2.0 Switching and Network Access",
+    "unit": "21_VLANs",
+    "topic": "added for v2.0",
+    "tag": "2.0 Switching and Network Access::21_VLANs::added for v2.0",
+    "deck": "Section 21",
+    "front": "One port serves an untagged PC in VLAN 10 behind a Cisco phone tagging voice VLAN 20. Which three switchport commands do you need?",
+    "back": "`switchport mode access`\n`switchport access vlan 10`\n`switchport voice vlan 20`\nVerify both VLANs with `show interfaces Gi1/0/5 switchport` for port Gi1/0/5."
+  },
+  {
+    "id": "0d28282db9f1",
+    "course": "2.0 Switching and Network Access",
+    "unit": "21_VLANs",
+    "topic": "added for v2.0",
+    "tag": "2.0 Switching and Network Access::21_VLANs::added for v2.0",
+    "deck": "Section 21",
+    "front": "An AP needs 25 W at the device. The port supports only 802.3af, but the chassis has 100 W spare. Why might the AP fail to power up fully?",
+    "back": "802.3af provides at most 15.4 W at the port. Check `show power inline` for the per-port limit as well as the shared budget. PoE+ can deliver 25.5 W to the device."
+  },
+  {
+    "id": "2ec84dd9dee9",
+    "course": "2.0 Switching and Network Access",
+    "unit": "21_VLANs",
+    "topic": "added for v2.0",
+    "tag": "2.0 Switching and Network Access::21_VLANs::added for v2.0",
+    "deck": "Section 21",
+    "front": "A firewall uses two independent active/standby links. Each expects untagged traffic in VLAN 40. Should you make an LACP trunk?",
+    "back": "No. Configure each as an independent access port in VLAN 40. Verify the appliance's failover design before bundling links or adding tags."
   },
   {
     "id": "1649103060713-0",
@@ -6632,6 +7102,26 @@
     "back": "Dot1Q"
   },
   {
+    "id": "4522da861670",
+    "course": "2.0 Switching and Network Access",
+    "unit": "22_Inter-VLAN_Routing",
+    "topic": "added for v2.0",
+    "tag": "2.0 Switching and Network Access::22_Inter-VLAN_Routing::added for v2.0",
+    "deck": "Section 22",
+    "front": "An SVI is enabled and VLAN 40 exists, but all its access ports are down and no forwarding trunk carries 40. Why is the SVI down?",
+    "back": "Normal SVI autostate needs an active VLAN and at least one eligible, up Layer 2 port forwarding for that VLAN. Check the trunk and STP state."
+  },
+  {
+    "id": "b7a8ed4f4e43",
+    "course": "2.0 Switching and Network Access",
+    "unit": "22_Inter-VLAN_Routing",
+    "topic": "added for v2.0",
+    "tag": "2.0 Switching and Network Access::22_Inter-VLAN_Routing::added for v2.0",
+    "deck": "Section 22",
+    "front": "On a router-on-a-stick link, Gi0/0.50 must route tagged VLAN 20. Which subinterface command determines the VLAN?",
+    "back": "`encapsulation dot1Q 20`. The .50 is a local identifier. Permit VLAN 20 on the switch trunk and bring up the parent interface."
+  },
+  {
     "id": "1649088108898-0",
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "23_DHCP",
@@ -6719,7 +7209,7 @@
     "tag": "1.0 Network Infrastructure and Connectivity::23_DHCP",
     "deck": "Section 23",
     "front": "DHCP requests are what type of messages?",
-    "back": "Broadcast messages"
+    "back": "CCNA: DHCPDISCOVER and the initial selecting DHCPREQUEST are broadcasts on the client LAN. Normal renewal at T1 is unicast. Rebinding at T2 is broadcast.\n\nOriginal deck: Broadcast messages"
   },
   {
     "id": "1649089123199-0",
@@ -6954,7 +7444,7 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "23_DHCP",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::23_DHCP",
+    "tag": "1.0 Network Infrastructure and Connectivity::23_DHCP::added for v2.0",
     "deck": "Section 23",
     "front": "What command shows which addresses an IOS DHCP server has leased, and to which clients?",
     "back": "`show ip dhcp binding`"
@@ -6964,7 +7454,7 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "23_DHCP",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::23_DHCP",
+    "tag": "1.0 Network Infrastructure and Connectivity::23_DHCP::added for v2.0",
     "deck": "Section 23",
     "front": "What command lists the addresses an IOS DHCP server found already in use?",
     "back": "`show ip dhcp conflict`"
@@ -6974,7 +7464,7 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "23_DHCP",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::23_DHCP",
+    "tag": "1.0 Network Infrastructure and Connectivity::23_DHCP::added for v2.0",
     "deck": "Section 23",
     "front": "PCs on the DHCP server's own subnet get addresses, but PCs in another VLAN do not. What is probably missing, and where?",
     "back": "`ip helper-address` on the router interface or SVI that faces those PCs"
@@ -6984,10 +7474,50 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "23_DHCP",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::23_DHCP",
+    "tag": "1.0 Network Infrastructure and Connectivity::23_DHCP::added for v2.0",
     "deck": "Section 23",
     "front": "A request arrives directly on a router's interface. How does the IOS DHCP server choose the pool?",
     "back": "It uses the pool whose `network` matches that interface's subnet"
+  },
+  {
+    "id": "2b888b4fc5e7",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "23_DHCP",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::23_DHCP::added for v2.0",
+    "deck": "Section 23",
+    "front": "A relayed DHCPDISCOVER arrives with giaddr 10.30.0.1. The server has only a 10.20.0.0/24 pool. Why is there no offer for VLAN 30?",
+    "back": "The relay address selects the client subnet. Add or correct the pool for that subnet and check the return route to 10.30.0.1."
+  },
+  {
+    "id": "f73919c18294",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "23_DHCP",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::23_DHCP::added for v2.0",
+    "deck": "Section 23",
+    "front": "With default timers on an eight-hour DHCP lease, when does the client first renew and when does it rebind if unanswered?",
+    "back": "At 4 hours (T1) it unicasts DHCPREQUEST to the original server. At 7 hours (T2) it broadcasts to any server. It must stop using the address at expiry."
+  },
+  {
+    "id": "f4ae21ebc7e8",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "23_DHCP",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::23_DHCP::added for v2.0",
+    "deck": "Section 23",
+    "front": "A helper is on the correct SVI and pings to the server work, but IOS has `no service dhcp`. Which functions are affected?",
+    "back": "Both the IOS DHCP server and relay are disabled. If the design calls for relay, restore `service dhcp` globally and verify the exchange."
+  },
+  {
+    "id": "fdecf3a8c518",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "23_DHCP",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::23_DHCP::added for v2.0",
+    "deck": "Section 23",
+    "front": "An IOS DHCP pool covers 10.30.0.0/24. Keep .1 through .20 for infrastructure. Which global command reserves the range?",
+    "back": "`ip dhcp excluded-address 10.30.0.1 10.30.0.20`. Check pool availability with `show ip dhcp pool` and review existing leases separately."
   },
   {
     "id": "1649086637003-0",
@@ -7144,7 +7674,7 @@
     "course": "3.0 IP Routing",
     "unit": "24_HSRP",
     "topic": "added for v2.0",
-    "tag": "3.0 IP Routing::24_HSRP",
+    "tag": "3.0 IP Routing::24_HSRP::added for v2.0",
     "deck": "Section 24",
     "front": "What are the two router roles in VRRP called?",
     "back": "Master and backup"
@@ -7154,17 +7684,17 @@
     "course": "3.0 IP Routing",
     "unit": "24_HSRP",
     "topic": "added for v2.0",
-    "tag": "3.0 IP Routing::24_HSRP",
+    "tag": "3.0 IP Routing::24_HSRP::added for v2.0",
     "deck": "Section 24",
     "front": "What is the virtual MAC address of VRRP group 10?",
-    "back": "0000.5E00.010A"
+    "back": "For IPv4, `0000.5E00.010A` (10 decimal = 0A hex). For IPv6, `0000.5E00.020A`."
   },
   {
     "id": "f9ffdaafa5dd",
     "course": "3.0 IP Routing",
     "unit": "24_HSRP",
     "topic": "added for v2.0",
-    "tag": "3.0 IP Routing::24_HSRP",
+    "tag": "3.0 IP Routing::24_HSRP::added for v2.0",
     "deck": "Section 24",
     "front": "Is preemption on by default in HSRP, and in VRRP?",
     "back": "HSRP: off\nVRRP: on"
@@ -7174,7 +7704,7 @@
     "course": "3.0 IP Routing",
     "unit": "24_HSRP",
     "topic": "added for v2.0",
-    "tag": "3.0 IP Routing::24_HSRP",
+    "tag": "3.0 IP Routing::24_HSRP::added for v2.0",
     "deck": "Section 24",
     "front": "When does a VRRP router have priority 255?",
     "back": "When the virtual IP is also its own interface address"
@@ -7184,7 +7714,7 @@
     "course": "3.0 IP Routing",
     "unit": "24_HSRP",
     "topic": "added for v2.0",
-    "tag": "3.0 IP Routing::24_HSRP",
+    "tag": "3.0 IP Routing::24_HSRP::added for v2.0",
     "deck": "Section 24",
     "front": "What command shows the state and the master of every VRRP group, one line each?",
     "back": "`show vrrp brief`"
@@ -7194,10 +7724,40 @@
     "course": "3.0 IP Routing",
     "unit": "24_HSRP",
     "topic": "added for v2.0",
-    "tag": "3.0 IP Routing::24_HSRP",
+    "tag": "3.0 IP Routing::24_HSRP::added for v2.0",
     "deck": "Section 24",
     "front": "Both routers of an HSRP group say they are Active. What is wrong?",
-    "back": "They cannot hear each other's Hellos: often a VLAN or trunk fault between them, or an ACL"
+    "back": "Each fails to receive or accept the other's Hellos. Check the VLAN path, multicast filtering, group, version and authentication."
+  },
+  {
+    "id": "68ab25498169",
+    "course": "3.0 IP Routing",
+    "unit": "24_HSRP",
+    "topic": "added for v2.0",
+    "tag": "3.0 IP Routing::24_HSRP::added for v2.0",
+    "deck": "Section 24",
+    "front": "In `show standby brief`, R2 shows State Standby, Active 10.1.0.2, Standby local and Virtual IP 10.1.0.1. Who forwards now and which gateway do hosts use?",
+    "back": "The peer at 10.1.0.2 is active. Hosts use 10.1.0.1 and keep that gateway during failover. Local means R2 here."
+  },
+  {
+    "id": "eb65379cac66",
+    "course": "3.0 IP Routing",
+    "unit": "24_HSRP",
+    "topic": "added for v2.0",
+    "tag": "3.0 IP Routing::24_HSRP::added for v2.0",
+    "deck": "Section 24",
+    "front": "HSRP active R1 has priority 110. Its tracked uplink fails and costs 20. R2 has priority 100. What lets R2 take over while R1 still sends Hellos?",
+    "back": "R1 falls to 90. R2 needs preemption enabled to displace the still-active R1. Verify effective priorities and roles with `show standby`."
+  },
+  {
+    "id": "e3fc1b0e6927",
+    "course": "3.0 IP Routing",
+    "unit": "24_HSRP",
+    "topic": "added for v2.0",
+    "tag": "3.0 IP Routing::24_HSRP::added for v2.0",
+    "deck": "Section 24",
+    "front": "R2 shows VRRP State Backup, Master addr 10.1.0.2 and Group addr 10.1.0.1. Which IP belongs in the clients' gateway setting?",
+    "back": "10.1.0.1 is the virtual gateway. 10.1.0.2 identifies the current master in this output."
   },
   {
     "id": "1649098637582-0",
@@ -7217,7 +7777,7 @@
     "tag": "2.0 Switching and Network Access::25_Spanning_Tree_Protocol",
     "deck": "Section 25",
     "front": "When the port first comes online, it will be in a […] state.",
-    "back": "Blocking"
+    "back": "CCNA: Blocking is classic 802.1D terminology. Rapid PVST+ uses discarding, learning and forwarding.\n\nOriginal deck: Blocking"
   },
   {
     "id": "1649098687616-0",
@@ -7287,7 +7847,7 @@
     "tag": "2.0 Switching and Network Access::25_Spanning_Tree_Protocol",
     "deck": "Section 25",
     "front": "All ports on the Root Bridge are always […] Ports.",
-    "back": "Designated"
+    "back": "CCNA: In the usual point-to-point topology, root bridge ports are designated. Two ports on the same shared segment can instead yield one designated and one backup.\n\nOriginal deck: Designated"
   },
   {
     "id": "1649098968366-0",
@@ -7337,7 +7897,7 @@
     "tag": "2.0 Switching and Network Access::25_Spanning_Tree_Protocol",
     "deck": "Section 25",
     "front": "It is Cisco's enhancement to 802.1D. This is the default on Cisco switches.",
-    "back": "Per VLAN Spanning Tree Plus (PVST+)"
+    "back": "CCNA: PVST+ is the per-VLAN 802.1D variant. Many current Catalyst switches default to Rapid PVST+. Check `show spanning-tree summary`.\n\nOriginal deck: Per VLAN Spanning Tree Plus (PVST+)"
   },
   {
     "id": "1649099410786-0",
@@ -7387,7 +7947,7 @@
     "tag": "2.0 Switching and Network Access::25_Spanning_Tree_Protocol",
     "deck": "Section 25",
     "front": "What command will set all ports to Portfast by default?\n```\nSwitch(config)# ?\n```",
-    "back": "`spanning-tree portfast default`"
+    "back": "CCNA: This global default targets nontrunking ports. Use PortFast only on suitable edge links.\n\nOriginal deck: `spanning-tree portfast default`"
   },
   {
     "id": "1649100040856-0",
@@ -7477,7 +8037,7 @@
     "tag": "2.0 Switching and Network Access::25_Spanning_Tree_Protocol",
     "deck": "Section 25",
     "front": "RPVST+ shuts down which port role to prevent loops?\n• Designated port\n• Non-designated port\n• Blocking port\n• Alternate port",
-    "back": "Alternate port"
+    "back": "CCNA: An alternate port is in discarding, not administratively shut down. It can still process BPDUs. A backup port can also discard.\n\nOriginal deck: Alternate port"
   },
   {
     "id": "1725225750752-0",
@@ -7487,7 +8047,7 @@
     "tag": "2.0 Switching and Network Access::25_Spanning_Tree_Protocol",
     "deck": "Section 25",
     "front": "802.1D shuts down which port role to prevent loops?\n• Designated port\n• Non-designated port\n• Blocking port\n• Alternate port",
-    "back": "Non-designated port"
+    "back": "CCNA: Classic STP blocks the non-designated port for data traffic. The interface is still up and receives BPDUs.\n\nOriginal deck: Non-designated port"
   },
   {
     "id": "1725225814207-0",
@@ -7567,7 +8127,7 @@
     "tag": "2.0 Switching and Network Access::25_Spanning_Tree_Protocol",
     "deck": "Section 25",
     "front": "Which of these Spanning Tree versions is NOT supported on Cisco switches?\n• PVST+\n• Rapid PVST+\n• MSTP\n• RSTP",
-    "back": "RSTP"
+    "back": "CCNA: On Catalyst IOS the selectable mode is rapid-pvst, which implements RSTP per VLAN. This is a question about mode names, not lack of RSTP support.\n\nOriginal deck: RSTP"
   },
   {
     "id": "1725226071683-0",
@@ -7577,7 +8137,7 @@
     "tag": "2.0 Switching and Network Access::25_Spanning_Tree_Protocol",
     "deck": "Section 25",
     "front": "If a hub is connected to a RPVST+ switch, how long will it take for the port to become forwarding by default?\n• Immediately\n• 15 seconds\n• 30 seconds\n• 50 seconds",
-    "back": "15 seconds\nDiscarding -> Learning -> Forwarding is the correct transition for a port connected to a hub.\nDiscarding -> Learning happens nearly instantly.\nLearning -> Forwarding (for shared media) happens after 1x forward-delay timer, 15 s by default."
+    "back": "CCNA: A hub creates a shared link. A non-edge port cannot rely on the rapid point-to-point handshake. The 15 s default is one forward-delay interval, not a universal time to forwarding.\n\nOriginal deck: 15 seconds\nDiscarding -> Learning -> Forwarding is the correct transition for a port connected to a hub.\nDiscarding -> Learning happens nearly instantly.\nLearning -> Forwarding (for shared media) happens after 1x forward-delay timer, 15 s by default."
   },
   {
     "id": "1725226119280-0",
@@ -7597,7 +8157,67 @@
     "tag": "2.0 Switching and Network Access::25_Spanning_Tree_Protocol",
     "deck": "Section 25",
     "front": "With Rapid PVST+, blocking ports are called […] ports.",
-    "back": "Alternate"
+    "back": "CCNA: Alternate is the usual redundant path toward the root. Backup is also a discarding role on a shared segment.\n\nOriginal deck: Alternate"
+  },
+  {
+    "id": "a34484f8022f",
+    "course": "2.0 Switching and Network Access",
+    "unit": "25_Spanning_Tree_Protocol",
+    "topic": "added for v2.0",
+    "tag": "2.0 Switching and Network Access::25_Spanning_Tree_Protocol::added for v2.0",
+    "deck": "Section 25",
+    "front": "A switch reports bridge priority 32788 in VLAN 20. What base priority was set, and what happens if a rival has base 28672?",
+    "back": "32788 − 20 = 32768. With the same VLAN extension the rival has a lower bridge ID and wins between these two, regardless of MAC."
+  },
+  {
+    "id": "b679a0a60256",
+    "course": "2.0 Switching and Network Access",
+    "unit": "25_Spanning_Tree_Protocol",
+    "topic": "added for v2.0",
+    "tag": "2.0 Switching and Network Access::25_Spanning_Tree_Protocol::added for v2.0",
+    "deck": "Section 25",
+    "front": "Two equal-cost links to the same root receive BPDUs from the root bridge's Gi0/2 and Gi0/3 with equal port priorities. Which link becomes the local root port?",
+    "back": "The link to the root bridge's Gi0/2 wins on the lower sender port ID. Compare sender bridge ID before sender port ID, then local port ID if still tied."
+  },
+  {
+    "id": "2c739b9e2255",
+    "course": "2.0 Switching and Network Access",
+    "unit": "25_Spanning_Tree_Protocol",
+    "topic": "added for v2.0",
+    "tag": "2.0 Switching and Network Access::25_Spanning_Tree_Protocol::added for v2.0",
+    "deck": "Section 25",
+    "front": "How do you select Rapid PVST+ globally and make this switch the intended secondary root for VLAN 20?",
+    "back": "`spanning-tree mode rapid-pvst` then `spanning-tree vlan 20 root secondary`. Check the actual Root ID and Bridge ID with `show spanning-tree vlan 20`."
+  },
+  {
+    "id": "d7b0d3c0744c",
+    "course": "2.0 Switching and Network Access",
+    "unit": "25_Spanning_Tree_Protocol",
+    "topic": "added for v2.0",
+    "tag": "2.0 Switching and Network Access::25_Spanning_Tree_Protocol::added for v2.0",
+    "deck": "Section 25",
+    "front": "A designated downlink receives superior BPDUs and enters root-inconsistent. A different port stops hearing expected BPDUs and becomes loop-inconsistent. Which guards acted?",
+    "back": "Root Guard on the downlink, Loop Guard on the second port. Both can recover automatically when the offending condition clears. BPDU Guard instead err-disables a protected port on a BPDU."
+  },
+  {
+    "id": "c4accc8dcc8e",
+    "course": "2.0 Switching and Network Access",
+    "unit": "25_Spanning_Tree_Protocol",
+    "topic": "added for v2.0",
+    "tag": "2.0 Switching and Network Access::25_Spanning_Tree_Protocol::added for v2.0",
+    "deck": "Section 25",
+    "front": "STP shows Po1 forwarding and Gi0/2 alternate for VLAN 20. Which command checks where a client's source MAC was learned?",
+    "back": "`show mac address-table address 0011.2233.4455` for that MAC. Check the VLAN 20 entry against the forwarding path after fresh traffic. An alternate port in discarding does not learn frames."
+  },
+  {
+    "id": "d2d2a9aaa188",
+    "course": "2.0 Switching and Network Access",
+    "unit": "25_Spanning_Tree_Protocol",
+    "topic": "added for v2.0",
+    "tag": "2.0 Switching and Network Access::25_Spanning_Tree_Protocol::added for v2.0",
+    "deck": "Section 25",
+    "front": "A redundant switch uplink should stay blocked if expected BPDUs disappear. Which interface command provides this protection?",
+    "back": "`spanning-tree guard loop`. Check `show spanning-tree inconsistentports` for loop-inconsistent ports. Root Guard serves a different purpose and cannot share the same interface."
   },
   {
     "id": "1649064302308-0",
@@ -7780,6 +8400,36 @@
     "back": "`channel-group 5 mode desirable`"
   },
   {
+    "id": "c5b89d7bf096",
+    "course": "2.0 Switching and Network Access",
+    "unit": "26_EtherChannel",
+    "topic": "added for v2.0",
+    "tag": "2.0 Switching and Network Access::26_EtherChannel::added for v2.0",
+    "deck": "Section 26",
+    "front": "Interpret `Po3(SU) LACP Gi0/1(P) Gi0/2(s)`. Is all capacity available?",
+    "back": "No. S = Layer 2, U = in use, P = bundled, lowercase s = suspended. Compare member settings and check `show lacp neighbor`."
+  },
+  {
+    "id": "3e630d75b5ea",
+    "course": "2.0 Switching and Network Access",
+    "unit": "26_EtherChannel",
+    "topic": "added for v2.0",
+    "tag": "2.0 Switching and Network Access::26_EtherChannel::added for v2.0",
+    "deck": "Section 26",
+    "front": "Where does the IP address go on a routed LACP bundle, and how should it appear in `show etherchannel summary`?",
+    "back": "Use routed members (`no switchport`) and put the IP on the routed Port-channel interface. Look for RU and bundled members marked P."
+  },
+  {
+    "id": "fd26baee2c53",
+    "course": "2.0 Switching and Network Access",
+    "unit": "26_EtherChannel",
+    "topic": "added for v2.0",
+    "tag": "2.0 Switching and Network Access::26_EtherChannel::added for v2.0",
+    "deck": "Section 26",
+    "front": "Four 1 Gb/s members are bundled. Why can one large TCP transfer still top out near 1 Gb/s?",
+    "back": "A flow normally hashes to one member to preserve order. Multiple flows may share the bundle. Check `show etherchannel load-balance`."
+  },
+  {
     "id": "1649084255116-0",
     "course": "4.0 Network Services and Security",
     "unit": "27_Switch_Security",
@@ -7847,7 +8497,7 @@
     "tag": "4.0 Network Services and Security::27_Switch_Security",
     "deck": "Section 27",
     "front": "To configure DAI, you need to have enabled […] already.",
-    "back": "DHCP snooping"
+    "back": "CCNA: DHCP snooping supplies dynamic bindings. DAI can also validate static hosts against an ARP ACL without a DHCP lease.\n\nOriginal deck: DHCP snooping"
   },
   {
     "id": "1649084922349-0",
@@ -7927,7 +8577,7 @@
     "tag": "4.0 Network Services and Security::27_Switch_Security",
     "deck": "Section 27",
     "front": "It is used to authenticate users on the network. They don't get access to the network at all until they put in a valid username and password which is checked by the authentication server.",
-    "back": "802.1x"
+    "back": "CCNA: 802.1X controls network access using EAP. Clients can authenticate with certificates as well as usernames and passwords.\n\nOriginal deck: 802.1x"
   },
   {
     "id": "1649085926553-0",
@@ -7984,7 +8634,7 @@
     "course": "4.0 Network Services and Security",
     "unit": "27_Switch_Security",
     "topic": "added for v2.0",
-    "tag": "4.0 Network Services and Security::27_Switch_Security",
+    "tag": "4.0 Network Services and Security::27_Switch_Security::added for v2.0",
     "deck": "Section 27",
     "front": "What does storm control do on a switch port?",
     "back": "Blocks broadcast, multicast or unicast traffic that rises above a set level"
@@ -7994,7 +8644,7 @@
     "course": "4.0 Network Services and Security",
     "unit": "27_Switch_Security",
     "topic": "added for v2.0",
-    "tag": "4.0 Network Services and Security::27_Switch_Security",
+    "tag": "4.0 Network Services and Security::27_Switch_Security::added for v2.0",
     "deck": "Section 27",
     "front": "What command limits broadcast traffic to 5% of this port's bandwidth?\n```\nSwitch(config-if)# ?\n```",
     "back": "`storm-control broadcast level 5`"
@@ -8004,7 +8654,7 @@
     "course": "4.0 Network Services and Security",
     "unit": "27_Switch_Security",
     "topic": "added for v2.0",
-    "tag": "4.0 Network Services and Security::27_Switch_Security",
+    "tag": "4.0 Network Services and Security::27_Switch_Security::added for v2.0",
     "deck": "Section 27",
     "front": "`storm-control action shutdown` is set and the level is exceeded. What state does the port go into?",
     "back": "err-disabled"
@@ -8014,7 +8664,7 @@
     "course": "4.0 Network Services and Security",
     "unit": "27_Switch_Security",
     "topic": "added for v2.0",
-    "tag": "4.0 Network Services and Security::27_Switch_Security",
+    "tag": "4.0 Network Services and Security::27_Switch_Security::added for v2.0",
     "deck": "Section 27",
     "front": "Which attack does IPv6 RA guard stop?",
     "back": "A rogue device that sends Router Advertisements to become the hosts' default gateway"
@@ -8024,10 +8674,50 @@
     "course": "4.0 Network Services and Security",
     "unit": "27_Switch_Security",
     "topic": "added for v2.0",
-    "tag": "4.0 Network Services and Security::27_Switch_Security",
+    "tag": "4.0 Network Services and Security::27_Switch_Security::added for v2.0",
     "deck": "Section 27",
     "front": "In an RA guard policy, which `device-role` do you use on ports to PCs, and which on the port to the real router?",
     "back": "`host` for PCs, which blocks Router Advertisements\n`router` for the router, which allows them"
+  },
+  {
+    "id": "9a24645d2d35",
+    "course": "4.0 Network Services and Security",
+    "unit": "27_Switch_Security",
+    "topic": "added for v2.0",
+    "tag": "4.0 Network Services and Security::27_Switch_Security::added for v2.0",
+    "deck": "Section 27",
+    "front": "DAI blocks a static printer on an untrusted port because no DHCP binding exists. How can you validate it without trusting the entire port?",
+    "back": "Permit the verified IP/MAC pair in an ARP ACL and apply it with `ip arp inspection filter PRINT vlan 20` for ACL PRINT and VLAN 20. Omit `static` if other clients need binding lookup."
+  },
+  {
+    "id": "0d1cf3ce970b",
+    "course": "4.0 Network Services and Security",
+    "unit": "27_Switch_Security",
+    "topic": "added for v2.0",
+    "tag": "4.0 Network Services and Security::27_Switch_Security::added for v2.0",
+    "deck": "Section 27",
+    "front": "Sticky MACs vanish after reload. Which step preserves learned entries, and which show command checks them?",
+    "back": "After the intended devices are learned, save with `copy running-config startup-config`. Check `show port-security address`."
+  },
+  {
+    "id": "44b2da34db89",
+    "course": "4.0 Network Services and Security",
+    "unit": "27_Switch_Security",
+    "topic": "added for v2.0",
+    "tag": "4.0 Network Services and Security::27_Switch_Security::added for v2.0",
+    "deck": "Section 27",
+    "front": "A phone and a PC share an access port. It err-disables on the second MAC with default port security enabled. Why?",
+    "back": "The default maximum is one, with violation mode shutdown. Verify both MACs and allow the required count, typically `switchport port-security maximum 2`, before recovering the port."
+  },
+  {
+    "id": "74018509059a",
+    "course": "4.0 Network Services and Security",
+    "unit": "27_Switch_Security",
+    "topic": "added for v2.0",
+    "tag": "4.0 Network Services and Security::27_Switch_Security::added for v2.0",
+    "deck": "Section 27",
+    "front": "You defined an RA Guard policy named EDGE for hosts. Which interface command actually applies it to a client access port?",
+    "back": "`ipv6 nd raguard attach-policy EDGE`. Verify placement. Applying a host policy to the router uplink can suppress legitimate Router Advertisements."
   },
   {
     "id": "1649072774679-0",
@@ -8230,6 +8920,46 @@
     "back": "log"
   },
   {
+    "id": "1f041b9a096e",
+    "course": "4.0 Network Services and Security",
+    "unit": "28_Access_Control_Lists",
+    "topic": "added for v2.0",
+    "tag": "4.0 Network Services and Security::28_Access_Control_Lists::added for v2.0",
+    "deck": "Section 28",
+    "front": "Which named ACL entry permits HTTPS from 10.10.30.0/24 to 10.10.20.5? The ACL is inbound on the Sales LAN interface.",
+    "back": "`permit tcp 10.10.30.0 0.0.0.255 host 10.10.20.5 eq 443`. The port follows the destination. Replies cross this interface outbound."
+  },
+  {
+    "id": "ad34a28d1932",
+    "course": "4.0 Network Services and Security",
+    "unit": "28_Access_Control_Lists",
+    "topic": "added for v2.0",
+    "tag": "4.0 Network Services and Security::28_Access_Control_Lists::added for v2.0",
+    "deck": "Section 28",
+    "front": "Why is `permit tcp any any established` different from a stateful firewall rule?",
+    "back": "It matches TCP packets with ACK or RST set. It has no session table and cannot verify a previous handshake."
+  },
+  {
+    "id": "de1461d05a5c",
+    "course": "4.0 Network Services and Security",
+    "unit": "28_Access_Control_Lists",
+    "topic": "added for v2.0",
+    "tag": "4.0 Network Services and Security::28_Access_Control_Lists::added for v2.0",
+    "deck": "Section 28",
+    "front": "In a named ACL, sequence 20 permits a subnet. How can you deny just 10.1.1.7 before that line and verify the result?",
+    "back": "In standard ACL mode, insert `15 deny host 10.1.1.7` if 15 is free and no earlier permit matches. Use `show ip access-lists` and check hit counts after a test."
+  },
+  {
+    "id": "1315bc027c4c",
+    "course": "4.0 Network Services and Security",
+    "unit": "28_Access_Control_Lists",
+    "topic": "added for v2.0",
+    "tag": "4.0 Network Services and Security::28_Access_Control_Lists::added for v2.0",
+    "deck": "Section 28",
+    "front": "How do you restrict inbound VTY access to 192.0.2.0/24 with standard ACL 15?",
+    "back": "Configure `access-list 15 permit 192.0.2.0 0.0.0.255` globally, then `access-class 15 in` under the VTY lines. Confirm your management source is allowed before applying."
+  },
+  {
     "id": "1648994567224-0",
     "course": "4.0 Network Services and Security",
     "unit": "29_NAT",
@@ -8377,7 +9107,7 @@
     "tag": "4.0 Network Services and Security::29_NAT",
     "deck": "Section 29",
     "front": "This keyword will allow multiple hosts to reuse the top address in the pool.",
-    "back": "overload"
+    "back": "CCNA: The keyword is overload. PAT shares a global address using transport ports or other identifiers. Do not assume a particular pool address is always first.\n\nOriginal deck: overload"
   },
   {
     "id": "1648998544227-0",
@@ -8450,6 +9180,46 @@
     "back": "`show ip nat statistics`"
   },
   {
+    "id": "1cad84c15c00",
+    "course": "4.0 Network Services and Security",
+    "unit": "29_NAT",
+    "topic": "added for v2.0",
+    "tag": "4.0 Network Services and Security::29_NAT::added for v2.0",
+    "deck": "Section 29",
+    "front": "Inside and outside interfaces are marked. ACL 10 selects the clients. Write the IOS PAT rule using the address on Gi0/1.",
+    "back": "`ip nat inside source list 10 interface GigabitEthernet0/1 overload`. Generate traffic from an inside client and check `show ip nat translations`."
+  },
+  {
+    "id": "e65a65798c08",
+    "course": "4.0 Network Services and Security",
+    "unit": "29_NAT",
+    "topic": "added for v2.0",
+    "tag": "4.0 Network Services and Security::29_NAT::added for v2.0",
+    "deck": "Section 29",
+    "front": "A NAT selection ACL denies 10.1.0.5. Does that alone stop this host sending packets through the router?",
+    "back": "No. This rule skips translation for that host. Filter traffic with a separate interface ACL if policy requires a drop."
+  },
+  {
+    "id": "902a4a5d361e",
+    "course": "4.0 Network Services and Security",
+    "unit": "29_NAT",
+    "topic": "added for v2.0",
+    "tag": "4.0 Network Services and Security::29_NAT::added for v2.0",
+    "deck": "Section 29",
+    "front": "A PAT entry shows inside global 203.0.113.9:40001 and inside local 10.1.0.5:53000. Which destination does a matching reply use before and after translation?",
+    "back": "Before translation the destination is 203.0.113.9:40001. The router maps it back to 10.1.0.5:53000."
+  },
+  {
+    "id": "c6d4d00d2bb6",
+    "course": "4.0 Network Services and Security",
+    "unit": "29_NAT",
+    "topic": "added for v2.0",
+    "tag": "4.0 Network Services and Security::29_NAT::added for v2.0",
+    "deck": "Section 29",
+    "front": "How do you map inside server 10.1.0.5 permanently to 203.0.113.9 on an IOS XE router?",
+    "back": "`ip nat inside source static 10.1.0.5 203.0.113.9`. Mark the inside and outside interfaces and ensure the upstream has a path to the global address."
+  },
+  {
     "id": "1648852645861-0",
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "30_IPv6",
@@ -8477,7 +9247,7 @@
     "tag": "1.0 Network Infrastructure and Connectivity::30_IPv6",
     "deck": "Section 30",
     "front": "IPv6 standards state that addresses assigned to individual hosts should use this mask.",
-    "back": "/64"
+    "back": "CCNA: A /64 is typical for Ethernet SLAAC. A routed host entry uses /128 and a point-to-point router link can use /127.\n\nOriginal deck: /64"
   },
   {
     "id": "1648853076291-0",
@@ -8547,7 +9317,7 @@
     "tag": "1.0 Network Infrastructure and Connectivity::30_IPv6",
     "deck": "Section 30",
     "front": "This Neighbor Discovery message type is sent to the Solicited-Node multicast address, which reaches all hosts on the subnet.",
-    "back": "Neighbor Solicitation"
+    "back": "CCNA: Neighbor Solicitation for address resolution targets a solicited-node group derived from the low 24 bits of the target. Only group members process it. The all-nodes group is ff02::1.\n\nOriginal deck: Neighbor Solicitation"
   },
   {
     "id": "1648856008304-0",
@@ -8697,14 +9467,14 @@
     "tag": "1.0 Network Infrastructure and Connectivity::30_IPv6",
     "deck": "Section 30",
     "front": "IPv6 link-local addresses are assigned from this range.",
-    "back": "FE80::/10 – FEB0::/10"
+    "back": "CCNA: The reserved block is FE80::/10 (first hextet FE80 through FEBF). RFC 4291 link-local addresses have the next 54 bits zero, giving FE80::/64 plus the interface ID.\n\nOriginal deck: FE80::/10 – FEB0::/10"
   },
   {
     "id": "51241cdab6d9",
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "30_IPv6",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::30_IPv6",
+    "tag": "1.0 Network Infrastructure and Connectivity::30_IPv6::added for v2.0",
     "deck": "Section 30",
     "front": "A router's LAN interface has a global IPv6 address, but hosts there get no prefix from SLAAC. Which global command is missing?",
     "back": "`ipv6 unicast-routing`"
@@ -8714,17 +9484,17 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "30_IPv6",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::30_IPv6",
+    "tag": "1.0 Network Infrastructure and Connectivity::30_IPv6::added for v2.0",
     "deck": "Section 30",
     "front": "What prefix length do SLAAC and modified EUI-64 need?",
-    "back": "/64"
+    "back": "On Ethernet, /64 leaves 64 bits for the interface ID. SLAAC can also use a stable or temporary ID instead of a MAC-derived one."
   },
   {
     "id": "0ec9e8cdfa93",
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "30_IPv6",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::30_IPv6",
+    "tag": "1.0 Network Infrastructure and Connectivity::30_IPv6::added for v2.0",
     "deck": "Section 30",
     "front": "A static IPv6 route uses the next hop FE80::2. What else must the command name?",
     "back": "The exit interface, because a link-local address is only valid on its own link"
@@ -8734,7 +9504,7 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "30_IPv6",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::30_IPv6",
+    "tag": "1.0 Network Infrastructure and Connectivity::30_IPv6::added for v2.0",
     "deck": "Section 30",
     "front": "What command sets an IPv6 default route through 2001:DB8:1::1?\n```\nRouter(config)# ?\n```",
     "back": "`ipv6 route ::/0 2001:DB8:1::1`"
@@ -8744,10 +9514,60 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "30_IPv6",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::30_IPv6",
+    "tag": "1.0 Network Infrastructure and Connectivity::30_IPv6::added for v2.0",
     "deck": "Section 30",
     "front": "What prefix length makes a host route in IPv4, and in IPv6?",
     "back": "/32 and /128"
+  },
+  {
+    "id": "0ad400518e28",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "30_IPv6",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::30_IPv6::added for v2.0",
+    "deck": "Section 30",
+    "front": "Build the modified EUI-64 address for MAC 00:1A:2B:3C:4D:5E on 2001:db8:7:1::/64.",
+    "back": "`2001:db8:7:1:21a:2bff:fe3c:4d5e`. Insert FF:FE in the middle and flip the U/L bit in the first byte (00 → 02)."
+  },
+  {
+    "id": "2952b620814a",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "30_IPv6",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::30_IPv6::added for v2.0",
+    "deck": "Section 30",
+    "front": "A host forms a global IPv6 address from an RA but has no default router. The RA has Router Lifetime 0. Why?",
+    "back": "The autonomous prefix and its lifetimes can support SLAAC even when the sender offers no default route. Check for another RA with a nonzero router lifetime."
+  },
+  {
+    "id": "3fc1c0778026",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "30_IPv6",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::30_IPv6::added for v2.0",
+    "deck": "Section 30",
+    "front": "Which solicited-node group is used to resolve 2001:db8::12:3456, and how is it derived?",
+    "back": "`ff02::1:ff12:3456`. Append the target's low 24 bits (12:34:56) to `ff02::1:ff00:0/104`. All nodes on the link use a different group, `ff02::1`."
+  },
+  {
+    "id": "4442c2137c94",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "30_IPv6",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::30_IPv6::added for v2.0",
+    "deck": "Section 30",
+    "front": "A /56 allocation is split into ordinary /64 LANs. How many fit?",
+    "back": "256. The extra 8 bits identify subnets. For 2001:db8:1:1200::/56 the fourth hextet ranges from 1200 to 12ff."
+  },
+  {
+    "id": "ca6f13417f37",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "30_IPv6",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::30_IPv6::added for v2.0",
+    "deck": "Section 30",
+    "front": "Write an IPv6 floating static route for 2001:db8:9::/64 via FE80::2 on Gi0/1, behind OSPFv3. Use AD 150.",
+    "back": "`ipv6 route 2001:db8:9::/64 GigabitEthernet0/1 FE80::2 150`. Name the link for the link-local next hop. OSPFv3 wins at 110 for the same prefix."
   },
   {
     "id": "1648891176693-0",
@@ -8787,7 +9607,7 @@
     "tag": "4.0 Network Services and Security::31_Wide_Area_Networks",
     "deck": "Section 31",
     "front": "This Site-to-Site VPN configuration option is open standard and it does not support multicast.",
-    "back": "IPsec Tunnel"
+    "back": "CCNA: The limitation describes classic unicast policy-based IPsec. GRE over IPsec and multicast-capable VPN designs can carry multicast.\n\nOriginal deck: IPsec Tunnel"
   },
   {
     "id": "1648891561356-0",
@@ -8817,7 +9637,7 @@
     "tag": "4.0 Network Services and Security::31_Wide_Area_Networks",
     "deck": "Section 31",
     "front": "This Site-to-Site IPsec VPN configuration option is Cisco proprietary. It enables a scalable, centralised policy for VPN over a non-public infrastructure.",
-    "back": "GETVPN (Group Encrypted Transport VPN)\nGETVPN (Group Encrypted Transport VPN) is Cisco proprietary, uses a central key server for centralized policy and key management, and is designed to secure traffic over a private WAN such as MPLS without adding tunnels.\nGETVPN uses IPsec transport mode to encrypt traffic while preserving the original IP header."
+    "back": "CCNA: GETVPN uses IPsec tunnel mode with header preservation. Copying the original addresses into the outer header lets the provider route on them.\n\nOriginal deck: GETVPN (Group Encrypted Transport VPN)\nGETVPN (Group Encrypted Transport VPN) is Cisco proprietary, uses a central key server for centralized policy and key management, and is designed to secure traffic over a private WAN such as MPLS without adding tunnels.\nGETVPN uses IPsec transport mode to encrypt traffic while preserving the original IP header."
   },
   {
     "id": "1648891862384-0",
@@ -9014,6 +9834,16 @@
     }
   },
   {
+    "id": "3dbbd1fddf0b",
+    "course": "4.0 Network Services and Security",
+    "unit": "31_Wide_Area_Networks",
+    "topic": "added for v2.0",
+    "tag": "4.0 Network Services and Security::31_Wide_Area_Networks::added for v2.0",
+    "deck": "Section 31",
+    "front": "A remote employee connects from a laptop to headquarters. A branch router also connects to headquarters for its entire LAN. Which VPN type fits each?",
+    "back": "The laptop uses remote access. The branch uses site-to-site, with gateways handling protection for hosts at each site."
+  },
+  {
     "id": "1648893756048-0",
     "course": "Extra (not in v2.0)",
     "unit": "32_Security_Threat_Landscape",
@@ -9151,7 +9981,7 @@
     "tag": "4.0 Network Services and Security::32_Security_Threat_Landscape",
     "deck": "Section 32",
     "front": "This type of encryption uses private and public key pairs where in the data encrypted with the public key can only be decrypted with the private key, and vice versa.",
-    "back": "Asymmetric encryption"
+    "back": "CCNA: Public-key encryption uses the recipient's public key. The private key decrypts. Signing and verification are separate operations, not encryption in reverse.\n\nOriginal deck: Asymmetric encryption"
   },
   {
     "id": "1648894667914-0",
@@ -9161,7 +9991,7 @@
     "tag": "4.0 Network Services and Security::32_Security_Threat_Landscape",
     "deck": "Section 32",
     "front": "RSA and ECDSA are […] encryption algorithms.",
-    "back": "asymmetric"
+    "back": "CCNA: Both are asymmetric algorithms. ECDSA is a signature algorithm, not encryption. RSA has separate encryption and signature schemes.\n\nOriginal deck: asymmetric"
   },
   {
     "id": "1648894726476-0",
@@ -9264,6 +10094,26 @@
     "back": "Transport mode"
   },
   {
+    "id": "cde84f82eb09",
+    "course": "4.0 Network Services and Security",
+    "unit": "32_Security_Threat_Landscape",
+    "topic": "added for v2.0",
+    "tag": "4.0 Network Services and Security::32_Security_Threat_Landscape::added for v2.0",
+    "deck": "Section 32",
+    "front": "A trace shows IKE on UDP 500, then encrypted traffic on UDP 4500 across a NAT device. Is ESP TCP port 50?",
+    "back": "No. Native ESP is IP protocol 50. NAT traversal wraps ESP in UDP 4500. IKE can use that port too."
+  },
+  {
+    "id": "68ff9ceed0b2",
+    "course": "4.0 Network Services and Security",
+    "unit": "32_Security_Threat_Landscape",
+    "topic": "added for v2.0",
+    "tag": "4.0 Network Services and Security::32_Security_Threat_Landscape::added for v2.0",
+    "deck": "Section 32",
+    "front": "With ESP encryption, which IP header can a transit router read in tunnel mode versus transport mode?",
+    "back": "Tunnel mode adds a visible outer IP header and protects the original packet. Transport mode keeps the original IP header visible and protects the upper-layer payload."
+  },
+  {
     "id": "1648975700304-0",
     "course": "4.0 Network Services and Security",
     "unit": "33_Cisco_Device_Security",
@@ -9321,7 +10171,7 @@
     "tag": "4.0 Network Services and Security::33_Cisco_Device_Security",
     "deck": "Section 33",
     "front": "A digital key with a length of at least […] bits must be generated to enable SSHv2 login.",
-    "back": "768"
+    "back": "CCNA: For IOS XE 17.10 and later use RSA keys of at least 2048 bits for SSH. The value below is a historical minimum.\n\nOriginal deck: 768"
   },
   {
     "id": "1648976403822-0",
@@ -9361,7 +10211,7 @@
     "tag": "4.0 Network Services and Security::33_Cisco_Device_Security",
     "deck": "Section 33",
     "front": "This is the command to generate a digital certificate.",
-    "back": "`crypto key generate rsa`"
+    "back": "CCNA: `crypto key generate rsa` generates a key pair. A certificate binds an identity to a public key and requires a separate signing or enrollment step.\n\nOriginal deck: `crypto key generate rsa`"
   },
   {
     "id": "1648978606228-0",
@@ -9441,7 +10291,7 @@
     "tag": "4.0 Network Services and Security::33_Cisco_Device_Security",
     "deck": "Section 33",
     "front": "This command shows all passwords in the running configuration in an encrypted/obfuscated form.",
-    "back": "`service password-encryption`"
+    "back": "CCNA: This obfuscates supported clear-text passwords (typically reversible type 7). It does not secure every credential. Use an appropriate secret type where supported.\n\nOriginal deck: `service password-encryption`"
   },
   {
     "id": "1648980455933-0",
@@ -9528,7 +10378,7 @@
     "course": "4.0 Network Services and Security",
     "unit": "33_Cisco_Device_Security",
     "topic": "added for v2.0",
-    "tag": "4.0 Network Services and Security::33_Cisco_Device_Security",
+    "tag": "4.0 Network Services and Security::33_Cisco_Device_Security::added for v2.0",
     "deck": "Section 33",
     "front": "What command turns on AAA?\n```\nRouter(config)# ?\n```",
     "back": "`aaa new-model`"
@@ -9538,7 +10388,7 @@
     "course": "4.0 Network Services and Security",
     "unit": "33_Cisco_Device_Security",
     "topic": "added for v2.0",
-    "tag": "4.0 Network Services and Security::33_Cisco_Device_Security",
+    "tag": "4.0 Network Services and Security::33_Cisco_Device_Security::added for v2.0",
     "deck": "Section 33",
     "front": "What does `local` do at the end of `aaa authentication login default group tacacs+ local`?",
     "back": "Uses local usernames if no TACACS+ server answers. It does not help if the server rejects the login"
@@ -9548,10 +10398,40 @@
     "course": "4.0 Network Services and Security",
     "unit": "33_Cisco_Device_Security",
     "topic": "added for v2.0",
-    "tag": "4.0 Network Services and Security::33_Cisco_Device_Security",
+    "tag": "4.0 Network Services and Security::33_Cisco_Device_Security::added for v2.0",
     "deck": "Section 33",
     "front": "Which transport protocol and ports do RADIUS and TACACS+ use?",
     "back": "RADIUS: UDP 1812 and 1813\nTACACS+: TCP 49"
+  },
+  {
+    "id": "1e463aa7ac0a",
+    "course": "4.0 Network Services and Security",
+    "unit": "33_Cisco_Device_Security",
+    "topic": "added for v2.0",
+    "tag": "4.0 Network Services and Security::33_Cisco_Device_Security::added for v2.0",
+    "deck": "Section 33",
+    "front": "An AAA login list named OPS already exists. What command selects it on VTY lines, and how is the default list different?",
+    "back": "Use `login authentication OPS` under the intended VTY lines. The default list normally applies where no named list overrides it. Test a second session before closing the first."
+  },
+  {
+    "id": "4ceb0394f899",
+    "course": "4.0 Network Services and Security",
+    "unit": "33_Cisco_Device_Security",
+    "topic": "added for v2.0",
+    "tag": "4.0 Network Services and Security::33_Cisco_Device_Security::added for v2.0",
+    "deck": "Section 33",
+    "front": "With a local user already configured, how do you use the default RADIUS group first and local login only on server errors?",
+    "back": "Enable `aaa new-model`, then `aaa authentication login default group radius local`. Configure reachable servers first. An explicit Access-Reject stops the list."
+  },
+  {
+    "id": "d3be46708302",
+    "course": "4.0 Network Services and Security",
+    "unit": "33_Cisco_Device_Security",
+    "topic": "added for v2.0",
+    "tag": "4.0 Network Services and Security::33_Cisco_Device_Security::added for v2.0",
+    "deck": "Section 33",
+    "front": "A TACACS+ user logs in but a particular command is denied. Which AAA function should you check, and which one records the attempt?",
+    "back": "Check command authorization for the denial. Accounting records activity when configured. Authentication already established the user's identity."
   },
   {
     "id": "1648973463954-0",
@@ -9661,7 +10541,7 @@
     "tag": "5.0 AI, and Network Operations and Management::34_Network_Device_Management",
     "deck": "Section 34",
     "front": "What command will you enter to enable debug output to the VTY lines?\n```\nR1#\n```",
-    "back": "`terminal monitor`"
+    "back": "CCNA: `terminal monitor` enables delivery to the current remote session. Debug messages also require a monitor threshold that includes level 7.\n\nOriginal deck: `terminal monitor`"
   },
   {
     "id": "1648974411565-0",
@@ -9802,6 +10682,26 @@
     "deck": "Section 34",
     "front": "In this SNMPv3 security level, no authentication password is exchanged and the communications between\nthe agent and the server are not encrypted.",
     "back": "noAuthNoPriv"
+  },
+  {
+    "id": "7a373ac2240a",
+    "course": "5.0 AI, and Network Operations and Management",
+    "unit": "34_Network_Device_Management",
+    "topic": "added for v2.0",
+    "tag": "5.0 AI, and Network Operations and Management::34_Network_Device_Management::added for v2.0",
+    "deck": "Section 34",
+    "front": "Read `%LINK-3-UPDOWN: Interface Gi0/1, changed state to down`. Identify the facility, severity and mnemonic. Would `logging trap warnings` include it?",
+    "back": "LINK, 3 (errors), UPDOWN. Yes. Warnings includes severities 0–4. The message records the transition, not its cause."
+  },
+  {
+    "id": "9916c1cd5227",
+    "course": "5.0 AI, and Network Operations and Management",
+    "unit": "34_Network_Device_Management",
+    "topic": "added for v2.0",
+    "tag": "5.0 AI, and Network Operations and Management::34_Network_Device_Management::added for v2.0",
+    "deck": "Section 34",
+    "front": "SNMP polling works on UDP 161 but the NMS receives no unsolicited alerts. Which direction and port do you check?",
+    "back": "Agent to manager, destination UDP 162. Check the notification target and enabled events. Informs expect a response, traps do not."
   },
   {
     "id": "1648923420918-0",
@@ -10305,6 +11205,16 @@
     }
   },
   {
+    "id": "0be517778275",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "36_Cloud_Computing",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::36_Cloud_Computing::added for v2.0",
+    "deck": "Section 36",
+    "front": "Two workloads need incompatible OS kernels. Choose between two ordinary containers on one host and two VMs. Why?",
+    "back": "Use VMs. Each boots its own guest kernel. Ordinary containers share the host kernel and package their application and user-space dependencies."
+  },
+  {
     "id": "1648981623506-0",
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "37_Wireless_Fundamentals",
@@ -10422,7 +11332,7 @@
     "tag": "1.0 Network Infrastructure and Connectivity::37_Wireless_Fundamentals",
     "deck": "Section 37",
     "front": "Devices within the Basic Service Set are identified by […] and that is based on their MAC address.",
-    "back": "Basic Service Set Identifier (BSSID)"
+    "back": "CCNA: The BSSID identifies the basic service set, typically a specific AP radio's WLAN. A client station has its own MAC.\n\nOriginal deck: Basic Service Set Identifier (BSSID)"
   },
   {
     "id": "1648982992506-0",
@@ -10512,7 +11422,7 @@
     "tag": "1.0 Network Infrastructure and Connectivity::37_Wireless_Fundamentals",
     "deck": "Section 37",
     "front": "Wi-Fi services operate in the […] GHz and […] GHz frequency spectrum. Wi-Fi 6 also added the […] GHz frequency spectrum in 2021.",
-    "back": "2.4\n5\n6"
+    "back": "CCNA: The 6 GHz extension is Wi-Fi 6E. A Wi-Fi 6 label alone does not guarantee a 6 GHz radio.\n\nOriginal deck: 2.4\n5\n6"
   },
   {
     "id": "1648983724799-0",
@@ -10542,7 +11452,7 @@
     "tag": "1.0 Network Infrastructure and Connectivity::37_Wireless_Fundamentals",
     "deck": "Section 37",
     "front": "WPA […] uses pre-shared keys (PSKs).",
-    "back": "Personal"
+    "back": "CCNA: Personal uses PSK in WPA/WPA2. WPA3-Personal uses SAE. Enterprise normally uses 802.1X/EAP.\n\nOriginal deck: Personal"
   },
   {
     "id": "1648983997848-0",
@@ -10559,7 +11469,7 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "37_Wireless_Fundamentals",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::37_Wireless_Fundamentals",
+    "tag": "1.0 Network Infrastructure and Connectivity::37_Wireless_Fundamentals::added for v2.0",
     "deck": "Section 37",
     "front": "A wall or a person weakens a wireless signal that passes through. What is this called?",
     "back": "Absorption"
@@ -10569,7 +11479,7 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "37_Wireless_Fundamentals",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::37_Wireless_Fundamentals",
+    "tag": "1.0 Network Infrastructure and Connectivity::37_Wireless_Fundamentals::added for v2.0",
     "deck": "Section 37",
     "front": "A wireless signal bounces off a metal surface. What is this called?",
     "back": "Reflection"
@@ -10579,7 +11489,7 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "37_Wireless_Fundamentals",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::37_Wireless_Fundamentals",
+    "tag": "1.0 Network Infrastructure and Connectivity::37_Wireless_Fundamentals::added for v2.0",
     "deck": "Section 37",
     "front": "Reflections make copies of one wireless signal arrive at slightly different times. What is this called?",
     "back": "Multipath"
@@ -10589,7 +11499,7 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "37_Wireless_Fundamentals",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::37_Wireless_Fundamentals",
+    "tag": "1.0 Network Infrastructure and Connectivity::37_Wireless_Fundamentals::added for v2.0",
     "deck": "Section 37",
     "front": "Which signal is stronger, -45 dBm or -75 dBm?",
     "back": "-45 dBm"
@@ -10599,7 +11509,7 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "37_Wireless_Fundamentals",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::37_Wireless_Fundamentals",
+    "tag": "1.0 Network Infrastructure and Connectivity::37_Wireless_Fundamentals::added for v2.0",
     "deck": "Section 37",
     "front": "What does SNR compare, and is a high or a low value better?",
     "back": "The received signal with the background noise. High is better"
@@ -10609,7 +11519,7 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "37_Wireless_Fundamentals",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::37_Wireless_Fundamentals",
+    "tag": "1.0 Network Infrastructure and Connectivity::37_Wireless_Fundamentals::added for v2.0",
     "deck": "Section 37",
     "front": "Two APs in range of each other use the same channel. What kind of interference is this?",
     "back": "Co-channel interference"
@@ -10619,7 +11529,7 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "37_Wireless_Fundamentals",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::37_Wireless_Fundamentals",
+    "tag": "1.0 Network Infrastructure and Connectivity::37_Wireless_Fundamentals::added for v2.0",
     "deck": "Section 37",
     "front": "Two APs in range of each other use channels 1 and 3 on 2.4 GHz. What kind of interference is this?",
     "back": "Adjacent-channel interference"
@@ -10629,10 +11539,50 @@
     "course": "1.0 Network Infrastructure and Connectivity",
     "unit": "37_Wireless_Fundamentals",
     "topic": "added for v2.0",
-    "tag": "1.0 Network Infrastructure and Connectivity::37_Wireless_Fundamentals",
+    "tag": "1.0 Network Infrastructure and Connectivity::37_Wireless_Fundamentals::added for v2.0",
     "deck": "Section 37",
     "front": "Name three sources of 2.4 GHz interference that are not Wi-Fi.",
     "back": "Microwave ovens, Bluetooth devices and cordless phones"
+  },
+  {
+    "id": "4a94034287a1",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "37_Wireless_Fundamentals",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::37_Wireless_Fundamentals::added for v2.0",
+    "deck": "Section 37",
+    "front": "An AP tunnels all client traffic to a WLC. Another AP locally bridges two tagged client VLANs. What switchport fits each?",
+    "back": "The first can use an access port in the AP management VLAN. The second needs a trunk carrying the client VLANs and management traffic with matching tags or native VLAN."
+  },
+  {
+    "id": "c1c3e73ba847",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "37_Wireless_Fundamentals",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::37_Wireless_Fundamentals::added for v2.0",
+    "deck": "Section 37",
+    "front": "A laptop sees −60 dBm signal and −85 dBm noise. What is the SNR? If the noise rises to −70 dBm, what changes?",
+    "back": "25 dB initially, then 10 dB. Signal strength is unchanged, but the lower SNR can cause retries and lower data rates."
+  },
+  {
+    "id": "67f86e7b60a7",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "37_Wireless_Fundamentals",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::37_Wireless_Fundamentals::added for v2.0",
+    "deck": "Section 37",
+    "front": "A 6 GHz guest WLAN needs encryption without a shared password. Which mode fits, and can a WPA2-only client join it?",
+    "back": "Enhanced Open (OWE) with protected management frames. A WPA2-only device cannot join this 6 GHz WLAN. OWE encrypts the link without authenticating the user."
+  },
+  {
+    "id": "f2bc2d6b174f",
+    "course": "1.0 Network Infrastructure and Connectivity",
+    "unit": "37_Wireless_Fundamentals",
+    "topic": "added for v2.0",
+    "tag": "1.0 Network Infrastructure and Connectivity::37_Wireless_Fundamentals::added for v2.0",
+    "deck": "Section 37",
+    "front": "How do WPA2-Personal, WPA3-Personal and Enterprise WLANs authenticate clients?",
+    "back": "WPA2-Personal uses a PSK, WPA3-Personal uses SAE. Enterprise typically uses 802.1X/EAP with a RADIUS server and individual credentials or certificates."
   },
   {
     "id": "1648984193941-0",
@@ -10939,7 +11889,7 @@
     "course": "5.0 AI, and Network Operations and Management",
     "unit": "38_Automation_and_Programmability",
     "topic": "added for v2.0",
-    "tag": "5.0 AI, and Network Operations and Management::38_Automation_and_Programmability",
+    "tag": "5.0 AI, and Network Operations and Management::38_Automation_and_Programmability::added for v2.0",
     "deck": "Section 38",
     "front": "Name the five network management approaches in the v2.0 exam topics.",
     "back": "Device-based\nCloud-based\nController-based\nAutomation-based\nInfrastructure as code"
@@ -10949,17 +11899,17 @@
     "course": "5.0 AI, and Network Operations and Management",
     "unit": "38_Automation_and_Programmability",
     "topic": "added for v2.0",
-    "tag": "5.0 AI, and Network Operations and Management::38_Automation_and_Programmability",
+    "tag": "5.0 AI, and Network Operations and Management::38_Automation_and_Programmability::added for v2.0",
     "deck": "Section 38",
     "front": "How does Ansible connect to a Cisco router, and what must you install on the router?",
-    "back": "Over SSH. Nothing: Ansible is agentless"
+    "back": "For IOS with `network_cli`, it uses SSH. No Ansible agent is installed on the router."
   },
   {
     "id": "549cbadf599e",
     "course": "5.0 AI, and Network Operations and Management",
     "unit": "38_Automation_and_Programmability",
     "topic": "added for v2.0",
-    "tag": "5.0 AI, and Network Operations and Management::38_Automation_and_Programmability",
+    "tag": "5.0 AI, and Network Operations and Management::38_Automation_and_Programmability::added for v2.0",
     "deck": "Section 38",
     "front": "Which Ansible file lists the devices, and which lists the tasks to run?",
     "back": "The inventory lists devices. The playbook, in YAML, lists tasks"
@@ -10969,7 +11919,7 @@
     "course": "5.0 AI, and Network Operations and Management",
     "unit": "38_Automation_and_Programmability",
     "topic": "added for v2.0",
-    "tag": "5.0 AI, and Network Operations and Management::38_Automation_and_Programmability",
+    "tag": "5.0 AI, and Network Operations and Management::38_Automation_and_Programmability::added for v2.0",
     "deck": "Section 38",
     "front": "Which Ansible module runs `show` commands on a Cisco router, and which one changes its configuration?",
     "back": "`ios_command` runs commands. `ios_config` changes the configuration"
@@ -10979,10 +11929,40 @@
     "course": "5.0 AI, and Network Operations and Management",
     "unit": "38_Automation_and_Programmability",
     "topic": "added for v2.0",
-    "tag": "5.0 AI, and Network Operations and Management::38_Automation_and_Programmability",
+    "tag": "5.0 AI, and Network Operations and Management::38_Automation_and_Programmability::added for v2.0",
     "deck": "Section 38",
     "front": "You run an Ansible playbook a second time and it reports `changed=0`. What does that mean?",
     "back": "No task reported a change. That alone does not prove the configuration is right: unreachable devices, skipped tasks and `show` commands also give `changed=0`"
+  },
+  {
+    "id": "bbad3ffad3a3",
+    "course": "5.0 AI, and Network Operations and Management",
+    "unit": "38_Automation_and_Programmability",
+    "topic": "added for v2.0",
+    "tag": "5.0 AI, and Network Operations and Management::38_Automation_and_Programmability::added for v2.0",
+    "deck": "Section 38",
+    "front": "A team reviews a versioned desired network configuration in Git before automatic deployment. Which management approach does this illustrate?",
+    "back": "Infrastructure as code. A controller or automation engine can apply the reviewed definition. These approaches can be combined."
+  },
+  {
+    "id": "a1e3c9e566d0",
+    "course": "5.0 AI, and Network Operations and Management",
+    "unit": "38_Automation_and_Programmability",
+    "topic": "added for v2.0",
+    "tag": "5.0 AI, and Network Operations and Management::38_Automation_and_Programmability::added for v2.0",
+    "deck": "Section 38",
+    "front": "How can you check which routers a playbook will target, then run it only on inventory host r1?",
+    "back": "Preview with `ansible-playbook -i hosts.yml check.yml --limit r1 --list-hosts`. Remove `--list-hosts` to execute. The limit intersects the play's host pattern."
+  },
+  {
+    "id": "fe92875c1d56",
+    "course": "5.0 AI, and Network Operations and Management",
+    "unit": "38_Automation_and_Programmability",
+    "topic": "added for v2.0",
+    "tag": "5.0 AI, and Network Operations and Management::38_Automation_and_Programmability::added for v2.0",
+    "deck": "Section 38",
+    "front": "An ios_command task runs two show commands and registers result. Which expression returns the text of the second response?",
+    "back": "`result.stdout[1]`. Responses follow command order, starting at index 0. Use `result.stdout_lines[1]` for the same output split into lines."
   },
   {
     "id": "1724499150904-0",
@@ -11199,7 +12179,7 @@
     "tag": "Extra (not in v2.0)::39_AI_and_Machine_Learning",
     "deck": "Section 39",
     "front": "Which Generative AI model is better for network diagrams because they produce more detailed output?",
-    "back": "Generative Adversarial Networks (GANs)"
+    "back": "CCNA: GAN is the course comparison with a VAE. No model family guarantees better network diagrams. Check the links and labels against the real topology.\n\nOriginal deck: Generative Adversarial Networks (GANs)"
   },
   {
     "id": "1724508181056-0",
@@ -11316,7 +12296,7 @@
     "course": "5.0 AI, and Network Operations and Management",
     "unit": "39_AI_and_Machine_Learning",
     "topic": "added for v2.0",
-    "tag": "5.0 AI, and Network Operations and Management::39_AI_and_Machine_Learning",
+    "tag": "5.0 AI, and Network Operations and Management::39_AI_and_Machine_Learning::added for v2.0",
     "deck": "Section 39",
     "front": "What makes an AI system agentic?",
     "back": "It works towards a goal: it plans steps, uses tools and checks the results"
@@ -11326,7 +12306,7 @@
     "course": "5.0 AI, and Network Operations and Management",
     "unit": "39_AI_and_Machine_Learning",
     "topic": "added for v2.0",
-    "tag": "5.0 AI, and Network Operations and Management::39_AI_and_Machine_Learning",
+    "tag": "5.0 AI, and Network Operations and Management::39_AI_and_Machine_Learning::added for v2.0",
     "deck": "Section 39",
     "front": "What does \"human in the loop\" mean for agentic AI in network operations?",
     "back": "A person approves a change before the agent applies it"
@@ -11336,7 +12316,7 @@
     "course": "5.0 AI, and Network Operations and Management",
     "unit": "39_AI_and_Machine_Learning",
     "topic": "added for v2.0",
-    "tag": "5.0 AI, and Network Operations and Management::39_AI_and_Machine_Learning",
+    "tag": "5.0 AI, and Network Operations and Management::39_AI_and_Machine_Learning::added for v2.0",
     "deck": "Section 39",
     "front": "Which four prompt components do the v2.0 exam topics name?",
     "back": "Data classification\nOutput format\nPersona\nInstructions"
@@ -11346,7 +12326,7 @@
     "course": "5.0 AI, and Network Operations and Management",
     "unit": "39_AI_and_Machine_Learning",
     "topic": "added for v2.0",
-    "tag": "5.0 AI, and Network Operations and Management::39_AI_and_Machine_Learning",
+    "tag": "5.0 AI, and Network Operations and Management::39_AI_and_Machine_Learning::added for v2.0",
     "deck": "Section 39",
     "front": "What does the persona in a prompt do?",
     "back": "Tells the AI which role to answer as, such as a senior network engineer"
@@ -11356,9 +12336,29 @@
     "course": "5.0 AI, and Network Operations and Management",
     "unit": "39_AI_and_Machine_Learning",
     "topic": "added for v2.0",
-    "tag": "5.0 AI, and Network Operations and Management::39_AI_and_Machine_Learning",
+    "tag": "5.0 AI, and Network Operations and Management::39_AI_and_Machine_Learning::added for v2.0",
     "deck": "Section 39",
     "front": "What should you remove from a running configuration before pasting it into a public AI tool?",
-    "back": "Passwords and hashes, keys, SNMP communities, and addresses or names that identify the company"
+    "back": "First check whether policy allows sharing at all. If permitted, send only the necessary lines, replacing secrets, hashes, identifying names and addresses with consistent placeholders."
+  },
+  {
+    "id": "2e62fe42327b",
+    "course": "5.0 AI, and Network Operations and Management",
+    "unit": "39_AI_and_Machine_Learning",
+    "topic": "added for v2.0",
+    "tag": "5.0 AI, and Network Operations and Management::39_AI_and_Machine_Learning::added for v2.0",
+    "deck": "Section 39",
+    "front": "Which prompt better supports diagnosis: 'Fix the network' or 'As a NOC engineer, use these approved, redacted logs. Return a table of evidence, hypotheses and read-only checks. Flag missing data.'?",
+    "back": "The second specifies the role, permitted input, format and task. Verify the classification and tool approval before sharing even redacted data."
+  },
+  {
+    "id": "95c479f399e9",
+    "course": "5.0 AI, and Network Operations and Management",
+    "unit": "39_AI_and_Machine_Learning",
+    "topic": "added for v2.0",
+    "tag": "5.0 AI, and Network Operations and Management::39_AI_and_Machine_Learning::added for v2.0",
+    "deck": "Section 39",
+    "front": "An AI assistant recommends resetting OSPF because two neighbours show 2WAY. What read-only evidence should you request first?",
+    "back": "Check network type and DR/BDR roles with `show ip ospf interface` and `show ip ospf neighbor`. Two DROTHERs on a broadcast LAN normally stay 2-Way. Avoid a disruptive reset."
   }
 ]

@@ -100,15 +100,16 @@
 </div>
 <p>差的 prompt：<code>write me an ACL</code>。先完成 <b>Data classification 檢查</b>（確認已刪除真實公司名、密碼同 production IP，只用 RFC 5737 / lab IP），再寫清楚的 prompt：</p>
 <pre class="plain"><code>You are a senior Cisco network engineer.       &lt;- persona
-Platform: IOS XE 17.9 router, applied on G0/1. &lt;- context
+Platform: IOS XE lab. G0/1 inbound from users. &lt;- context
 Write a named extended ACL that permits only   &lt;- instructions
 192.0.2.0/24 to reach 198.51.100.10 TCP 443.
-Do not block existing SSH management traffic.  &lt;- constraints
-Return CLI commands only, no explanation.      &lt;- output format</code></pre>
+Preserve SSH. Do not apply any changes.      &lt;- constraints
+List missing facts before proposing any ACEs.  &lt;- instructions
+Return a table: evidence, risk, next check.    &lt;- output format</code></pre>
 <p>考試會俾幾個 prompts 你揀：揀<b>角色、指令、格式清楚，而且冇違反 data classification（冇洩露敏感資料）</b>嗰個。</p>
 
 <h2>3. 評核 AI 的答案</h2>
-<p>v2.0 講明會俾你睇 AI 的 output 同建議，問啱唔啱。逐樣對：</p>
+<p>v2.0 可能會俾你睇 AI 的 output 同建議，問啱唔啱。逐樣對：</p>
 <ol>
 <li>有冇<b>答足</b>要求？有冇多咗唔關事的改動？</li>
 <li>指令係咪真係存在（有冇 <b>hallucinated CLI</b>）？</li>
@@ -205,7 +206,7 @@ Return CLI commands only, no explanation.      &lt;- output format</code></pre>
 <table>
 <tr><th>Model</th><th>點運作</th><th>擅長</th></tr>
 <tr><td><b>Transformer</b></td><td>用 <b>self-attention</b> 睇一串資料入面邊部分重要，估下一個應該係乜</td><td><b>文字</b>、code、翻譯。<b>LLM 都係用佢</b></td></tr>
-<tr><td><b>GAN</b>（Generative Adversarial Network）</td><td>兩個 network 對打：<b>generator</b> 造假，<b>discriminator</b> 捉假，兩個一齊進步</td><td><b>圖像</b>；細節多，適合畫 network diagram</td></tr>
+<tr><td><b>GAN</b>（Generative Adversarial Network）</td><td>兩個 network 對打：<b>generator</b> 造假，<b>discriminator</b> 捉假，兩個一齊進步</td><td><b>圖像生成</b>。畫拓撲圖要逐條對 link 同 port，圖像細緻唔保證資料正確</td></tr>
 <tr><td><b>VAE</b>（Variational Autoencoder）</td><td><b>Encoder</b> 壓縮到只剩重點，<b>decoder</b> 還原</td><td>清除圖像雜訊、搵 <b>anomaly</b></td></tr>
 </table>
 </div>
@@ -278,6 +279,8 @@ Return CLI commands only, no explanation.      &lt;- output format</code></pre>
 <details class="q"><summary>Q11. AI agent 發現 R1 的 ACL 有錯，想即刻改。按 best practice，下一步係乜？</summary><p>將建議交俾人<b>批准</b>（human in the loop），批准後先改，再驗證，並準備 rollback。</p></details>
 <details class="q"><summary>Q12. 用 Public LLM 時，邊個做法最好？(a) 直接貼公司 running-config 再寫「幫我設定 OSPF」(b) 先刪走密碼同真實公司資料改用 RFC 5737 lab IP，再寫「你係 network engineer。IOS XE 17.9 R1 設定 OSPF process 1、area 0、router ID 1.1.1.1、g0/1 設 passive，唔改其他介面。只要 CLI 指令。」</summary><p>(b)：先遵守 data classification（脫敏），再齊備 persona、context、instructions、constraints、output format。</p></details>
 <details class="q"><summary>Q13. AI 叫你用 <code>permit ip 10.1.1.0 255.255.255.0 any</code> 寫 ACL。錯喺邊？</summary><p>ACL 要用 wildcard mask：<code>permit ip 10.1.1.0 0.0.0.255 any</code>。</p></details>
+
+<details class="q"><summary>Q14. AI 話「兩個 OSPF 鄰居停喺 2-WAY，一定要重啟 process」。你會先要求邊兩份輸出？</summary><p>用 <code>show ip ospf interface</code> 查 network type、DR 同 BDR，再用 <code>show ip ospf neighbor</code> 對照角色。如果兩邊都係 DROTHER、同 DR / BDR 係 FULL，呢個狀態正常。先驗證假設，避免無故中斷其他 adjacency。</p></details>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記（Topics 5.1–5.2）</span><ul>

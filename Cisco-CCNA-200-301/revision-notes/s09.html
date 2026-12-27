@@ -27,7 +27,7 @@
 </div>
 
 <h2>1. Layer 2 做乜</h2>
-<p>Data-link layer 將 frame 同 bits 互相轉換，並可以為 physical layer 做 error detection。喺 LAN，Layer 2 用的就係 <b>Ethernet</b>。IP packet（L3）會放入 Ethernet frame（L2）入面，先可以喺線上傳。</p>
+<p>Data-link layer 將 bit stream 組織成 frame，用 FCS 偵測傳送錯誤。將 bits 編碼做電訊號、光或者無線電波係 Layer 1 的工作。喺 LAN，Layer 2 用的就係 <b>Ethernet</b>。IP packet（L3）會放入 Ethernet frame（L2）入面，先可以喺線上傳。</p>
 
 <h2>2. Ethernet frame</h2>
 <pre class="plain"><code>+----------+-----+------+------+--------+-----------+-----+

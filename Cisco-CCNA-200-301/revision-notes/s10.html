@@ -64,7 +64,7 @@
 <h3>常見銅線故障與 Cisco TDR 測試</h3>
 <table>
 <tr><th>故障類型</th><th>現象與排錯特徵</th></tr>
-<tr><td><b>Open（斷線）</b></td><td>某芯折斷或壓頭未夾實，Link down（若斷喺 pair 4-5 / 7-8，1G 會靜靜降去 100M）</td></tr>
+<tr><td><b>Open（斷線）</b></td><td>某芯折斷或壓頭未夾實，Link down（若斷喺 pair 4-5 / 7-8，1G 可能降去 100M，亦可能完全起唔到 link）</td></tr>
 <tr><td><b>Short（短路）</b></td><td>兩芯相觸，Link down 或嚴重 error</td></tr>
 <tr><td><b>Reversed pair</b></td><td>同一對線嘅正負極倒轉（例如 pin 1 同 2 對調）</td></tr>
 <tr><td><b>Split pair（分拆線對）</b></td><td>最陰濕：pin-to-pin 連通性測試會 <b>pass</b>，但因為夾線無跟雙絞配對，crosstalk 暴增，高頻傳送大量 CRC error 同掉包</td></tr>
@@ -217,6 +217,8 @@ Power injector:    [ Std switch ] --- [ Injector (PSE) ] ======= AP
 <details class="q"><summary>Q7. Rollover cable 用嚟做乜？Split pair 故障點解難捉？</summary><p>Rollover 接 Cisco 設備 console port。Split pair 喺普通通斷測試會 pass，但拆散咗雙絞配對導致 crosstalk 暴增，高頻傳送會大量掉包同 CRC error。</p></details>
 <details class="q"><summary>Q8. Fiber link down。對面 Tx 係 −2.0 dBm，SW1 的 Rx 係 −28.0 dBm（低過 Low Alarm）；另一條線 Rx 顯示 −40 dBm。各自代表乜？</summary><p>第一條鏈路衰減高達 26 dB（中途接頭污糟、彎折、距離太長或光纖型號唔夾）；−40 dBm 代表完全冇光入嚟（斷線、未插實、對面 shutdown 或 Tx/Rx 接反）。</p></details>
 <details class="q"><summary>Q9. 兩幢大廈相隔 3 km，用 1000BASE-SX 得唔得？如果喺 5 m 短跳線誤插 10GBASE-ZR 會點？</summary><p>3 km 唔可以用 SX（MMF 最多約 550 m），要用 SMF + 1000BASE-LX/LH。5 m 短跳線插長距 ZR 會觸發 <b>Rx High Alarm</b> 甚至燒壞接收器，需換短距模組或加 attenuator。</p></details>
+
+<details class="q"><summary>Q10. 光模組 Rx 規格係 −18 至 −3 dBm，實測 −1 dBm。訊號係咪越強越好？</summary><p><b>太強</b>，超過接收上限 2 dB。核對兩邊模組型號、距離同光功率預算。另一個方向要分開睇，正常 Tx、偏低 Rx 只係收窄範圍，單靠讀數定位唔到斷點。</p></details>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>

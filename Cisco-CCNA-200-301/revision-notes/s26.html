@@ -166,6 +166,8 @@ SW1(config-if-range)#<b>channel-group 1 mode active</b></code></pre>
 <details class="q"><summary>Q7. 24 部 1 Gbps PC 接落一部 switch，uplink 係 2 × 1 Gbps EtherChannel。Oversubscription ratio 係幾多？符唔符合建議？</summary><p>24 : 2 = 12:1，好過 20:1，符合。</p></details>
 <details class="q"><summary>Q8. 兩部 Nexus switch 想令下面嘅 server 用一個 port channel 同時接兩部。用咩技術？</summary><p>vPC。</p></details>
 
+<details class="q"><summary>Q9. <code>Po3(SU) LACP Gi0/1(P) Gi0/2(s)</code>，VLAN 20 的用戶連得到，但效能跌咗。邊一條線有問題？</summary><p>Gi0/2 的小寫 <code>s</code> 係 suspended。SU 只代表 L2 channel 使用中，得 Gi0/1 真正 bundled。比較 member 設定同 <code>show lacp neighbor</code>。修好後兩條都應該係 (P)。</p></details>
+
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
 <li>LACP（open，802.3ad / <b>802.1AX</b>）：active / passive，最多 <b>16</b>（8 active + 8 standby）；PAgP / static 最多 8</li>

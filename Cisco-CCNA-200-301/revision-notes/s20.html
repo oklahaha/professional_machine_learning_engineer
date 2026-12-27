@@ -19,11 +19,11 @@
   </ul>
   <h3>⭐ 考試必溫 Top-5</h3>
   <ol>
-    <li>要夾：<b>hello / dead timer、area ID、IP subnet、authentication、stub flag</b>；<b>唔使</b>夾：process ID</li>
+    <li>OSPFv2 broadcast 要夾：<b>hello / dead timer、area ID、IP subnet 同 mask、stub flag</b>；<b>唔使</b>夾：process ID</li>
     <li>Cost = <b>reference bandwidth ÷ interface bandwidth</b>，default reference 100 Mbps，所以 100 Mbps 或以上全部係 1</li>
     <li>Router ID：<b>人手 → 最高 loopback → 最高 interface IP</b></li>
     <li>DR 選舉：<b>最高 priority</b>（default 1，0 = 唔參選），打和就<b>最高 router ID</b></li>
-    <li>Hello <b>10</b> 秒、dead <b>40</b> 秒；multicast <b>224.0.0.5</b>（全部）同 <b>224.0.0.6</b>（DR / BDR）</li>
+    <li>Broadcast 同 P2P 預設 Hello <b>10</b> 秒、dead <b>40</b> 秒；multicast <b>224.0.0.5</b>（全部）同 <b>224.0.0.6</b>（DR / BDR）</li>
   </ol>
 </div>
 
@@ -141,21 +141,22 @@ R1(config-if)#<b>ip ospf cost 50</b></code></pre>
 <tr><th>指令</th><th>改變實際傳送速度？</th><th>影響乜</th></tr>
 <tr><td><code>speed</code></td><td><b>會</b>（Ethernet）</td><td>Physical rate</td></tr>
 <tr><td><code>clock rate</code></td><td><b>會</b>（Serial DCE 端）</td><td>Physical rate</td></tr>
-<tr><td><code>bandwidth</code></td><td>唔會</td><td>軟件決定：OSPF 同 EIGRP metric、QoS。Serial default 1544 kbps</td></tr>
+<tr><td><code>bandwidth</code></td><td>唔會</td><td>軟件決定：OSPF 同 EIGRP metric、QoS。部分 Serial 顯示 BW 1544 Kbit/s，唔代表實際 clock rate</td></tr>
 <tr><td><code>ip ospf cost</code></td><td>唔會</td><td><b>淨係</b> OSPF，優先過自動計出的 cost</td></tr>
 </table>
 <p>想改 OSPF 行的路，建議用 <code>ip ospf cost</code>，因為 <code>bandwidth</code> 會連埋其他功能一齊影響。Cost 只計<b>送出去</b>嗰個方向，兩邊唔一樣都做到鄰居。但有多過一條路時，兩邊唔同可能令去程同回程行唔同路（asymmetric routing），所以建議設成一樣。</p>
 </div>
 
 <h2>6. Neighbor adjacency</h2>
-<p>Hello 送去 <b>224.0.0.5</b>，default 每 <b>10 秒</b>；<b>40 秒</b>（4 倍）冇收到就當對方死咗。Hello 入面有 router ID、timers、見到的 neighbors、area ID、priority、DR / BDR、authentication、stub flag。</p>
-<div class="box exam"><span class="label">⭐ 考試重點：要一樣先做到鄰居</span>
+<p>喺 OSPFv2 broadcast 同一般 point-to-point link，Hello 送去 <b>224.0.0.5</b>，default 每 <b>10 秒</b>；<b>40 秒</b>（4 倍）冇收到就當對方死咗。Hello 入面有 router ID、timers、見到的 neighbors、area ID、priority、DR / BDR、authentication、stub flag。</p>
+<div class="box exam"><span class="label">⭐ 考試重點：OSPFv2 broadcast 建立鄰居的條件</span>
 <table>
 <tr><th>一定要夾</th><th>唔使夾</th></tr>
-<tr><td>Hello 同 dead interval<br>Area ID<br>IP subnet（同 mask）<br>Authentication<br>Stub area flag<br>兩邊都<b>唔係</b> <code>passive-interface</code></td><td>Process ID<br>Router ID（<b>一定要唔同</b>，重複會建唔到鄰居）<br>Priority<br>Cost（建議一樣）</td></tr>
+<tr><td>Hello 同 dead interval<br>Area ID<br>IP subnet 同 mask（OSPFv2 broadcast）<br>Stub area flag<br>兩邊都<b>唔係</b> <code>passive-interface</code></td><td>Process ID<br>Router ID（<b>一定要唔同</b>，重複會建唔到鄰居）<br>Priority<br>Cost（建議一樣）</td></tr>
 </table>
 </div>
 <div class="box warn"><span class="label">⚠️ MTU mismatch 係特例</span><p>MTU 唔同，兩部<b>見到對方</b>，但交換 DBD 時卡住，state 停喺 <b>EXSTART / EXCHANGE</b>，學唔到 routes。用 <code>show ip interface</code> 比較兩邊，再用 <code>ip mtu</code> 改返一致。</p></div>
+<div class="box note"><span class="label">📘 課程補充</span><p>Topic 3.3.a 明確排除 authentication。實際部署如果啟用咗，兩端設定仍然要相容。OSPFv2 喺 point-to-point 連線唔會用 Hello 的 mask 拒絕鄰居。OSPFv3 用 link-local 建鄰居，唔要求兩邊 global prefix 相同。</p></div>
 <h3>Neighbor states</h3>
 <table>
 <tr><th>State</th><th>發生乜</th></tr>
@@ -163,9 +164,9 @@ R1(config-if)#<b>ip ospf cost 50</b></code></pre>
 <tr><td>2. <b>Init</b></td><td>收到對方 hello，但入面未有自己的 router ID</td></tr>
 <tr><td>3. <b>2-Way</b></td><td>喺對方 hello 見到自己。<b>選 DR / BDR</b></td></tr>
 <tr><td>4. <b>Exstart</b></td><td>決定邊個先開始（router ID 高的做主）</td></tr>
-<tr><td>5. <b>Exchange</b></td><td>交換 DBD（目錄）</td></tr>
-<tr><td>6. <b>Loading</b></td><td>用 LSR 問、LSU 答</td></tr>
-<tr><td>7. <b>Full</b></td><td>LSDB 完全一致</td></tr>
+<tr><td>5. <b>Exchange</b></td><td>交換 DBD（LSA headers，像目錄，未有完整內容）</td></tr>
+<tr><td>6. <b>Loading</b></td><td>用 LSR 指出欠缺或較舊的項目，LSU 送完整 LSA，LSAck 確認收到</td></tr>
+<tr><td>7. <b>Full</b></td><td>已同步該 area 的 LSDB，之後仍會交換更新</td></tr>
 </table>
 <p>正常只會長期見到兩種 state：<b>FULL</b>，同埋 DROTHER 之間的 <b>2-WAY</b>。停喺其他 state 就有問題。</p>
 
@@ -236,7 +237,7 @@ Neighbor ID   Pri   State     Dead Time   Address     Interface
 <tr><td>Multicast</td><td>224.0.0.5、224.0.0.6</td><td><b>FF02::5、FF02::6</b></td></tr>
 <tr><td>Hello 的 source、routes 的 next hop</td><td>Interface 的 IPv4 address</td><td><b>Link-local address</b></td></tr>
 <tr><td>Router ID</td><td>32-bit</td><td><b>都係 32-bit</b>。部 router 冇 IPv4 address 就<b>一定要人手設</b></td></tr>
-<tr><td>兩邊 subnet 要夾？</td><td>要</td><td><b>Adjacency 唔使</b>（靠 link-local），但 global prefix 唔夾仍會影響該網段的 global 連線</td></tr>
+<tr><td>兩邊 subnet 要夾？</td><td>Broadcast 要，P2P 建鄰居時唔檢查 Hello mask</td><td><b>Adjacency 唔使</b>（靠 link-local），但 global prefix 唔夾仍會影響該網段的 global 連線</td></tr>
 <tr><td>事前要開</td><td>—</td><td><code>ipv6 unicast-routing</code></td></tr>
 </table>
 </div>
@@ -251,7 +252,7 @@ R1(config)#<b>interface g0/0</b>
 R1(config-if)#<b>ipv6 ospf 1 area 0</b>
 R1(config)#<b>interface g0/1</b>
 R1(config-if)#<b>ipv6 ospf 1 area 0</b></code></pre>
-<p>IOS XE 新語法做同一件事：<code>router ospfv3 1</code>，interface 打 <code>ospfv3 1 ipv6 area 0</code>。其他指令同 v2 對稱：interface 下用 <code>ipv6 ospf cost 50</code>、<code>ipv6 ospf priority 100</code>、<code>ipv6 ospf network point-to-point</code>；<code>ipv6 router ospf 1</code> 下同樣支援 <code>default-information originate [always]</code> 同 <code>auto-cost reference-bandwidth</code>。</p>
+<p>上面用經典 OSPFv3 語法。喺 interface 下用 <code>ipv6 ospf cost 50</code>、<code>ipv6 ospf priority 100</code>、<code>ipv6 ospf network point-to-point</code>；<code>ipv6 router ospf 1</code> 下同樣支援 <code>default-information originate [always]</code> 同 <code>auto-cost reference-bandwidth</code>。</p>
 <pre class="plain"><code>R1#<b>show ipv6 ospf neighbor</b>
       OSPFv3 Router with ID (1.1.1.1) (Process ID 1)
 Neighbor ID   Pri  State     Dead Time  Interface ID  Interface
@@ -260,14 +261,27 @@ Neighbor ID   Pri  State     Dead Time  Interface ID  Interface
 R1#<b>show ipv6 route ospf</b>
 O   2001:DB8:2::/64 [110/2]
      via FE80::2, GigabitEthernet0/1</code></pre>
-<p>Neighbor ID 仍然係好似 IPv4 的 <b>router ID</b>；next hop 係對方的 <b>link-local</b>，所以會連埋出口 interface 一齊寫。AD 一樣係 110。其他常用 OSPFv3 指令：<code>show ipv6 ospf interface [brief]</code>（睇 area、cost、network type、timers）、<code>show ipv6 protocols</code>（睇 router ID、開咗的 interfaces、passive interfaces）、<code>clear ipv6 ospf process</code>（改完 router ID 後重啟）。</p>
+<p>Neighbor ID 仍然係好似 IPv4 的 <b>router ID</b>；next hop 係對方的 <b>link-local</b>，所以會連埋出口 interface 一齊寫。AD 一樣係 110。其他常用 OSPFv3 指令：<code>show ipv6 ospf interface [brief]</code>（睇 area、cost、network type、timers）、<code>show ipv6 protocols</code>（睇 router ID、開咗的 interfaces、passive interfaces）、<code>clear ipv6 ospf process</code>（維護時段先用，會中斷鄰居關係）。</p>
 
+<h3>同一條 link，兩種 IOS XE 寫法</h3>
+<p>如果 lab 用 <b>address family</b> 語法，可用以下命令代替經典寫法。假設已開 <code>ipv6 unicast-routing</code>，兩端 Gi0/1 已有 IPv6 地址、介面 up。對端用自己獨有的 router ID，同樣放入 area 0。</p>
+<pre class="plain"><code>R1(config)# router ospfv3 1
+R1(config-router)# router-id 1.1.1.1
+R1(config-router)# address-family ipv6 unicast
+R1(config-router-af)# exit-address-family
+R1(config-router)# exit
+R1(config)# interface Gi0/1
+R1(config-if)# ospfv3 1 ipv6 area 0
+R1(config-if)# end
+R1# show ospfv3 neighbor
+R1# show ipv6 route ospf</code></pre>
+<p>先用 neighbor 表確認角色同 adjacency，再查另一端宣布的 LAN prefix。<b>兩部 router 之間的直連 subnet 本身係 connected route</b>，唔會改成 O。只得直連 link 而冇其他 prefix 時，見到 FULL 但冇 O route 可以係正常。</p>
 <h2>10. 排錯清單</h2>
 <table>
 <tr><th>徵狀</th><th>檢查</th></tr>
 <tr><td>完全冇 neighbor</td><td>Interface up？<code>network</code> 有冇包到？有冇設成 passive？area、subnet、timers、authentication 一唔一樣？ACL 有冇擋 protocol 89？</td></tr>
 <tr><td>停喺 INIT</td><td>單向：對方收唔到我的 hello（ACL、multicast 問題）</td></tr>
-<tr><td>停喺 EXSTART / EXCHANGE</td><td>MTU mismatch</td></tr>
+<tr><td>停喺 EXSTART / EXCHANGE</td><td>優先比較兩端 IP MTU，再查重複 router ID、DBD 有冇送到對方</td></tr>
 <tr><td>2WAY</td><td>如果兩邊都係 DROTHER，正常</td></tr>
 <tr><td>FULL 但冇某條／全部 route</td><td><b>Network type mismatch</b>（一邊 Broadcast、一邊 P2P → FULL 但裝唔入 RIB）；嗰個 interface 有冇開 OSPF；有冇 AD 更低的 route</td></tr>
 <tr><td>OSPFv3 process INACTIVE</td><td>冇 IPv4 address 又冇設 <code>router-id</code></td></tr>
@@ -289,11 +303,13 @@ O   2001:DB8:2::/64 [110/2]
 <details class="q"><summary>Q11. Router 得 IPv6 address，打咗 <code>ipv6 router ospf 1</code> 但冇 neighbor，log 話揀唔到 router ID。點做？</summary><p>喺 <code>ipv6 router ospf 1</code> 入面打 <code>router-id 1.1.1.1</code>。</p></details>
 <details class="q"><summary>Q12. OSPFv3 兩部 router 的 global prefix 唔同，但 link-local 互相 ping 到，area 同 timers 都啱。做唔做到鄰居？</summary><p>做到，因為 OSPFv3 用 link-local 建立 adjacency（不過兩邊喺嗰條 link 上用 global IPv6 互連仍會因為 prefix 唔夾而出問題）。</p></details>
 
+<details class="q"><summary>Q13. <code>network 10.0.12.1 0.0.0.0 area 0</code> 配中 Gi0/1 的 10.0.12.1/24。呢條 Ethernet broadcast LAN 會宣布 /32 定 /24？</summary><p><b>/24</b>。Wildcard 只係揀本機 interface，唔會改 subnet mask。要精確揀 interface 亦可以喺 Gi0/1 打 <code>ip ospf 10 area 0</code>，10 係本機 process ID。</p></details>
+
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
 <li>Link state、SPF（Dijkstra）、open、AD 110、IP protocol 89</li>
 <li><code>router ospf &lt;process&gt;</code>（唔使夾）+ <code>network &lt;net&gt; &lt;wildcard&gt; area 0</code></li>
-<li>Hello 10 / dead 40；要夾：timers、area、subnet、auth、stub、非 passive、RID 唔重複；MTU 唔夾 → 卡 EXSTART；Broadcast vs P2P → <b>FULL 但冇 route 入 RIB</b></li>
+<li>OSPFv2 broadcast 預設 Hello 10 / dead 40；核對 timers、area、subnet / mask、stub、非 passive、RID 唔重複。MTU 唔夾可卡 EXSTART；Broadcast vs P2P 可能 <b>FULL 但冇 route 入 RIB</b></li>
 <li>Down → Init → 2-Way → Exstart → Exchange → Loading → Full</li>
 <li>Router ID：manual → 最高 up/up loopback → 最高 up/up interface；改完要 <code>clear ip ospf process</code></li>
 <li>Cost = 100 Mbps ÷ bandwidth（&lt;1 當 1，&gt;1 無條件捨去）；10M = 10、100M 起全部 = 1、T1 = 64</li>

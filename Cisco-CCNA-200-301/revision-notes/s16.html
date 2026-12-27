@@ -205,6 +205,8 @@ S        10.1.2.0/24 [115/0] via 10.0.3.2</code></pre>
 <details class="q"><summary>Q8. 設定咗 static route，但 <code>show ip route</code> 見唔到。可能原因？</summary><p>Next hop 去唔到（例如連去 next hop 的 interface down 咗），route 就唔會放入 table。或者有另一條同 prefix 但 AD 更細的 route。</p></details>
 <details class="q"><summary>Q9. R1 有 route 去 R3 的 LAN，ping 去到 R3 但冇回覆。最先查乜？</summary><p>R3 有冇 route 返去 R1 的 network。</p></details>
 
+<details class="q"><summary>Q10. 主要 route 係 OSPF 10.8.0.0/16，後備寫成 <code>ip route 10.8.1.0 255.255.255.0 192.0.2.2 200</code>。兩條都入表後，10.8.1.7 走邊條？</summary><p><b>Static /24</b>，因為 forwarding 睇 longest prefix。要成為成個 /16 的後備，目的 prefix 同 mask 都要對齊，例如 <code>ip route 10.8.0.0 255.255.0.0 192.0.2.2 200</code>。測試主路徑撤走後 next hop 仲係咪可達。</p></details>
+
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
 <li>C = 成個 subnet；L = 自己 IP /32；S = static；R RIP；D/D EX EIGRP；O/O IA/O E1/O E2 OSPF；B BGP</li>

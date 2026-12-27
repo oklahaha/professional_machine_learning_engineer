@@ -207,6 +207,8 @@ startup-config                            running-config
 <details class="q"><summary>Q9. 經 SSH 連入 switch 排錯，點解睇唔到即時 syslog？點樣開？</summary><p>VTY（SSH）session default 唔會印即時 log。喺 Privileged EXEC 打 <code>terminal monitor</code> 就會見到；想睇過往記錄用 <code>show logging</code>。</p></details>
 <details class="q"><summary>Q10. 將一部 Catalyst switch factory reset，淨係打 <code>erase startup-config</code> 同 <code>reload</code> 夠唔夠？</summary><p>唔夠。Normal-range VLAN 存喺 Flash 的 <code>vlan.dat</code>，必須一併執行 <code>delete flash:vlan.dat</code> 再 <code>reload</code>。</p></details>
 
+<details class="q"><summary>Q11. 你喺 <code>SW1(config-if)#</code>，想即刻核對所有 interface 的 IP 同 up/down，又唔想退出呢個模式。點打？</summary><p><code>do show ip interface brief</code>。<code>do</code> 喺設定模式執行 EXEC 指令。想睇 CRC、duplex 等細節，就用 <code>do show interfaces</code> 加介面名稱。</p></details>
+
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
 <li><code>&gt;</code> User、<code>#</code> Privileged、<code>(config)#</code> Global、<code>(config-if)#</code> Interface、<code>(config-line)#</code>、<code>(config-router)#</code>、<code>(config-vlan)#</code>、<code>(config-subif)#</code>、<code>(config-if-range)#</code>、<code>rommon&gt;</code></li>

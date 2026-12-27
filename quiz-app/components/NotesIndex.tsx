@@ -34,11 +34,11 @@ export default function NotesIndex({ source, children }: { source: NoteSource; c
         </div>
       </div>
 
-      <header className="mb-8 mt-8 sm:mb-10 sm:mt-12">
-        <h1 className="neon-title text-balance font-display text-5xl font-bold leading-[0.95] tracking-tight sm:text-7xl">
+      <header className="mb-5 mt-6 sm:mb-8 sm:mt-10">
+        <h1 className="neon-title text-balance font-display text-4xl leading-tight sm:text-6xl">
           Revision Notes
         </h1>
-        <div className="mt-4 max-w-2xl space-y-3 font-sans text-lg leading-relaxed text-paperdim">{children}</div>
+        <div className="mt-2 max-w-2xl space-y-2 font-sans text-base sm:text-lg leading-relaxed text-paperdim">{children}</div>
       </header>
 
       <NotesIndexGrid base={source.base} unit={source.unit} groups={groups} />

@@ -15,7 +15,7 @@
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { contentId, dataPath, deckFromStem, norm, sourceDir } from "./dsai-common.mjs";
+import { contentId, dataPath, deckFromStem, norm, sourceDir, studyText } from "./dsai-common.mjs";
 
 const CSV_DIR = sourceDir();
 const OUT = dataPath("cards.json");
@@ -97,8 +97,8 @@ for (const file of files) {
       console.error(`FAILED — ${file}:${line} has ${r.length} columns (expected 2 or 3). Quote fields containing commas.`);
       process.exit(1);
     }
-    const front = norm(r[0]);
-    const back = norm(r[1]);
+    const front = studyText(r[0]);
+    const back = studyText(r[1]);
     const tag = norm(r[2]);
 
     if (!front || !back) {
@@ -124,7 +124,7 @@ for (const file of files) {
     }
 
     // Content hash, not a row number — SRS state is keyed by it. A collision fails loudly.
-    const id = contentId(course, unit, front);
+    const id = contentId(course, unit, norm(front));
     const clash = byId.get(id);
     if (clash) {
       console.error(
@@ -140,6 +140,10 @@ for (const file of files) {
     kept++;
   });
 
+  if (!kept) {
+    console.error(`FAILED — ${file} contains no usable cards. Nothing written.`);
+    process.exit(1);
+  }
   console.log(`  ${stem.padEnd(24)} ${String(kept).padStart(3)} cards`);
 }
 

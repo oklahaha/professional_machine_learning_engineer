@@ -13,7 +13,7 @@
     <li>解釋 Layer 4 點樣用 port number 分開同一條線上的多個 sessions，並記住 IANA 三段 port 範圍</li>
     <li>比較 TCP 同 UDP：connection、sequencing、reliability、flow control、overhead</li>
     <li>寫得出 TCP three-way handshake、four-way termination（half-close），同 6 個 control flags</li>
-    <li>計到 expectational ACK（<code>ACK = Seq + payload</code>），並明白 sliding window、MSS（1460B）同重傳機制</li>
+    <li>計到下一個 ACK（連續 data、冇 SYN / FIN 時 <code>ACK = Seq + payload bytes</code>），並明白 sliding window、MSS（1460B）同重傳機制</li>
     <li>認得 TCP header（20–60 bytes）同 UDP header（8 bytes）的主要 fields</li>
     <li>背熟常用 application 的 port number，同埋用 TCP 定 UDP</li>
   </ul>
@@ -78,7 +78,7 @@
   |  ============== data ==============  |</code></pre>
 <div class="box tip"><span class="label">💡 點解要三步</span><p>每一邊都要證實兩件事：我送出去的對方收到，對方送的我又收到。SYN 同 SYN-ACK 證實咗去程，SYN-ACK 同 ACK 證實咗回程。兩步的話，receiver 唔知自己的 SYN 有冇到。</p></div>
 <h3>3.2 Four-way termination（優雅斷線）同 Half-close</h3>
-<p>TCP 係 full-duplex，兩個方向要各自關閉，所以正常斷線需要四步（<b>FIN → ACK → FIN → ACK</b>）：</p>
+<p>TCP 係 full-duplex，兩個方向要各自關閉，常見斷線流程有四步，ACK 同 FIN 亦可以合併（<b>FIN → ACK → FIN → ACK</b>）：</p>
 <pre class="plain"><code>Client                                 Server
   |  -------------- FIN --------------&gt;  |   "I am done sending"
   |  &lt;------------- ACK ---------------  |   Half-close: Server
@@ -191,6 +191,8 @@ $ <b>ss -tulnp</b></code></pre>
 <details class="q"><summary>Q7. DNS 幾時會由 UDP 53 轉用 TCP 53？</summary><p>做 Zone transfer（AXFR / IXFR），或者回應大過 512 bytes 被截斷（例如 DNSSEC）時會用 TCP 53。</p></details>
 <details class="q"><summary>Q8. TACACS+、RADIUS、SFTP、BGP、RDP 各用邊個 transport protocol 同 port？</summary><p>TACACS+：TCP 49；RADIUS：UDP 1812/1813（舊 1645/1646）；SFTP：TCP 22；BGP：TCP 179；RDP：TCP 3389。</p></details>
 <details class="q"><summary>Q9. 排錯捉封包時見到 Server 回覆 TCP <code>RST</code> flag，代表乜？</summary><p>連線被強制中斷，常見係目標 port 冇開 service（Connection refused）、firewall 主動攔截，或對方 session 失效。</p></details>
+
+<details class="q"><summary>Q10. 收到 Seq 4000、長 600 bytes，再收到 Seq 5000、長 200 bytes。假設之前全部齊，兩段都冇 SYN / FIN，累積 ACK 去到邊？</summary><p><b>4600</b>。中間仲欠 4600–4999。補齊呢 400 bytes 後，如果後面嗰段已經保留，就可以一次過 ACK 5200。</p></details>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>

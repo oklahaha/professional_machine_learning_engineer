@@ -131,7 +131,7 @@ SW1#<b>install remove inactive</b></code></pre>
 <p>所以想乾淨換一份設定：可以 copy 入 <b>startup-config</b> 再 reload；或者想<b>唔使 reload</b> 就即時成份取代（甚至設定自動 rollback 防鎖機），用 <b><code>configure replace</code></b>：</p>
 <pre class="plain"><code>R1#<b>configure replace flash:backup.cfg force</b>
 R1#<b>configure replace flash:new.cfg revert trigger timer 5</b></code></pre>
-<p>第二行會做原子替換（atomic replace）：5 分鐘內唔打 <code>configure confirm</code> 就會自動還原舊設定。</p>
+<p>兩行係獨立例子。先備份，再核對設備支援同檔案完整性。第二行要求限時確認，5 分鐘內唔打 <code>configure confirm</code> 就會自動還原舊設定。</p>
 </div>
 
 <h2>6. SCP 同 SFTP：安全咁搬檔案</h2>
@@ -156,21 +156,22 @@ R1(config)#<b>ip scp server enable</b>
 $ <b>scp -O new-image.bin admin2@10.0.0.1:flash:/new-image.bin</b></code></pre>
 <p>用戶一定要 <b>privilege 15</b>。新版 OpenSSH 的 <code>scp</code> 改咗用 SFTP，IOS XE 的 SCP server 未必識，所以加 <code>-O</code> 用返 SCP。</p>
 <h3>Router 做 SCP / SFTP client：自己去攞或者備份</h3>
+<p>記住 <code>copy 來源 目的地</code>。先用 <code>dir flash:</code> 查空間，確認 SSH 可達。部分 IOS XE 平台（例如 Catalyst 9300 17.16）要求 SFTP client 先設 <code>ip ssh source-interface</code>，要揀有回程 route 的介面。以下 SCP 同 SFTP 係兩個選擇。</p>
 <pre class="plain"><code>R1#<b>copy running-config scp://backup@10.0.0.50/r1.cfg</b>
 R1#<b>copy scp://backup@10.0.0.50/new-image.bin flash:</b>
 
-R1(config)#<b>ip ssh source-interface g0/0</b>     ! optional (for ACL/AAA)
+R1(config)#<b>ip ssh source-interface g0/0</b>     ! SFTP source
 R1#<b>copy running-config sftp://backup@10.0.0.50/r1.cfg</b>
 R1#<b>copy sftp://backup@10.0.0.50/new-image.bin flash:</b>
 
 R1#<b>verify /sha512 flash:new-image.bin</b>
 R1#<b>verify /md5 flash:new-image.bin</b></code></pre>
-<p>升級前一定要 <code>verify</code>：現代 Cisco image 多用 <b><code>verify /sha512</code></b>（舊 image 用 <code>verify /md5</code>），計出來的 hash 同 software.cisco.com 上面的<b>一樣</b>，先好 <code>reload</code>。</p>
+<p>升級前一定要 <code>verify</code>：現代 Cisco image 多用 <b><code>verify /sha512</code></b>（舊 image 用 <code>verify /md5</code>），計出來的 hash 同 software.cisco.com 上面的<b>一樣</b>，再按平台的安裝流程處理。唔相符就停低，核對檔名、來源同傳輸結果，唔好啟用。</p>
 <table>
 <tr><th>徵狀</th><th>查</th></tr>
 <tr><td>Connection refused</td><td>SSH 未設好，或者 VTY 唔准 SSH</td></tr>
 <tr><td>登入到但 copy 被拒</td><td>用戶唔係 privilege 15，或者漏咗 <code>aaa authorization exec</code></td></tr>
-<tr><td>Copy 到一半失敗</td><td>Flash 唔夠位：<code>show flash:</code></td></tr>
+<tr><td>Copy 到一半失敗</td><td>查 <code>dir flash:</code> 剩餘空間、連線中斷同 server log</td></tr>
 </table>
 
 <h2>自我測驗 Self-test</h2>
@@ -184,6 +185,8 @@ R1#<b>verify /md5 flash:new-image.bin</b></code></pre>
 <details class="q"><summary>Q8. Switch 做完 <code>write erase</code> 同 <code>reload</code>，VLAN 仲喺度。點解？</summary><p>VLAN 存喺 vlan.dat，唔喺 startup-config。要另外刪除 vlan.dat 再 reload。</p></details>
 <details class="q"><summary>Q9. 公司唔准用明文 protocol 搬 IOS image。用咩代替 TFTP？用邊個 port？</summary><p>SCP 或者 SFTP，兩個都行喺 SSH，TCP 22。</p></details>
 <details class="q"><summary>Q10. 打咗 <code>ip scp server enable</code>，SSH 登入到，但 <code>scp</code> 話 privilege denied。點解？</summary><p>用戶唔係 privilege 15，或者冇設 <code>aaa authorization exec default local</code>。</p></details>
+
+<details class="q"><summary>Q11. 由 IOS XE router 主動用 SFTP 將 server 的 image 拉落 Flash，要唔要先開 <code>ip scp server enable</code>？</summary><p>唔需要。呢度 router 係 SFTP client。用 <code>copy sftp://ops@192.0.2.10/image.bin flash:</code>，完成後按廠商發布的雜湊值驗證檔案。</p></details>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>

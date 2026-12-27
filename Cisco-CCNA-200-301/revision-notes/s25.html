@@ -80,7 +80,7 @@ SW3: via SW2 19+4=23  or via SW4  19+19    = 38   -> 23</code></pre>
 <div class="box exam"><span class="label">⭐ 考試重點：考試一定用到</span>
 <ol>
 <li>搵 <b>root bridge</b>（最低 Bridge ID）</li>
-<li>Root 上<b>全部</b> port 係 <b>designated</b></li>
+<li>圖中每條都係獨立 point-to-point link，所以 root 端係 <b>designated</b></li>
 <li>其他每部 switch 揀一個 <b>root port</b>（cost 最低）</li>
 <li>Root port 對面嗰個係 <b>designated</b></li>
 <li>剩低的每條 link，其中一邊 block</li>
@@ -148,7 +148,7 @@ SW1#<b>show spanning-tree summary</b></code></pre>
 <li>舊 STP：新插 port 15 + 15 = <b>30 秒</b>；link 故障改路 20 + 15 + 15 = <b>最多 50 秒</b></li>
 <li><b>RSTP / Rapid PVST+ Hello = 2 秒</b>：每部 switch 自己每 2 秒送 BPDU 做 keepalive，連續漏收 <b>3 × Hello = 6 秒</b> 即判定鄰居失效（唔使等 20 秒 max age）</li>
 <li><b>Proposal / Agreement + Sync 機制</b>：上游發 Proposal → 下游立即將所有非 Edge 的 Designated port 暫時轉成 Discarding（<b>Sync</b>，防瞬間 loop）→ 回覆 Agreement → 上游即時轉 Forwarding，再逐層向下 Sync，幾秒內收斂</li>
-<li><b>三種 RSTP link type</b>：(1) <b>Point-to-point（<code>P2p</code>）</b>full-duplex switch 間連線，行快速 handshake；(2) <b>Shared（<code>Shr</code>）</b>half-duplex（接 hub），退回靠 timer；(3) <b>Edge（<code>P2p Edge</code>）</b>即 PortFast port，接 end host，即時 forwarding、<b>插拔唔會發 TCN</b>，萬一收到 BPDU 會<b>自動退回 non-edge</b></li>
+<li><b>RSTP 的 link type 同 edge 屬性</b>：(1) <b>Point-to-point（<code>P2p</code>）</b>full-duplex switch 間連線，行快速 handshake；(2) <b>Shared（<code>Shr</code>）</b>half-duplex（接 hub），退回靠 timer。另外，<b>Edge（<code>P2p Edge</code>）</b>即 PortFast port，接 end host，即時 forwarding、<b>插拔唔會發 TCN</b>，萬一收到 BPDU 會<b>自動退回 non-edge</b></li>
 </ul>
 <h3>Port roles</h3>
 <table>
@@ -156,7 +156,7 @@ SW1#<b>show spanning-tree summary</b></code></pre>
 <tr><td><b>Root</b></td><td>Forwarding</td><td>去 root 的最佳路</td></tr>
 <tr><td><b>Designated</b></td><td>Forwarding</td><td>嗰條 segment 的負責人</td></tr>
 <tr><td><b>Alternate</b></td><td>Discarding</td><td><b>Root port 的後備</b>，可以即時頂上</td></tr>
-<tr><td><b>Backup</b></td><td>Discarding</td><td>Designated port 的後備，只有接 hub 先會出現</td></tr>
+<tr><td><b>Backup</b></td><td>Discarding</td><td>同一部 switch 有兩個 port 接同一個 segment 時，designated port 的後備，例如經 hub</td></tr>
 <tr><td><b>Disabled</b></td><td>Discarding</td><td>Port 被 shutdown 或冇插線，唔參與 STP</td></tr>
 </table>
 <div class="box note"><span class="label">📝 名稱唔統一</span><p>802.1D 將 block 住的 port 叫 <b>non-designated</b>，flashcards 對 PVST+ 都用呢個叫法。但 Cisco 的 <code>show spanning-tree</code> 就算行 PVST+ 都會顯示 <code>Altn BLK</code>，slide 25-06 亦將 PVST+ 歸入 alternate。見到兩個名，都係指 block 住嗰個。</p></div>
@@ -184,6 +184,13 @@ Fa0/24           Root FWD 19        128.24   P2p</code></pre>
 <li><code>P2p</code> = full duplex；<code>Shr</code> = half duplex；<code>P2p Edge</code> = PortFast edge port</li>
 </ul>
 
+<h3>對照 MAC table 追蹤實際路徑（25-08）</h3>
+<p>沿用上面 Acc4 的 VLAN 1。叫遠端 PC 送 traffic，再按 <b>source MAC + VLAN</b> 查：</p>
+<pre class="plain"><code>Acc4# show mac address-table address 0011.2233.4455
+Vlan    Mac Address       Type       Ports
+   1    0011.2233.4455    DYNAMIC    Fa0/24</code></pre>
+<p>PC 的 frame 由 Fa0/24 入嚟，下一步去呢個 port 的鄰居再查。Fa0/21 係 <code>Altn BLK</code>，呢個 VLAN 處於 discarding，唔會學新 MAC。查唔到記錄可能只係 PC 冇發過 frame 或記錄已老化。另一個 VLAN 的 STP 路徑可以唔同。</p>
+<div class="box note"><span class="label">📘 Shared link（25-17）</span><p>同一部 switch 經兩個 port 接去同一個 hub，可能見到 <b>Backup</b>。Shared link 唔可以靠 point-to-point proposal / agreement 快速切換。原卡寫 15 秒，呢個係一次預設 forward delay，唔好當成所有 hub 接線的固定收斂時間。</p></div>
 <h2>6. 控制 root bridge</h2>
 <p>Root 係成個 L2 network 的中心。如果俾貨倉嗰部舊 switch 做咗 root，Spanning tree 就會以佢為中心，switch 之間的流量可能要兜遠路經佢，又慢又塞。同一部 switch 上面兩部機互傳，就唔使經 root。所以要<b>指定兩部最強的 core switch</b> 做第一同第二選擇。</p>
 <pre class="plain"><code>Core1(config)#<b>spanning-tree vlan 1 root primary</b>      ! 24576

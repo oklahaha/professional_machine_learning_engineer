@@ -1,7 +1,3 @@
-/**
- * Reads the PMLE quiz's saved state (localStorage `pmle-practice-v3`). Pure, so the migration
- * rules are testable (lib/practice-store.test.ts) without a browser.
- */
 export type Answers = Record<number, string[]>; // questionId -> selected labels
 
 export type Persisted = {
@@ -14,12 +10,24 @@ export type Persisted = {
   domains?: number[]; // exam-guide sections to drill; empty = all of them
 };
 
-/**
- * Stored state can predate the current bank. Answers are keyed by question id, so they always
- * survive; an order that no longer fits the bank (a question added, tampered indices) is dropped
- * by clearing `orderMode`, which makes the caller deal a fresh shuffle and start at 0.
- */
-export function parsePractice(raw: string, bankSize: number, isDomain: (d: number) => boolean): Persisted | null {
+type QuizItem<ID> = { id: ID; options: { label: string }[]; answers: string[] };
+
+// Saved picks use original labels. Keep incorrect answers, but discard impossible selections.
+export function validAnswers<ID extends string | number>(saved: unknown, questions: QuizItem<ID>[]): Record<ID, string[]> {
+  const answers = {} as Record<ID, string[]>;
+  if (!saved || typeof saved !== "object" || Array.isArray(saved)) return answers;
+  for (const q of questions) {
+    const picks = (saved as Record<string, unknown>)[String(q.id)];
+    if (!Array.isArray(picks) || !picks.length || picks.length !== q.answers.length) continue;
+    if (new Set(picks).size === picks.length && picks.every((l) => q.options.some((o) => o.label === l)))
+      answers[q.id] = picks;
+  }
+  return answers;
+}
+
+// Answers survive a bank expansion by id. A stale index order needs a fresh shuffle.
+export function parsePractice(raw: string, questions: QuizItem<number>[], isDomain: (d: number) => boolean): Persisted | null {
+  const bankSize = questions.length;
   try {
     const p = JSON.parse(raw) as Persisted;
     if (!p || typeof p !== "object" || Array.isArray(p)) return null;
@@ -34,16 +42,8 @@ export function parsePractice(raw: string, bankSize: number, isDomain: (d: numbe
     }
     p.pos = Number.isInteger(p.pos) && p.pos >= 0 ? p.pos : 0;
 
-    const answers: Answers = {};
-    if (p.answers && typeof p.answers === "object" && !Array.isArray(p.answers)) {
-      // normalize any stray non-array values rather than trusting stored shape
-      for (const [k, v] of Object.entries(p.answers)) {
-        const id = Number(k);
-        if (Number.isInteger(id) && id > 0 && Array.isArray(v) && v.every((x) => typeof x === "string"))
-          answers[id] = v;
-      }
-    }
-    p.answers = answers;
+    p.answers = validAnswers(p.answers, questions);
+    if (!Number.isSafeInteger(p.optSeed) || (p.optSeed ?? 0) <= 0) delete p.optSeed;
 
     // a stored filter naming a section that does not exist would hide questions forever
     p.domains = Array.isArray(p.domains) ? [...new Set(p.domains.filter(isDomain))] : [];

@@ -44,7 +44,7 @@
       {
         "label": "B",
         "text": "It sorts the list in ascending alphabetical order based on the initial class letter.",
-        "explanation": ""
+        "explanation": "The key uses only the last three digits of each ID. Sorting those numbers in descending order gives `a005`, `b003`, then `a002`."
       },
       {
         "label": "C",
@@ -4489,7 +4489,7 @@
   },
   {
     "id": "c4d92a6d6f47",
-    "question": "What does `\" hello world \".strip()` return?",
+    "question": "What does `\"  hello world  \".strip()` return?",
     "options": [
       {
         "label": "A",
@@ -4503,12 +4503,12 @@
       },
       {
         "label": "C",
-        "text": "`'hello world '`",
+        "text": "`'hello world  '`",
         "explanation": "That removes only leading white space; `strip()` works on both ends."
       },
       {
         "label": "D",
-        "text": "`' hello world'`",
+        "text": "`'  hello world'`",
         "explanation": "That removes only trailing white space; `strip()` works on both ends."
       }
     ],
@@ -4720,7 +4720,7 @@
   },
   {
     "id": "d19ecaec37ea",
-    "question": "What does `re.sub(r'\\s+', ' ', 'a b c')` return?",
+    "question": "What does `re.sub(r'\\s+', ' ', 'a   b    c')` return?",
     "options": [
       {
         "label": "A",
@@ -4729,7 +4729,7 @@
       },
       {
         "label": "B",
-        "text": "`'a b c'`",
+        "text": "`'a   b    c'`",
         "explanation": "The pattern does match the runs of spaces, so the string changes."
       },
       {

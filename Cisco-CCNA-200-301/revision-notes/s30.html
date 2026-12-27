@@ -148,6 +148,9 @@ R1#<b>show ipv6 interface f0/0</b>   ! GUA, link-local, multicast, ND</code></pr
 <tr><td><b>Stateful DHCPv6</b></td><td>0</td><td>0/1</td><td>1</td><td>DHCPv6 server 派並記錄</td><td>DHCPv6 server</td></tr>
 </table>
 <p><code>A</code> = Autonomous（准用 SLAAC）、<code>O</code> = Other Config（去問 DHCPv6 攞 DNS）、<code>M</code> = Managed（去問 DHCPv6 攞 IP）。無論用邊種模式，<b>default gateway 都係由 RA 提供</b>（router 的 link-local 地址），DHCPv6 唔會派 default gateway。</p>
+<h3>有 global address 但冇 default route</h3>
+<p>表內係常見組合。<b>A 同 L</b> 屬於每個 Prefix Information Option，A 准許自動砌地址，L 指示該 prefix 可當作 on-link。<b>M 同 O</b> 係整個 RA 的 flags。M=1 唔會自動清除 A，所以 SLAAC 同 DHCPv6 地址可以並存。</p>
+<p>另外睇 <b>Router Lifetime</b>。例如 RA 由 <code>FE80::1</code> 發出，有效 /64 prefix 設 A=1，但 Router Lifetime=0。Host 可以砌到地址，卻唔會靠呢個 RA 將 FE80::1 當 default router。查 <code>ip -6 route</code>（Linux）或 <code>netstat -rn -f inet6</code>（macOS），再對照 RA。</p>
 <pre class="plain"><code>! Router RA flags (interface config)
 R1(config-if)#<b>ipv6 nd other-config-flag</b>          ! O=1
 R1(config-if)#<b>ipv6 nd managed-config-flag</b>        ! M=1
@@ -196,7 +199,7 @@ R1(config)#<b>ipv6 route 2001:DB8:0:2::/64 g0/0 fe80::2</b></code></pre>
 <table>
 <tr><th>種類</th><th>寫法例子</th><th>特點與陷阱</th></tr>
 <tr><td><b>Recursive</b></td><td><code>ipv6 route 2001:DB8:2::/64 2001:DB8:1::2</code></td><td>只寫 global next-hop，要再查一次 routing table 搵出口</td></tr>
-<tr><td><b>Directly attached</b></td><td><code>ipv6 route 2001:DB8:2::/64 s0/0/0</code></td><td>只寫 exit interface：<b>只適用 point-to-point serial</b>！喺 <b>Ethernet 會失敗</b>，因為 <b>IPv6 冇 Proxy ARP</b></td></tr>
+<tr><td><b>Directly attached</b></td><td><code>ipv6 route 2001:DB8:2::/64 s0/0/0</code></td><td>只寫出口適合 point-to-point。喺 Ethernet 等 multi-access link，設備會視目的地為直接相連，為每個目的地址做 ND。遠端主機通常唔會喺呢段 link 回覆</td></tr>
 <tr><td><b>Fully specified</b></td><td><code>ipv6 route 2001:DB8:2::/64 g0/0 fe80::2</code></td><td>出口 interface + next-hop；link-local next-hop <b>必須</b>咁寫，GUA 亦建議喺 Ethernet 寫埋</td></tr>
 </table>
 <p><b>Floating static</b> 的 AD 一定要<b>大過</b>主路徑的 AD（例如備份靜態路由 AD 1 可用 5，備份 <b>OSPFv3 AD 110</b> 就要用 <b>&gt;110</b> 如 120）。Static route <b>冇出現喺 RIB</b>（<code>show ipv6 route</code>）常見原因：(1) Next-hop 去唔到或出口 interface 係 down；(2) 有同 prefix 但 AD 更低的 route 勝出；(3) 漏開 <code>ipv6 unicast-routing</code>。</p>
@@ -213,7 +216,7 @@ R1(config)#<b>ipv6 route 2001:DB8:0:2::/64 g0/0 fe80::2</b></code></pre>
 <tr><td>EUI-64 地址對唔上</td><td>睇 MAC：中間有冇 <b>FFFE</b>、第 7 個 bit 有冇反轉</td></tr>
 <tr><td>Static route 冇出現</td><td>Next hop 去唔到；或者有同一個 prefix、AD 更低的 route</td></tr>
 <tr><td>Static route 指令被拒</td><td>Next hop 係 link-local 但冇寫 interface</td></tr>
-<tr><td>Ethernet 上只寫 exit interface 的 static route 唔通</td><td><b>IPv6 冇 Proxy ARP</b>，multi-access link 必須寫埋 next-hop（global 或 interface + link-local）</td></tr>
+<tr><td>Ethernet 上只寫 exit interface 的 static route 唔通</td><td>查 ND 有冇向遠端目的地址直接送 NS。去遠端網段應指定 router next-hop（global 或 interface + link-local）</td></tr>
 <tr><td>Route 喺度但冇回覆</td><td>最常見係對面冇 return route；亦可能係 ACL 或 firewall</td></tr>
 <tr><td>指令被拒：Incomplete / Invalid</td><td><code>::</code> 用咗兩次，例如 2001:DB8::1::2</td></tr>
 </table>
@@ -247,6 +250,8 @@ R1#<b>ping FE80::2</b>                        ! asks for an interface</code></pr
 <details class="q"><summary>Q10. Router g0/0 設咗 2001:DB8:5::1/64，PC 只有 FE80:: 地址。最可能漏咗邊個 global 指令？</summary><p><code>ipv6 unicast-routing</code>。冇佢，router 唔會送 Router Advertisement。</p></details>
 <details class="q"><summary>Q11. <code>ipv6 route 2001:DB8:9::/64 FE80::9</code> 被拒絕。點改？</summary><p>Link-local next hop 要寫埋出口：<code>ipv6 route 2001:DB8:9::/64 g0/1 FE80::9</code>。</p></details>
 
+<details class="q"><summary>Q12. 點樣由 <code>2001:db8::12:3456</code> 算出搵對方 MAC 時的 solicited-node multicast 同 Ethernet 目的 MAC？</summary><p>取最後 24 bits <code>12:34:56</code>，拼成 <b>ff02::1:ff12:3456</b>。IPv6 multicast 對應 Ethernet 係 33:33 加最尾 32 bits，結果 <b>33:33:ff:12:34:56</b>。</p></details>
+
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
 <li>128 bits、8 組、每組 16 bits；去 leading zeros；<code>::</code> 一次</li>
@@ -256,7 +261,7 @@ R1#<b>ping FE80::2</b>                        ! asks for an interface</code></pr
 <li><code>ipv6 unicast-routing</code> default 關</li>
 <li>RA flags：SLAAC（A=1,O=0,M=0）、Stateless DHCPv6（A=1,O=1,M=0，<code>other-config-flag</code>）、Stateful DHCPv6（A=0,M=1，<code>managed-config-flag</code> + <code>no-autoconfig</code>）；GW 永遠由 RA 俾</li>
 <li>RS / RA = 搵 router；NS / NA = 代替 ARP；<b>DAD</b> 用 <code>::</code> 送 NS 測撞地址；<code>FF02::1:FFxx:xxxx</code> → MAC <code>3333.FFxx.xxxx</code>；<code>show ipv6 neighbors</code>（<code>REACH</code> / <code>STALE</code> / <code>INCOMP</code>）</li>
-<li>Static route：Ethernet <b>唔可以只寫出口 interface</b>（冇 Proxy ARP）；link-local next-hop 必加 interface；floating static AD 要大過主路由（如 &gt;110 for OSPFv3）</li>
+<li>Static route：Ethernet 去遠端網段要指明 router next-hop，避免逐個目的地址做 ND；link-local next-hop 必加 interface；floating static AD 要大過主路由（如 &gt;110 for OSPFv3）</li>
 <li>L route /128；<code>show ipv6 route</code>、<code>show ipv6 interface</code>、<code>show ipv6 neighbors</code></li>
 </ul></div>
 </main>

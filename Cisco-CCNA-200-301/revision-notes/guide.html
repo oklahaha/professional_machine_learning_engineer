@@ -14,11 +14,11 @@
     <li>睇<b>動詞</b>就知要識到幾深：Describe 識講就得；Configure 要自己打到指令；Troubleshoot、Diagnose 要由 output 搵到錯處；Interpret 要讀得明 output</li>
     <li>溫完一個 topic，合埋筆記做嗰頁的 self-test；答得到先算識</li>
     <li>⭐ = v2.0 考試重點；📘 = 課程有教但 v2.0 冇列出，最後先溫</li>
-    <li>Flashcards 每日做，default 已經唔包 v2.0 冇列出的卡</li>
+    <li>Flashcards 每日做。見到 <b>CCNA:</b> 先讀呢段更正或適用條件，<b>Original deck:</b> 係原卡答案。Extra 預設關閉</li>
   </ul>
   <h3>⭐ 先記住呢三點</h3>
   <ol>
-    <li><b>一半分數喺頭兩個範疇</b>：IP、cable、wireless、DHCP，同埋 switching</li>
+    <li><b>頭兩個範疇合共佔考綱一半比重</b>：IP、cable、wireless、DHCP，同埋 switching</li>
     <li>29 個 topics 有 <b>22 個</b>要你<b>設定、排錯或者讀 output</b>，淨係識背唔夠</li>
     <li>同 v1.1 比，多咗<b>排錯</b>同 <b>AI</b>，少咗 QoS、cloud、REST / JSON、保安概念</li>
   </ol>
@@ -52,7 +52,7 @@
 <tr><th>Topic</th><th>動詞</th><th>考乜</th><th>Section</th></tr>
 <tr><td><b>3.1</b></td><td>Interpret</td><td>Routing table：prefix、AD、metric、default route</td><td><a href="s16.html">16</a>、<a href="s17.html">17</a></td></tr>
 <tr><td><b>3.2</b></td><td>Troubleshoot</td><td>IPv4、IPv6 static route，包括 floating</td><td><a href="s16.html">16</a>、<a href="s17.html">17</a>、<a href="s30.html">30</a></td></tr>
-<tr><td><b>3.3</b></td><td>Configure</td><td>Single-area OSPFv2 同 OSPFv3</td><td><a href="s20.html">20</a></td></tr>
+<tr><td><b>3.3</b></td><td>Configure</td><td>Single-area OSPFv2 同 OSPFv3：鄰居（唔包括 authentication）、P2P、broadcast、DR / BDR、router ID</td><td><a href="s20.html">20</a></td></tr>
 <tr><td><b>3.4</b></td><td>Interpret</td><td>HSRP 同 VRRP 狀態</td><td><a href="s24.html">24</a></td></tr>
 </table>
 
@@ -64,7 +64,7 @@
 <tr><td><b>4.3</b></td><td>Configure</td><td>NAT / PAT</td><td><a href="s29.html">29</a></td></tr>
 <tr><td><b>4.4</b></td><td>Diagnose</td><td>DNS records：A、AAAA、CNAME、MX、NS、PTR</td><td><a href="s12.html">12</a></td></tr>
 <tr><td><b>4.5</b></td><td>Describe</td><td>IPsec remote access 同 site-to-site VPN</td><td><a href="s31.html">31</a>、<a href="s32.html">32</a></td></tr>
-<tr><td><b>4.6</b></td><td>Configure</td><td>Standard、extended、named ACL</td><td><a href="s28.html">28</a></td></tr>
+<tr><td><b>4.6</b></td><td>Configure</td><td>IPv4 ACL：standard / extended，numbered / named</td><td><a href="s28.html">28</a></td></tr>
 <tr><td><b>4.7</b></td><td>Configure</td><td>DHCP snooping、DAI、storm control、RA guard、port security</td><td><a href="s27.html">27</a></td></tr>
 </table>
 
@@ -73,7 +73,7 @@
 <tr><th>Topic</th><th>動詞</th><th>考乜</th><th>Section</th></tr>
 <tr><td><b>5.1</b></td><td>Describe</td><td>Agentic AI 喺 network operations 的角色</td><td><a href="s39.html">39</a></td></tr>
 <tr><td><b>5.2</b></td><td>Select</td><td>揀 prompt：data classification、format、persona、instructions</td><td><a href="s39.html">39</a></td></tr>
-<tr><td><b>5.3</b></td><td>Describe</td><td>五種管理方式</td><td><a href="s38.html">38</a></td></tr>
+<tr><td><b>5.3</b></td><td>Describe</td><td>設備、雲端、controller、自動化、Infrastructure as Code</td><td><a href="s38.html">38</a></td></tr>
 <tr><td><b>5.4</b></td><td>Describe</td><td>SNMP</td><td><a href="s34.html">34</a></td></tr>
 <tr><td><b>5.5</b></td><td>Use</td><td>Ansible 跑指令</td><td><a href="s38.html">38</a></td></tr>
 <tr><td><b>5.6</b></td><td>Interpret</td><td>Syslog：內容、severity、facility</td><td><a href="s34.html">34</a></td></tr>
@@ -86,7 +86,7 @@
 <tr><td><b>升級</b></td><td>由「設定」變「<b>排錯</b>」：IPv4、IPv6、client、DHCP、static route；由「解讀」變「<b>設定</b>」：Rapid PVST+</td></tr>
 <tr><td><b>冇再列出</b></td><td>QoS、NTP、cloud models、WAN 種類、campus design、保安概念同 password policy、WLC GUI、REST API、JSON、Terraform、SDN fabric</td></tr>
 </table>
-<p>Cisco 講明 topic list 只係<b>一般指引</b>，相關內容都可能出。所以「冇列出」係最後先溫，唔係永遠唔使睇。</p>
+<p><a href="https://learningcontent.cisco.com/documents/marketing/exam-topics/200-301_CCNA_v2.0_Exam_Topics_PDF.pdf">Cisco 官方 v2.0 考綱</a>講明 topic list 只係<b>一般指引</b>，相關內容都可能出。所以「冇列出」係最後先溫，唔係永遠唔使睇。</p>
 
 <h2>7. 建議次序</h2>
 <ol>
@@ -98,6 +98,35 @@
 <li><b>排錯</b>：13、18，再做晒所有頁的排錯清單</li>
 </ol>
 <div class="box tip"><span class="label">💡 要落手做</span><p>用 Packet Tracer 或者真機打一次每個 Configure topic。你手上 <code>PDF/Lab+1-8</code> 已經有 Telnet、SSH、FTP、TFTP、SNMP、DNS、NTP、DHCP 的 Packet Tracer labs。</p></div>
+<h2>8. 跨章排錯：新辦公室連唔到內聯網</h2>
+<p>三宗獨立個案都用同一幅圖。每次揭答案之前，先講出<b>封包應該去邊、現有證據排除到乜、下一步查乜</b>。以下係練習用嘅簡化輸出。</p>
+<pre class="plain"><code>PC -- Gi0/5 [SW1] == Po1 == [SW2] -- routed link -- [R1]
+     VLAN 30         trunk   Vlan30                    |
+                             10.30.0.1/24       Web 10.80.0.5</code></pre>
+<h3>個案 A · 插線後得 169.254 地址</h3>
+<pre class="plain"><code>SW1# show etherchannel summary
+1   Po1(SU)   LACP   Gi0/1(P) Gi0/2(P)
+SW1# show interfaces trunk
+Port  Vlans allowed on trunk
+Po1   10,20,30
+Port  Vlans allowed and active in management domain
+Po1   10,20
+Port  Vlans in spanning tree forwarding state and not pruned
+Po1   10,20</code></pre>
+<details class="q"><summary>兩條線都係 (P)，應該先改 DHCP pool 定查 VLAN？</summary><p><b>先查 SW1 的 VLAN 30。</b>兩條線已綁好，VLAN 30 亦獲准通過，但第二行已經冇咗 30。用 <code>show vlan brief</code> 查本機有冇建立同啟用 VLAN 30，再查 Gi0/5 所屬 VLAN。兩邊 trunk 最後一欄都見到 30，先再測租約。如果仲收唔到 Offer，沿 SVI 查 relay 同 snooping。溫 <a href="s21.html">21</a>、<a href="s26.html">26</a>、<a href="s23.html">23</a>。</p></details>
+<h3>個案 B · Switch ping 到，PC ping 唔到</h3>
+<pre class="plain"><code>SW2# ping 10.80.0.5
+!!!!!
+SW2# ping 10.80.0.5 source 10.30.0.1
+.....
+R1# show ip route 10.30.0.1
+% Network not in table</code></pre>
+<details class="q"><summary>R1 冇 default route。邊個方向有證據顯示斷路？</summary><p><b>回程。</b>普通 ping 用 SW2 出口 IP，第二次用 VLAN 30 的 IP。R1 冇 route 返 10.30.0.1，先核對 SW2 有冇宣布 10.30.0.0/24 或 R1 有冇正確 static route。修好後重做兩次 ping，再由 PC 測。溫 <a href="s16.html">16</a>、<a href="s18.html">18</a>、<a href="s20.html">20</a>。</p></details>
+<h3>個案 C · IP 通，但網頁開唔到</h3>
+<pre class="plain"><code>DNS   intranet.example.com A 10.80.0.5
+TCP   10.30.0.8:52111 -&gt; 10.80.0.5:443  SYN
+TCP   10.80.0.5:443 -&gt; 10.30.0.8:52111  RST, ACK</code></pre>
+<details class="q"><summary>AI 建議改 DNS 同放行所有 IP traffic，應唔應該照做？</summary><p><b>唔應該。</b>今次 DNS 已答預期地址，TCP 收到主動拒絕，未進入 TLS。先查 server 有冇監聽 443，再對兩端 capture 同 firewall log，分清 RST 係 server 定中途設備送出。修好要見到 handshake 成功，再用原本網址測 HTTPS。溫 <a href="s05.html">5</a>、<a href="s12.html">12</a>、<a href="s28.html">28</a>、<a href="s39.html">39</a>。</p></details>
 </main>
 </body>
 </html>

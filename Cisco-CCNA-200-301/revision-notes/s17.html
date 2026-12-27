@@ -188,9 +188,9 @@ R1(config-if)#<b>ip address 192.168.1.1 255.255.255.255</b></code></pre>
 <details class="q"><summary>Q1. 由最可信到最不可信排列：OSPF、static、RIP、EIGRP、connected。</summary><p>Connected 0、static 1、EIGRP 90、OSPF 110、RIP 120。</p></details>
 <details class="q"><summary>Q2. R1 學到 10.0.0.0/28 via EIGRP（R2）、RIP（R3）、OSPF（R4）；10.0.0.0/16 via OSPF（R5，metric 6）、RIP（R6，4）、EIGRP（R7，8）、OSPF（R8，9）。去 10.0.0.16 會送去邊部？</summary><p>/28 只包 10.0.0.0 至 .15，唔包 .16。所以用 /16；/16 之中 EIGRP 的 AD 最好，送去 <b>R7</b>。</p></details>
 <details class="q"><summary>Q3. 同上，去 10.0.0.9 呢？</summary><p>/28 符合兼最長。/28 之中 EIGRP（R2）的 AD 最好，送去 R2。</p></details>
-<details class="q"><summary>Q4. 想做 EIGRP 的 floating static backup，AD 最少要設幾多？</summary><p>大過 90，例如 95。</p></details>
+<details class="q"><summary>Q4. 想做 internal EIGRP 的 floating static backup，預設距離下 AD 最少要設幾多？</summary><p>同 prefix 要大過 90，最細係 <b>91</b>。如果主路徑來自 external EIGRP（170），最細就要 171。</p></details>
 <details class="q"><summary>Q5. 邊個 IGP 用 hop count？最多幾多 hops？</summary><p>RIP，15。16 即係去唔到。</p></details>
-<details class="q"><summary>Q6. 點解 SSH 去 router 的 loopback，比去 physical interface 可靠？</summary><p>Loopback 永遠 up。只要仍有任何一條路去到 router，routing protocol 就會搵到路；physical interface 嗰條 link 斷咗，嗰個 IP 就去唔到。</p></details>
+<details class="q"><summary>Q6. 點解 SSH 去 router 的 loopback，比去 physical interface 可靠？</summary><p>Loopback 唔依賴單一 physical link。如果仲有其他路去到已宣布的 loopback prefix，管理連線就可以用嗰條路。Loopback 一樣可以被管理員 shutdown。</p></details>
 <details class="q"><summary>Q7. 你將一個 interface 設成 passive。嗰個 subnet 仲會唔會被宣布？會唔會有 adjacency？</summary><p>會被宣布，但唔會有 adjacency，因為唔再送 hello。</p></details>
 <details class="q"><summary>Q8. 邊個 protocol 可以做 unequal cost load balancing？</summary><p>EIGRP（要人手設定 variance）。</p></details>
 <details class="q"><summary>Q9. 點解 distance vector 叫 "routing by rumour"？</summary><p>Router 只信鄰居講的距離，冇親自見過成個 topology。</p></details>
@@ -200,7 +200,7 @@ R1(config-if)#<b>ip address 192.168.1.1 255.255.255.255</b></code></pre>
 <li>AD：C 0、S 1（含 exit-int）、EIGRP sum 5、eBGP 20、EIGRP 90、OSPF 110、IS-IS 115、RIP 120、EIGRP ext 170、iBGP 200、255 唔安裝</li>
 <li>入 table：同 prefix 先鬥 AD → metric → 打和做 ECMP（default <code>maximum-paths 4</code>，CEF per-destination）；轉發：longest prefix，冇任何 match 丟棄並回 ICMP Destination Unreachable</li>
 <li>IGP：RIP、EIGRP（distance vector）、OSPF、IS-IS（link state）；EGP：BGP（path vector）</li>
-<li>RIP hop；OSPF cost；EIGRP bandwidth + delay；IS-IS 每條 link 一樣</li>
+<li>RIP hop；OSPF cost；EIGRP bandwidth + delay；IS-IS 用 cost，預設常見每條 link 一樣</li>
 <li>Floating static：<code>ip route … next-hop AD</code>，AD 大過 protocol；防 prefix 長度唔同被 LPM 搶路、防 Ethernet port 唔 down 唔切換</li>
 <li>Loopback：logical、永遠 up、/32、做 router ID 同 management</li>
 <li>Passive：宣布 subnet，冇 hello，冇 adjacency</li>

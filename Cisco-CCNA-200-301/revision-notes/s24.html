@@ -49,7 +49,7 @@ ip route 0.0.0.0 0.0.0.0 10.10.20.2 5       ! backup, via R2 (AD 5)</code></pre>
 <tr><td>Preempt default</td><td><b>關</b></td><td><b>開</b></td><td>關（AVG）</td></tr>
 <tr><td>協定 / Port</td><td><b>UDP 1985</b>（IPv4）</td><td><b>IP protocol 112</b></td><td>UDP 3222</td></tr>
 <tr><td>Multicast</td><td>224.0.0.2（v1）、224.0.0.102（v2）</td><td>224.0.0.18（v2）、FF02::12（v3 IPv6）</td><td>224.0.0.102</td></tr>
-<tr><td>Virtual MAC</td><td>0000.0C07.ACxx（v1）、0000.0C9F.Fxxx（v2）</td><td>0000.5E00.01xx</td><td>0007.B400.xxyy</td></tr>
+<tr><td>Virtual MAC</td><td>0000.0C07.ACxx（v1）、0000.0C9F.Fxxx（v2）</td><td>0000.5E00.01xx（IPv4）<br>0000.5E00.02xx（IPv6）</td><td>0007.B400.xxyy</td></tr>
 </table>
 </div>
 
@@ -144,7 +144,7 @@ GigabitEthernet0/1 - Group 1
 <div class="box link"><span class="label">🔗 跨章連繫</span><p>HSRP active 要同 Spanning Tree 的 root bridge 放喺同一部設備，否則 traffic 會兜遠路。見 <a href="s25.html">Section 25</a>。</p></div>
 
 <h2>7. VRRP 同判讀狀態</h2>
-<p>VRRP 係 open standard：<b>RFC 3768</b>（VRRPv2，IPv4）同 <b>RFC 5798</b>（VRRPv3，同時支援 IPv4 同 IPv6，IPv6 用 multicast <code>FF02::12</code>）。直接行喺 IP 上面（<b>IP protocol 112</b>），group 範圍 <b>1–255</b>，default priority <b>100</b>（打和一樣係<b>最高 IP</b> 贏），preempt 預設<b>開啟</b>。</p>
+<p>VRRP 係 open standard：<b>RFC 3768</b>（VRRPv2，IPv4）同 <b>RFC 9568</b>（取代 RFC 5798，VRRPv3，同時支援 IPv4 同 IPv6，IPv6 用 multicast <code>FF02::12</code>）。直接行喺 IP 上面（<b>IP protocol 112</b>），group 範圍 <b>1–255</b>，default priority <b>100</b>（打和一樣係<b>最高 IP</b> 贏），preempt 預設<b>開啟</b>。</p>
 <pre class="plain"><code>R1(config-if)#<b>vrrp 10 ip 10.10.10.1</b>
 R1(config-if)#<b>vrrp 10 priority 110</b>
 
@@ -174,8 +174,8 @@ Gi0/1      1    110 P Active  local    10.10.10.3   10.10.10.1</code></pre>
 <ul>
 <li><b>Pre Y</b> / <b>P</b> = 有 preempt。VRRP default 就有，HSRP 要自己開</li>
 <li>VRRP <b>Own</b>：如果 VIP 就係自己 interface 的真 IP，<code>Own</code> 一欄會顯示星號 <b><code>*</code></b>（address owner），priority 自動固定為 <b>255</b></li>
-<li>VRRP <b>Master Down timer</b> = <code>3 × Advert + Skew</code>，其中 <code>Skew = (256 − Priority) / 256</code> 秒。Advertisement 預設 <b>1 秒</b>，所以 Priority 110 的 Skew = 146/256 ≈ 0.570 秒（<b>3570 ms</b>），Priority 100 的 Skew = 156/256 ≈ 0.609 秒（<b>3609 ms</b>）——priority 越高的 Backup 越早接手</li>
-<li>VRRP group 10 的 virtual MAC：<b>0000.5E00.010A</b></li>
+<li>VRRP <b>Master Down timer</b> = <code>3 × Advert + Skew</code>，VRRPv2 的 <code>Skew = (256 − Priority) / 256</code> 秒。VRRPv3 就用 <code>Skew = (256 − Priority) × Advert / 256</code>，時間單位跟 Advert。Advertisement 預設 <b>1 秒</b>，所以 Priority 110 的 Skew = 146/256 ≈ 0.570 秒（<b>3570 ms</b>），Priority 100 的 Skew = 156/256 ≈ 0.609 秒（<b>3609 ms</b>）——priority 越高的 Backup 越早接手</li>
+<li>VRRP group 10（十六進制 0A）的 virtual MAC：IPv4 <b>0000.5E00.010A</b>、IPv6 <b>0000.5E00.020A</b>。RFC 9568 用 Active，舊版 IOS output 仍會寫 Master</li>
 </ul>
 <div class="box exam"><span class="label">⭐ 考試重點：State Machine（HSRP 6 態 vs VRRP 3 態）</span>
 <ul>
@@ -190,7 +190,7 @@ Gi0/1      1    110 P Active  local    10.10.10.3   10.10.10.1</code></pre>
 <tr><td><b>兩部都係 Active / Master</b></td><td>收唔到對方 hello 或驗證失敗：中間的 VLAN／trunk 唔通、ACL 擋住，或者 group number、HSRP version、<b>authentication</b> 唔一致</td></tr>
 <tr><td><b>Init / Initialize</b></td><td>Interface down，或者未有 IP</td></tr>
 <tr><td>Standby 顯示 <b>unknown</b></td><td>對面未設好，或者去唔到</td></tr>
-<tr><td>Priority 高嗰部冇做 Active</td><td>HSRP 漏咗 <code>preempt</code></td></tr>
+<tr><td>Priority 高嗰部冇做 Active</td><td>比較 tracking 後的實際 priority，再查 <code>preempt</code> 同 delay</td></tr>
 <tr><td><b>Speak、Listen</b>（僅 HSRP）</td><td>HSRP 選緊角色；第 3 部以上 router 長期留喺 <b>Listen</b> 係正常（VRRP 冇呢兩個 state）</td></tr>
 </table>
 </div>
@@ -205,7 +205,9 @@ Gi0/1      1    110 P Active  local    10.10.10.3   10.10.10.1</code></pre>
 <details class="q"><summary>Q7. Standby 點樣知道 active 死咗？最多等幾耐？</summary><p>收唔到 hello。Hello 每 3 秒，hold time 10 秒過咗就接手。</p></details>
 <details class="q"><summary>Q8. 邊個 FHRP 可以令同一個 VIP 的 traffic 同時由多部 router 處理？</summary><p>GLBP。</p></details>
 <details class="q"><summary>Q9. <code>show vrrp brief</code> 喺兩部 router 都顯示 Master。最先查乜？</summary><p>兩部之間的 L2：同一個 VLAN、trunk 有冇放行、有冇 ACL 擋住 hello；再對 group number。</p></details>
-<details class="q"><summary>Q10. VRRP group 20 的 virtual MAC？</summary><p>20 的 hex 係 14，所以 0000.5E00.0114。</p></details>
+<details class="q"><summary>Q10. IPv4 VRRP group 20 的 virtual MAC？</summary><p>20 的 hex 係 14，所以 0000.5E00.0114。</p></details>
+
+<details class="q"><summary>Q11. R2 顯示 <code>Backup</code>，Master addr 10.10.10.2，Group addr 10.10.10.1。邊個係 PC 的 gateway？切換後要改嗎？</summary><p>Gateway 係 Group addr <b>10.10.10.1</b>。10.10.10.2 係而家負責轉發的 router。R2 接手後 PC 照用同一個 VIP。</p></details>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
@@ -219,7 +221,7 @@ Gi0/1      1    110 P Active  local    10.10.10.3   10.10.10.1</code></pre>
 <li>Object tracking：<code>track 1 interface g0/0 line-protocol</code> + <code>standby 1 track 1 decrement 20</code>（default 10）；Standby 必開 <code>preempt</code></li>
 <li>Active 回應 ARP；failover 送 <b>GARP</b> 更新 switch CAM table，PC 唔使改任何嘢</li>
 <li>每個 VLAN 分配唔同 active = 用盡兩部 router</li>
-<li>VRRP（RFC 3768 v2 / 5798 v3、IP 112、group 1–255）：3 態（Initialize / Backup / Master）、preempt 開、1 秒、Master Down = <code>3×Advert + (256−Pri)/256</code>、Own <code>*</code> = 255、<code>0000.5E00.01xx</code>；雙 Active/Master = L2/ACL/group/version/auth 唔夾</li>
+<li>VRRP（RFC 3768 v2 / 9568 v3、IP 112、group 1–255）：3 態（Initialize / Backup / Master）、preempt 開、預設 1 秒、Master Down = <code>3×Advert + Skew</code>、Own <code>*</code> = 255、IPv4 <code>0000.5E00.01xx</code>、IPv6 <code>0000.5E00.02xx</code>；雙 Active/Master = L2/ACL/group/version/auth 唔夾</li>
 </ul></div>
 </main>
 </body>

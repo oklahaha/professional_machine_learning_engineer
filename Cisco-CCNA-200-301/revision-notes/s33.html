@@ -112,7 +112,7 @@ R1(config-line)#<b>login local</b></code></pre>
 <table>
 <tr><th>步驟</th><th>點解要</th></tr>
 <tr><td>hostname + domain name</td><td>Key 的名由兩者組成（R1.flackbox.com）。IOS XE 寫 <code>ip domain name</code>（空格），舊 IOS 寫 <code>ip domain-name</code>。用 default hostname "Router" 會被拒絕</td></tr>
-<tr><td>RSA key</td><td>SSHv2 最少 <b>768 bits</b>；今日最少用 2048</td></tr>
+<tr><td>RSA key</td><td><b>IOS XE 17.10 起最少 2048 bits</b>。原卡的 768 bits 係舊版本要求。<code>crypto key generate rsa</code> 產生 key pair，簽發 certificate 係另一個步驟</td></tr>
 <tr><td>username</td><td>SSH <b>唔支援</b> line password，一定要 username</td></tr>
 <tr><td><code>transport input ssh</code></td><td>只准 SSH，即係關咗 Telnet</td></tr>
 <tr><td>暴力破解防護</td><td><code>ip ssh time-out</code>（逾時秒數）、<code>ip ssh authentication-retries</code>（重試上限）；<code>login block-for 120 attempts 3 within 60</code>（60 秒錯 3 次鎖 120 秒）</td></tr>
@@ -170,10 +170,15 @@ R1(config)#<b>aaa authentication login default group FB-TG local</b>
 <li>舊語法 <code>radius-server host …</code>、<code>tacacs-server host …</code> 將會淘汰</li>
 </ul>
 <h3>Named Method Lists、Command Authorization 同 Accounting</h3>
-<pre class="plain"><code>! Named method list: use AAA on VTY only, keep console local!
+<pre class="plain"><code>! Choose a separate local console method before VTY changes
+R1(config)#<b>aaa authentication login CONSOLE local</b>
+R1(config)#<b>line console 0</b>
+R1(config-line)#<b>login authentication CONSOLE</b>
+R1(config-line)#<b>exit</b>
 R1(config)#<b>aaa authentication login VTY_LIST group tacacs+ local</b>
 R1(config)#<b>line vty 0 15</b>
 R1(config-line)#<b>login authentication VTY_LIST</b>
+R1(config-line)#<b>exit</b>
 
 ! EXEC + per-command authorization (level 15) &amp; accounting
 R1(config)#<b>aaa authorization exec default group tacacs+ local</b>
@@ -181,7 +186,7 @@ R1(config)#<b>aaa authorization commands 15 default group tacacs+ local</b>
 R1(config)#<b>aaa accounting exec default start-stop group tacacs+</b>
 R1(config)#<b>aaa accounting commands 15 default start-stop group tacacs+</b></code></pre>
 <ul>
-<li><b>Named method list</b>：<code>default</code> 會套落所有 line（連 console）；改寫 named list（如 <code>VTY_LIST</code>）再喺 <code>line vty 0 15</code> 套用 <code>login authentication VTY_LIST</code>，可以令 <b>console 維持 local 驗證</b>，減低鎖死風險</li>
+<li><b>Named method list</b>：冇指定其他 list 的 VTY line 通常會用 <code>default</code>。只改 VTY 唔會取消之前設的 default。上例明確指定 <b>console 用 CONSOLE、VTY 用 VTY_LIST</b>。先確認本機管理帳號可用，保留原有 session，另開連線試登入同授權，確認先儲存</li>
 <li><b>Command authorization</b>：<code>aaa authorization commands 15 ...</code> 令 TACACS+ 逐條指令審批 privilege 15 動作</li>
 <li><b>Accounting</b>：<code>start-stop</code> 喺 session 開始同結束時都向 AAA server 報數，並記錄執行過的指令作審計</li>
 </ul>
@@ -231,13 +236,13 @@ R1#<b>show ntp associations</b></code></pre>
 <details class="q"><summary>Q7. 有人話開咗 <code>service password-encryption</code> 就好安全。你點答？</summary><p>佢只係 type 7，可以即時還原，只防偷望。應該用 <code>enable secret</code> 同 <code>username … secret</code>。</p></details>
 <details class="q"><summary>Q8. AAA server 話密碼錯，router 有設 <code>group radius local</code>。會唔會再試本機 username？</summary><p>唔會。只有 server 冇回應先會用 local。</p></details>
 <details class="q"><summary>Q9. 邊個 NTP 指令令 router 做 client？邊個做 server？</summary><p><code>ntp server &lt;IP&gt;</code>（向嗰個 IP 攞時間，做 client）；<code>ntp master</code>（自己做時間來源）。</p></details>
-<details class="q"><summary>Q10. <code>show aaa servers</code> 顯示 RADIUS server 狀態 DEAD。用戶仲入唔入到 router？</summary><p>如果 method list 尾有 <code>local</code>，可以用本機 username 入。冇就鎖咗喺出面。</p></details>
+<details class="q"><summary>Q10. <code>show aaa servers</code> 顯示 RADIUS server 狀態 DEAD。用戶仲入唔入到 router？</summary><p>先睇該 line 套用邊條 method list，仲有冇其他 server。成組都冇回應先試下一個方法，例如 <code>local</code>。單一 server DEAD 唔足以判斷登入成敗。</p></details>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
 <li><code>line console 0</code>、<code>line vty 0 15</code>、<code>password</code> + <code>login</code></li>
 <li><code>enable secret</code> 強 hash（type 8 <code>sha256</code>、type 9 <code>scrypt</code>）贏 <code>enable password</code>；type 7 弱</li>
-<li>SSH：hostname、<code>ip domain name</code>（空格）、RSA ≥ 768（建議 2048）、username、<code>login local</code>、<code>transport input ssh</code>、<code>ip ssh version 2</code>；加 <code>ip ssh time-out</code> / <code>authentication-retries</code> / <code>login block-for</code></li>
+<li>SSH：hostname、<code>ip domain name</code>（空格）、RSA ≥ 2048 bits（IOS XE 17.10 起）、username、<code>login local</code>、<code>transport input ssh</code>、<code>ip ssh version 2</code>；加 <code>ip ssh time-out</code> / <code>authentication-retries</code> / <code>login block-for</code></li>
 <li><code>access-class x in</code> 限制 VTY 來源</li>
 <li>Privilege 0 / 1 / 15；default username = 1；timeout 10 分鐘</li>
 <li>AAA：邊個、做得乜、做過乜；RADIUS UDP <b>1812/1813</b>（防 IOS 舊 default 1645/1646）、只加密 password；TACACS+ TCP 49、加密成個 body</li>

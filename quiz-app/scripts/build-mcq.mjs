@@ -15,7 +15,7 @@
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { contentId, dataPath, deckFromStem, norm, sourceDir } from "./dsai-common.mjs";
+import { contentId, dataPath, deckFromStem, norm, sourceDir, studyText } from "./dsai-common.mjs";
 
 const DIR = sourceDir();
 const OUT = dataPath("dsai-questions.json");
@@ -56,22 +56,24 @@ for (const file of files) {
     continue;
   }
 
+  if (!raw.length) hard.push(`${file}: no questions`);
   raw.forEach((q, i) => {
     const where = `${file}[${i}]`;
-    const question = norm(q?.question);
+    const question = studyText(q?.question);
     if (!question) return hard.push(`${where}: empty question`);
 
     const options = (Array.isArray(q.options) ? q.options : []).map((o) => ({
       label: norm(o?.label).toUpperCase(),
-      text: norm(o?.text),
+      text: studyText(o?.text),
       // The source capitalises this key; accept either spelling.
-      explanation: norm(o?.Explanation ?? o?.explanation),
+      explanation: studyText(o?.Explanation ?? o?.explanation),
     }));
     const labels = options.map((o) => o.label);
     const answers = (Array.isArray(q.answers) ? q.answers : []).map((a) => norm(a).toUpperCase());
 
-    if (options.length < 2) hard.push(`${where}: fewer than two options`);
+    if (options.length < 2 || options.length > 8) hard.push(`${where}: expected 2–8 options`);
     if (new Set(labels).size !== labels.length) hard.push(`${where}: duplicate option labels`);
+    if (new Set(options.map((o) => o.text)).size !== options.length) hard.push(`${where}: duplicate option text`);
     if (options.some((o) => !o.label || !o.text)) hard.push(`${where}: option with no label or text`);
     if (answers.length === 0) hard.push(`${where}: no answer`);
     if (new Set(answers).size !== answers.length) hard.push(`${where}: duplicate answers [${answers.join(", ")}]`);
@@ -83,7 +85,7 @@ for (const file of files) {
     for (const o of options)
       if (!o.explanation) soft.push(`${where}: option ${o.label} has no explanation`);
 
-    const id = contentId(course, unit, question);
+    const id = contentId(course, unit, norm(question));
     const clash = byId.get(id);
     if (clash) return hard.push(`${where}: duplicate question (same text as ${clash})`);
     byId.set(id, where);
@@ -93,7 +95,7 @@ for (const file of files) {
       question,
       options,
       answers,
-      hint: norm(q.hints ?? q.hint),
+      hint: studyText(q.hints ?? q.hint),
       course,
       unit,
       deck: stem,

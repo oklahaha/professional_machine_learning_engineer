@@ -194,6 +194,8 @@ R1#<b>show ip route connected</b></code></pre>
 <details class="q"><summary>Q8. 要將同一段直播送俾 network 內 200 部已報名的機，用邊種 traffic 最好？點解？</summary><p>Multicast。Sender 只需送一份，唔會好似 unicast 咁送 200 份，亦唔會好似 broadcast 咁打擾冇報名的機。</p></details>
 <details class="q"><summary>Q9. Limited broadcast（255.255.255.255）同 directed broadcast 有乜分別？Cisco IOS 預設容唔容許轉發 directed broadcast？</summary><p>Limited broadcast 針對本地 subnet 全部機，router 永遠唔轉發；directed broadcast 針對指定 subnet（host bits 全 1）。為防 Smurf 攻擊，Cisco IOS 預設 <code>no ip directed-broadcast</code> 唔會轉發。</p></details>
 
+<details class="q"><summary>Q10. IPv4 header 寫 Protocol 17、Fragment Offset 185、MF=0。係咪第一段？Payload 由原本第幾個 byte 開始？</summary><p>17 係 UDP。Offset 每格 8 bytes，所以由 <b>185 × 8 = 1480</b> 開始（由 0 數）。Offset 非零而 MF=0，係最後一段。UDP header 喺第一段，唔可以假設每段都有 port number。</p></details>
+
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
 <li>IP：L3、connectionless、冇 ack；header <b>20–60 bytes</b>（IHL = 5–15，options 0–40B）；其他 L3：ICMP、IPsec</li>

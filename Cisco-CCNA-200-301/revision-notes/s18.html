@@ -72,7 +72,7 @@ Source address or interface: <b>10.0.1.1</b>
 ...
 Packet sent with a source address of 10.0.1.1
 .....</code></pre>
-<p>今次失敗，即刻知道問題同 <b>source subnet 10.0.1.0/24</b> 有關，去 R4 檢查回程 route。一行寫法：<code>ping 10.1.2.10 source 10.0.1.1</code>。如果要測沿途 <b>Path MTU</b>，可加大小同 <code>df-bit</code>：<code>ping 10.1.2.10 size 1500 df-bit</code>（如果中途有 link MTU 細過 1500，例如 GRE/IPsec tunnel，就會回 <code>M</code>）。</p>
+<p>今次失敗，即刻知道問題同 <b>source subnet 10.0.1.0/24</b> 有關，去 R4 檢查回程 route。一行寫法：<code>ping 10.1.2.10 source 10.0.1.1</code>。如果要測沿途 <b>Path MTU</b>，可加大小同 <code>df-bit</code>：<code>ping 10.1.2.10 size 1500 df-bit</code>（如果中途有 link MTU 細過 1500，例如 GRE/IPsec tunnel，收到 fragmentation needed 先會見到 <code>M</code>；ICMP 被擋就可能只見 timeout）。</p>
 <div class="box warn"><span class="label">⚠️ 常見錯誤</span><p>由 router ping 通就報「network 冇問題」。Router 的 source IP 同用戶唔同，回程 route 同 ACL 都可能唔同。測試用戶問題，就要用<b>用戶嗰邊的 source</b>。</p></div>
 
 <h2>3. Traceroute</h2>
@@ -113,7 +113,7 @@ R1#<b>traceroute 10.1.2.10</b>
 <table>
 <tr><th>結果</th><th>結論</th></tr>
 <tr><td>Ping default gateway 失敗</td><td>本地問題：線、VLAN、IP 設定</td></tr>
-<tr><td>Ping gateway 得，ping 遠端 IP 唔得</td><td>Routing 問題，用 traceroute</td></tr>
+<tr><td>Ping gateway 得，ping 遠端 IP 唔得</td><td>查雙向 route、ACL、目的 host 同 ICMP 過濾，用 traceroute 收窄範圍</td></tr>
 <tr><td>Ping 遠端 IP 得，ping 佢個名唔得</td><td>DNS</td></tr>
 <tr><td>Ping 得，telnet 443 唔得</td><td>Service 冇開或者 port 被擋</td></tr>
 </table>
@@ -145,7 +145,7 @@ R1#<b>monitor capture CAP export tftp://10.0.0.100/cap.pcap</b></code></pre>
 <tr><td><b>ARP 問緊遠端 subnet IP</b> / 唔存在的 gateway</td><td>Client 的 <b>subnet mask 設得太短</b>（誤當遠端係同 subnet），或者 <b>default gateway 設錯</b></td></tr>
 <tr><td>Ethernet header <b>802.1Q tag 錯 / 冇 tag</b></td><td>Trunk 嘅 VLAN 設定唔夾，或者 <b>Native VLAN mismatch</b></td></tr>
 <tr><td>SYN → SYN-ACK → ACK</td><td>TCP 通，去查 application</td></tr>
-<tr><td><b>SYN 重複</b>，冇回應</td><td>去程或者回程丟咗：routing，或者 firewall / ACL <b>靜靜丟棄</b></td></tr>
+<tr><td><b>SYN 重複</b>，冇回應</td><td>呢個位置未見到回應。對照 server 端 capture，查去程、回程、過濾同服務狀態</td></tr>
 <tr><td>SYN → <b>RST</b></td><td>被<b>拒絕</b>：通常係去到部機，但嗰個 <b>port 冇開</b>。中途的 firewall 都可以代佢回 RST</td></tr>
 <tr><td>IP <code>DF=1</code> 後收到 <b>ICMP Type 3 Code 4</b></td><td><b>MTU / Fragmentation 問題</b>（Fragmentation Needed）：packet 大過沿途 MTU，用 <code>ping &lt;dst&gt; size 1500 df-bit</code> 驗證會出 <code>M</code></td></tr>
 <tr><td>同一 packet 重複出現、<b>TTL 逐次減 1</b>，再出 ICMP Time Exceeded</td><td><b>Routing loop</b>（packet 喺幾部 router 之間兜圈直到 TTL=0）</td></tr>
@@ -172,7 +172,7 @@ R1#<b>monitor capture CAP export tftp://10.0.0.100/cap.pcap</b></code></pre>
 3    3.005  10.1.1.10   10.2.2.20    TCP retransmission [SYN]
 4    8.100  10.1.1.10   10.2.2.20    ICMP echo request
 5    8.112  10.2.2.20   10.1.1.10    ICMP echo reply</code></pre>
-<p>Ping 有來有回，即係兩個方向的 <b>routing 都冇問題</b>。但 TCP 443 連 RST 都冇，即係有嘢<b>丟咗</b>佢：查沿路的 ACL 同 firewall，連 server 自己的 firewall。</p>
+<p>今次 ICMP 有來有回，但 TCP 443 未見回應。用同一條 flow 的時間、來源同目的 IP / port 對照兩端 capture。Server 見唔到 SYN 就查去程；見到但冇回應就查 host firewall 同服務；送咗 SYN-ACK 而 client 收唔到就查回程。</p>
 
 <h2>6. 睇 <code>show logging</code> 輸出（Topic 2.4）</h2>
 <p>用 <code>show logging</code> 可以睇設備記錄低嘅歷史事件；如果係經 <b>SSH / Telnet</b> 遠端連入去，預設畫面唔會即時彈出 syslog，要打 <b><code>terminal monitor</code></b> 先會實時顯示（Console 預設開咗）。Syslog 格式同 severity level 詳見 <a href="s34.html">Section 34</a>。</p>

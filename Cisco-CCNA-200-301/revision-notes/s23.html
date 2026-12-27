@@ -58,7 +58,7 @@
 <tr><td><b>DHCPDecline</b></td><td>Client 收到 IP 後自己發 <b>GARP</b> 檢查，發現有人用緊，就送 Decline 通知 server 撞咗 IP</td></tr>
 <tr><td><b>DHCPInform</b></td><td>Client 已有 static IP，只係向 DHCP server 問其他參數（如 DNS）</td></tr>
 </table>
-<div class="box tip"><span class="label">💡 見到 169.254.x.x</span><p>Windows 或 macOS 搵唔到 DHCP server，就會自己揀一個 <code>169.254.0.0/16</code> 的地址（APIPA / link-local）。所以一見到 169.254 開頭，就知係 <b>DHCP 失敗</b>，唔使再估。</p></div>
+<div class="box tip"><span class="label">💡 見到 169.254.x.x</span><p>Windows 或 macOS 搵唔到 DHCP server，就會自己揀一個 <code>169.254.0.0/16</code> 的地址（APIPA / link-local）。如果呢張網卡本應靠 DHCP 上網，先確認冇有效租約，再查 Discover 去到邊。Link-local 本身唔能夠證明 server 壞咗。</p></div>
 
 <h2>3. Cisco router 做 DHCP server</h2>
 <pre class="plain"><code>R1(config)#<b>ip dhcp excluded-address 10.10.10.1 10.10.10.10</b>
@@ -157,7 +157,7 @@ Temp default-gateway addr: 203.0.113.1</code></pre>
 <ol>
 <li><b><code>no service dhcp</code> 陷阱</b>：IOS 預設開啟 <code>service dhcp</code>。一旦關咗，會<b>同時殺死 DHCP server 同 DHCP relay agent</b>——就算 <code>ip helper-address</code> 設得幾啱都唔會轉發</li>
 <li><b>Pool <code>network</code> / mask 同 <code>giaddr</code> 唔夾</b>：Server 收到 relay packet 後，如果冇任何 pool 的 network/mask 包含該 <code>giaddr</code>，就唔會派 IP（開 <code>debug ip dhcp server packet</code> 即見）</li>
-<li><b>DHCP Snooping + Option 82（<code>giaddr=0.0.0.0</code>）陷阱</b>：Switch 開咗 DHCP Snooping 後，預設會喺 Discover 插入 <b>Option 82</b>，同時 <code>giaddr</code> 仍係 <b><code>0.0.0.0</code></b>。上游 Cisco relay 見到「有 Option 82 但 <code>giaddr=0.0.0.0</code>」會當異常而<b>丟棄</b>。解法：喺 switch 打 <code>no ip dhcp snooping information option</code>，或喺 relay router 打 <code>ip dhcp relay information trust-all</code></li>
+<li><b>DHCP Snooping + Option 82（<code>giaddr=0.0.0.0</code>）陷阱</b>：Switch 開咗 DHCP Snooping 後，預設會喺 Discover 插入 <b>Option 82</b>，同時 <code>giaddr</code> 仍係 <b><code>0.0.0.0</code></b>。上游 Cisco relay 見到「有 Option 82 但 <code>giaddr=0.0.0.0</code>」可能因為入口未受信而<b>丟棄</b>。先分清係 snooping 定 relay 拒收。確認來源係受管 switch 而且佢有過濾下游偽造的 Option 82，先喺支援的 IOS relay 指定入口設 <code>ip dhcp relay information trusted</code>。避免全機 trust-all。若設計根本唔用 Option 82，先考慮喺 switch 停止插入</li>
 <li><b>Conflict detection（雙重防撞）</b>：Server 派 IP 前預設會先發 <b>2 個 ICMP ping</b> 測試；client 攞到 IP 後會發 <b>GARP</b>，若撞 IP 就回 <b>DHCP Decline</b> 俾 server 標記 conflict</li>
 <li><b>Relay ↔ Server 之間的 ACL</b>：要放行 <b>UDP 67 ↔ UDP 67</b> 雙向（唔好只放 68→67）</li>
 </ol>
@@ -178,12 +178,14 @@ Printer      10.10.20.9  255.255.255.0   (typed in by hand)</code></pre>
 <details class="q"><summary>Q1. 寫出 DORA 四步，邊兩步由 client 送？</summary><p>Discover、Offer、Request、Ack。Discover 同 Request 由 client 送，都係 broadcast。</p></details>
 <details class="q"><summary>Q2. DHCP server 係 172.100.10.1，clients 喺 R1 的 Gi0/1 後面，另一個 subnet。喺邊度打咩指令？</summary><p>喺 Gi0/1：<code>ip helper-address 172.100.10.1</code>。</p></details>
 <details class="q"><summary>Q3. 設定一個叫 Flackbox 的 pool，由 172.16.1.0/24 派，gateway 172.16.1.254，DNS 172.16.2.1，保留 .1 至 .20。</summary><p><code>ip dhcp excluded-address 172.16.1.1 172.16.1.20</code>（如果 172.16.1.254 係另一部 router，都要 exclude 埋）；<code>ip dhcp pool Flackbox</code>；<code>network 172.16.1.0 255.255.255.0</code>；<code>default-router 172.16.1.254</code>；<code>dns-server 172.16.2.1</code>。</p></details>
-<details class="q"><summary>Q4. PC 的 IP 係 169.254.33.7。代表乜？</summary><p>佢搵唔到 DHCP server，自己派咗 link-local 地址。</p></details>
+<details class="q"><summary>Q4. PC 的 IP 係 169.254.33.7。代表乜？</summary><p>係 link-local 地址。預期用 DHCP 的 PC 可能攞唔到租約，查實際網卡設定同租約。</p></details>
 <details class="q"><summary>Q5. 點樣查邊部機攞咗 10.10.10.25？</summary><p><code>show ip dhcp binding</code>，會列出 IP 對 client 的 MAC / client ID。</p></details>
 <details class="q"><summary>Q6. 點解 DHCP Request 仍然用 broadcast，而唔係直接送俾揀中的 server？</summary><p>令其他有俾 offer 的 server 知道自己冇中選，可以收返個地址；而且 client 仲未正式用得個 IP。</p></details>
 <details class="q"><summary>Q7. 點解 web server 唔應該用 DHCP？</summary><p>其他人要用固定 IP 或 DNS 搵佢，IP 一變就斷；而且 DHCP server 出事時佢都要照常運作。</p></details>
 <details class="q"><summary>Q8. Clients 喺 VLAN 30，server 喺 VLAN 99，clients 攞唔到 IP。<code>ip helper-address</code> 應該打喺 VLAN 30 定 VLAN 99 的 SVI？</summary><p>VLAN 30，即係向住 clients 嗰個。</p></details>
 <details class="q"><summary>Q9. <code>show ip dhcp conflict</code> 列出 10.10.10.50。代表乜？</summary><p>Server 發現 10.10.10.50 已經有人用緊，但唔知點解。先由 ARP 同 MAC table 搵出係邊部機：人手設定的，就改做 DHCP 或者將個 IP exclude；如果係另一部 DHCP server 派的，就分開兩邊的 pool。解決咗先清除 conflict。</p></details>
+
+<details class="q"><summary>Q10. 一份 8 小時租約，用預設 timers。第 4 小時同第 7 小時見到 DHCPREQUEST，目的地址有咩唔同？</summary><p>T1（4 小時）先 unicast 去原 server。一路收唔到 ACK，T2（7 小時）就 broadcast 搵其他 server。到 8 小時仲未續到，要停用舊地址。</p></details>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
@@ -192,8 +194,8 @@ Printer      10.10.20.9  255.255.255.0   (typed in by hand)</code></pre>
 <li>Relay：<code>ip helper-address</code> 喺向住 clients 的 interface / SVI / ROAS subinterface；改 Src→relay IP、Dst→helper unicast、填 <b><code>giaddr</code></b>；預設轉發 <b>8 個 UDP</b>（37 Time、49 TACACS、53 DNS、67/68 DHCP、69 TFTP、137/138 NetBIOS，用 <code>ip forward-protocol udp</code> 控制）</li>
 <li>Client（IOS）：<code>ip address dhcp</code>（自動裝 <b>AD 254</b> default route）、<code>show dhcp lease</code>、<code>release dhcp</code> / <code>renew dhcp</code></li>
 <li><code>show ip dhcp binding</code>、<code>show ip dhcp pool</code>、<code>show ip dhcp conflict</code>、<code>debug ip dhcp server events</code> / <code>packet</code></li>
-<li>169.254 = DHCP 失敗；Lease 1 日：<b>T1 50% unicast</b> 續租、<b>T2 87.5% broadcast</b> rebind</li>
-<li>排錯陷阱：<code>no service dhcp</code>（同時停 server + relay）、pool/<code>giaddr</code> 唔夾、<b>Snooping Option 82 + <code>giaddr=0.0.0.0</code></b>（<code>no ip dhcp snooping information option</code> 或 <code>ip dhcp relay information trust-all</code>）、防撞（Server 2 ping / Client GARP + Decline）</li>
+<li>169.254 = link-local，預期用 DHCP 就查租約；Lease 1 日：<b>T1 50% unicast</b> 續租、<b>T2 87.5% broadcast</b> rebind</li>
+<li>排錯陷阱：<code>no service dhcp</code>（同時停 server + relay）、pool/<code>giaddr</code> 唔夾、<b>Snooping Option 82 + <code>giaddr=0.0.0.0</code></b>（查 Option 82 來源同 relay 入口信任設定）、防撞（Server 2 ping / Client GARP + Decline）</li>
 </ul></div>
 </main>
 </body>

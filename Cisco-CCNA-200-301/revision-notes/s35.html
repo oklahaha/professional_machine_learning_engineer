@@ -57,7 +57,7 @@
 <tr><th></th><th>CoS</th><th>DSCP</th></tr>
 <tr><td>位置</td><td><b>Layer 2</b>，802.1Q tag</td><td><b>Layer 3</b>，IP header 的 ToS byte</td></tr>
 <tr><td>大細</td><td><b>3 bits</b>（0–7）</td><td><b>6 bits</b>（0–63）</td></tr>
-<tr><td>去到邊</td><td>只喺 trunk 上，過 router 就冇</td><td><b>端到端</b></td></tr>
+<tr><td>去到邊</td><td>喺帶 tag 的 Ethernet frame，過 router 會重新封裝</td><td>可以跨 L3 hop，途中亦可重新標記</td></tr>
 <tr><td>Default</td><td>0 = best effort</td><td>0 = best effort</td></tr>
 </table>
 <table>
@@ -91,7 +91,7 @@ PC marks are reset to 0       trusts the phone's marks
 <tr><th>方法</th><th>做乜</th></tr>
 <tr><td>FIFO</td><td>先到先走，冇分類</td></tr>
 <tr><td><b>CBWFQ</b>（Class-Based Weighted Fair Queuing）</td><td>每個 class <b>保證</b>最少 bandwidth</td></tr>
-<tr><td><b>LLQ</b>（Low Latency Queuing）</td><td>CBWFQ <b>加一條 priority queue</b>，入面的 traffic 永遠先走。Voice 用呢條</td></tr>
+<tr><td><b>LLQ</b>（Low Latency Queuing）</td><td>CBWFQ <b>加一條 priority queue</b>，塞車時優先服務限額內的流量，超額可以被丟棄。Voice 用呢條</td></tr>
 </table>
 </div>
 <p>Priority queue 有上限（policed），防止佢食晒條線令其他 traffic 餓死。</p>
@@ -102,7 +102,7 @@ PC marks are reset to 0       trusts the phone's marks
 <tr><td><b>policy-map</b></td><td>對佢做乜</td><td>點做？</td></tr>
 <tr><td><b>service-policy</b></td><td>套用去 interface</td><td>喺邊？</td></tr>
 </table>
-<p>例：768 kbps WAN，10 個 calls × 25.6 kbps = 256 kbps（約 33%）。</p>
+<p>例：768 kbps WAN，10 個 calls × 25.6 kbps = 256 kbps（約 33.33%）。33% 只有 253.44 kbps，以下示範向上取整到 34%，實際要計埋封裝開銷。</p>
 <pre class="plain"><code>class-map VOICE-PAYLOAD
  match ip dscp ef
 class-map CALL-SIGNALING
@@ -110,7 +110,7 @@ class-map CALL-SIGNALING
 !
 policy-map WAN-EDGE
  class VOICE-PAYLOAD
-  priority percent 33          ! LLQ priority queue
+  priority percent 34          ! LLQ priority queue
  class CALL-SIGNALING
   bandwidth percent 5          ! CBWFQ guarantee
  class class-default
@@ -118,7 +118,7 @@ policy-map WAN-EDGE
 !
 interface Serial0/0/0
  bandwidth 768
- service-policy out WAN-EDGE</code></pre>
+ service-policy output WAN-EDGE</code></pre>
 <p><code>priority</code> = 入 priority queue；<code>bandwidth</code> = 保證最少咁多。兩邊 router 都要設，因為每邊只管到自己送出去的方向。</p>
 
 <h2>4. Policing 同 shaping</h2>
@@ -131,19 +131,22 @@ interface Serial0/0/0
 <tr><td>典型位置</td><td><b>Provider（PE）</b> inbound，執行 SLA；公司限制垃圾流量</td><td><b>客戶（CE）</b> outbound，避免被 provider 丟</td></tr>
 </table>
 </div>
-<p>情境：CE 去 PE 係 100 Mbps 實體線，但只買咗 10 Mbps。Provider 喺 PE 做 <b>policing</b>，超出就<b>隨機</b>丟，可能丟咗 voice。所以客戶喺 CE 自己做 <b>shaping</b> 到 10 Mbps，再喺入面放 LLQ，由<b>自己決定</b>邊啲先走：</p>
-<pre class="plain"><code>policy-map WAN-EDGE
+<p>情境：CE 去 PE 係 100 Mbps 實體線，但只買咗 10 Mbps。Provider 喺 PE 做 <b>policing</b>，超出部分可能按政策丟棄，可能丟咗 voice。所以客戶喺 CE 自己做 <b>shaping</b> 到 10 Mbps，再喺入面放 LLQ，由<b>自己決定</b>邊啲先走：</p>
+<pre class="plain"><code>policy-map SHAPE-10M
  class class-default
   shape average 10000000       ! 10 Mbps
-  service-policy NESTED        ! LLQ inside the shaper</code></pre>
+  service-policy WAN-EDGE      ! child policy from above
+!
+interface GigabitEthernet0/0
+ service-policy output SHAPE-10M</code></pre>
 <div class="box note"><span class="label">📝 Slide 筆誤</span><p>35-05 第 4 頁講「高過 50 Mbps 就被丟」，但前後頁的 SLA 都係 10 Mbps。第 5 頁 class-map 叫 <code>SIGNALLING</code>，policy-map 卻寫 <code>SIGNALING</code>，真機上名唔同就對唔上。</p></div>
 
 <h2>自我測驗 Self-test</h2>
 <details class="q"><summary>Q1. 量度到 voice 單向 latency 120 ms、jitter 45 ms、loss 0.5%。質素合唔合格？</summary><p>唔合格，jitter 超過 30 ms。</p></details>
 <details class="q"><summary>Q2. IP phone 的聲音 packet，DSCP 同 CoS 係乜？</summary><p>EF (46) 同 CoS 5。</p></details>
-<details class="q"><summary>Q3. 點解端到端 QoS 用 DSCP 而唔用 CoS？</summary><p>CoS 喺 802.1Q tag，只有 trunk 先有，過咗 router 就冇；DSCP 喺 IP header，一路跟到尾。</p></details>
+<details class="q"><summary>Q3. 點解端到端 QoS 用 DSCP 而唔用 CoS？</summary><p>CoS 喺 802.1Q tag，例如 voice VLAN 的 tagged frame。Router 重新封裝 L2 時唔會直接保留原 tag。DSCP 喺 IP header，可以跨 router 傳送，但途中可按政策改寫。</p></details>
 <details class="q"><summary>Q4. ISP 想將客戶限制喺 50 Mbps，超過就丟。用 policing 定 shaping？</summary><p>Policing。</p></details>
-<details class="q"><summary>Q5. LLQ 同 CBWFQ 差喺邊？</summary><p>LLQ 多咗一條 priority queue，入面的 traffic 永遠先送，適合 voice。CBWFQ 只保證 bandwidth，唔保證低 delay。</p></details>
+<details class="q"><summary>Q5. LLQ 同 CBWFQ 差喺邊？</summary><p>LLQ 多咗一條 priority queue，塞車時限額內優先送，適合 voice。CBWFQ 只保證 bandwidth，唔保證低 delay。</p></details>
 <details class="q"><summary>Q6. AF21 的 DSCP 數值係幾多？</summary><p>8 × 2 + 2 × 1 = 18。</p></details>
 <details class="q"><summary>Q7. 邊種 classification 可以認出 traffic 係 Webex 而唔係普通 HTTPS？</summary><p>NBAR，睇到 Layer 7。</p></details>
 <details class="q"><summary>Q8. WAN 條線由朝到晚 95% 滿。設定 QoS 係咪正確解決方法？</summary><p>唔係根本解決。QoS 只應付短暫 congestion，長期塞滿要加 bandwidth。</p></details>

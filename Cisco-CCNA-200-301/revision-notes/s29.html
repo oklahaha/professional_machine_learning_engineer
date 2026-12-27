@@ -140,7 +140,7 @@ Outside --&gt; Inside:
 <tr><th>指令</th><th>用途</th></tr>
 <tr><td><code>show ip nat translations</code></td><td>而家的 translation</td></tr>
 <tr><td><code>show ip nat statistics</code></td><td>數目、inside / outside interfaces、hits、misses、pool 用量</td></tr>
-<tr><td><code>clear ip nat translation *</code></td><td>清走所有 <b>dynamic</b> translation。改 NAT 設定前通常要先清</td></tr>
+<tr><td><code>clear ip nat translation *</code></td><td>清走所有 <b>dynamic</b> translation，會中斷現有連線。查表前唔好清，先保留證據</td></tr>
 <tr><td><code>debug ip nat</code></td><td>即時睇每個 packet 點轉（production 小心用）</td></tr>
 </table>
 <pre class="plain"><code>R1#<b>show ip nat statistics</b>
@@ -174,6 +174,8 @@ Dynamic mappings:
 <details class="q"><summary>Q6. 設完 PAT，只有一部 PC 上到網。最可能漏咗乜？</summary><p><code>overload</code>。</p></details>
 <details class="q"><summary>Q7. Router Gi0/2 向 server，Gi0/1 向 ISP。邊個打 <code>ip nat inside</code>？</summary><p>Gi0/2 係 inside，Gi0/1 係 outside。</p></details>
 <details class="q"><summary>Q8. NAT 設定入面的 ACL，<code>permit</code> 代表放行 traffic 嗎？</summary><p>唔係。喺度只係用嚟<b>揀</b>邊啲 IP 要轉。冇被 permit 的 traffic 唔會被丟，只係唔會做 NAT。</p></details>
+
+<details class="q"><summary>Q9. PAT 表顯示 Inside global <code>203.0.113.9:40001</code>、Inside local <code>10.1.0.5:53000</code>。回覆入到 outside interface 之前同轉換之後，目的地址各係乜？</summary><p>入嚟係 <b>203.0.113.9:40001</b>。對到同一條連線之後，目的地址改返 <b>10.1.0.5:53000</b>，再按內網 route 送去 PC。</p></details>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>

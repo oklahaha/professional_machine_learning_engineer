@@ -92,7 +92,7 @@ Summary: 192.168.0.0/22 (covers .0.0 - .3.255, block = 4)</code></pre>
 <h2>3. 由 IP + mask 搵 subnet：四步法</h2>
 <div class="box exam"><span class="label">⭐ 考試重點：Magic number method</span>
 <ol>
-<li><b>搵 octet</b>：mask 入面唔係 255 又唔係 0 的嗰個。/9–/16 係第二、/17–/24 係第三、/25–/32 係第四</li>
+<li><b>搵 octet</b>：有部分 network bits 的 octet，例如 /20 係第三個。遇到 /8、/16、/24，就直接保留頭 1、2、3 個 octets，其餘全 0 係 network、全 255 係 broadcast。/32 就係單一地址</li>
 <li><b>Block size = 256 − 嗰個 octet 的 mask 值</b></li>
 <li><b>Network address</b>：最接近而又唔大過 IP 嗰個 octet 的 block 倍數，後面的 octet 全部 0</li>
 <li><b>Broadcast</b> = 下一個 network address 減 1；<b>hosts</b> = network + 1 至 broadcast − 1</li>
@@ -240,8 +240,10 @@ $ <b>ip route</b>                                ! default gateway &amp; routes<
 <details class="q"><summary>Q8. 點解 ISP 之間用 summary route 可以令 network 更穩定？</summary><p>細的 route 上落唔會影響 summary，對面唔使重新計 routing table，routing table 亦細啲。</p></details>
 <details class="q"><summary>Q9. 100.1.16.0 255.255.240.0 有幾多個 subnet bits？</summary><p>Class A，default /8；mask 係 /20。20 − 8 = 12 個 subnet bits。</p></details>
 <details class="q"><summary>Q10. PC 設 192.168.5.100/27，gateway 192.168.5.65。去唔去到外面？</summary><p>/27 的 block 係 32：.96 – .127。Gateway .65 屬於 .64 – .95，唔同 subnet，所以去唔到。</p></details>
-<details class="q"><summary>Q11. 要將 <code>192.168.1.0/24</code> 同 <code>192.168.2.0/24</code> 寫成一條最精確的 summary route，係 <code>/23</code> 定 <code>/22</code>？點解？</summary><p>係 <code>192.168.0.0/22</code>，唔係 <code>/23</code>。因為 1（<code>00000001</code>）同 2（<code>00000010</code>）只共用前 22 個 bits，`.1` 唔係 `/23`（block 2）的倍數，跨越咗邊界。</p></details>
+<details class="q"><summary>Q11. 要將 <code>192.168.1.0/24</code> 同 <code>192.168.2.0/24</code> 寫成一條最精確的 summary route，係 <code>/23</code> 定 <code>/22</code>？點解？</summary><p>係 <code>192.168.0.0/22</code>，唔係 <code>/23</code>。因為 1（<code>00000001</code>）同 2（<code>00000010</code>）只共用前 22 個 bits，<code>.1</code> 唔係 <code>/23</code>（block 2）的倍數，跨越咗邊界。</p></details>
 <details class="q"><summary>Q12. R1 LAN 係 <code>10.1.1.0/25</code>，R2 LAN 係 <code>10.1.1.64/26</code>。點解設定時 IOS 冇彈錯，但通訊會出事？</summary><p>因為喺兩部唔同 router，本地 IOS 檢查唔到 overlap；但範圍 <code>.64–.127</code> 重疊，其他 router 會按 longest-prefix match 將 <code>.65–.126</code> 嘅封包全送去 R2（/26），令 R1 下面的部分主機斷線。</p></details>
+
+<details class="q"><summary>Q13. PC 係 10.1.1.50，應該用 /25 但設咗 /24。去另一個 LAN 的 10.1.1.180 時，capture 會見到佢 ARP 邊個？</summary><p>佢當 .180 同自己同一個 subnet，直接問 <b>Who has 10.1.1.180?</b>。用返 /25 就會經 gateway，ARP cache 空時會問 gateway 的 MAC。如果 router 開咗 Proxy ARP，錯 mask 都可能暫時通。</p></details>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>

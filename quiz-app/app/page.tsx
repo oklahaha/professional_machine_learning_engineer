@@ -19,58 +19,53 @@ const sectionCount = new Set(ccnaRaw.map((c) => c.unit)).size;
 
 export default function Home() {
   return (
-    <main id="main" className="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 pb-16 pt-10 sm:px-6 sm:pt-20">
-      <div className="-mt-4 mb-6 flex justify-end sm:-mt-10 sm:mb-8">
-        <StyleToggle />
-      </div>
-      <header className="mb-10 sm:mb-14">
-        <h1 className="neon-title text-balance font-display text-5xl font-bold leading-[0.95] tracking-tight sm:text-7xl">
+    <main id="main" className="mx-auto min-h-dvh max-w-6xl px-4 pb-12 pt-5 sm:px-6 sm:pt-12">
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-3 sm:mb-10">
+        <h1 className="neon-title font-display text-[clamp(1.875rem,9vw,3rem)] leading-tight sm:text-6xl">
           Study Console
         </h1>
-        <p className="mt-4 max-w-xl font-sans text-lg leading-relaxed text-paperdim">
-          Four subjects, one console. Pick what you are revising today.
-        </p>
+        <StyleToggle />
       </header>
 
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="grid gap-3 sm:gap-5 md:grid-cols-2">
         <Tile
           href="/pmle"
           glyph="◇"
           title="Professional ML Engineer"
-          subtitle="Google Cloud certification"
-          blurb="Exam-style multiple choice for the Google Professional Machine Learning Engineer certification, scored by exam-guide section."
+          subtitle="Google Cloud · PMLE"
+          blurb="Practise multiple choice and track your score by exam section."
           stats={[
             { label: "questions", value: pmleCount },
             { label: "exam sections", value: 6 },
           ]}
-          action="Start the Exam Bank"
+          action="Open quiz"
           badge={<HomeProgress storageKey="pmle-practice-v3" mode="quiz" />}
         />
         <Tile
           href="/aif"
           glyph="◈"
           title="AI Practitioner"
-          subtitle="AWS certification"
-          blurb="Exam-style multiple choice for the AWS Certified AI Practitioner (AIF-C01) certification, scored by exam-guide domain."
+          subtitle="AWS · AIF-C01"
+          blurb="Practise multiple choice and check your accuracy by domain."
           stats={[
             { label: "questions", value: aifCount },
             { label: "exam domains", value: 5 },
           ]}
-          action="Start the Exam Bank"
+          action="Open quiz"
           badge={<HomeProgress storageKey="aif-practice-v1" mode="quiz" />}
         />
         <Tile
           href="/ccna"
           glyph="❖"
           title="CCNA"
-          subtitle="Cisco certification"
-          blurb="Spaced-repetition flashcards and a revision page for every course section of CCNA 200-301 v2.0, filed by exam domain."
+          subtitle="Cisco · 200-301 v2.0"
+          blurb="Review flashcards, section notes and the exam guide."
           stats={[
             { label: "flashcards", value: ccnaCount },
             { label: "sections", value: sectionCount },
             { label: "exam domains", value: 5 },
           ]}
-          action="Open the CCNA Decks"
+          action="Study CCNA"
           badge={<HomeProgress storageKey="ccna-cards-srs-v1" mode="srs" />}
         />
         <Tile
@@ -78,14 +73,19 @@ export default function Home() {
           glyph="◆"
           title="Data Science & AI"
           subtitle="MSc coursework"
-          blurb="Spaced-repetition flashcards, multiple-choice questions and a revision page for every lecture, filterable by course."
+          blurb="Browse lecture notes, flashcards and quizzes by course."
           stats={[
             { label: "flashcards", value: cardCount },
             { label: "questions", value: mcqCount },
             { label: "courses", value: courseCount },
           ]}
-          action="Open the MSc Decks"
-          badge={<HomeProgress storageKey="msc-cards-srs-v1" mode="srs" />}
+          action="Study DSAI"
+          badge={
+            <>
+              <HomeProgress storageKey="msc-cards-srs-v1" mode="srs" />
+              <HomeProgress storageKey="dsai-mcq-v1" mode="quiz" />
+            </>
+          }
         />
       </div>
     </main>

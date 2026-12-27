@@ -192,6 +192,12 @@ FastEthernet0/2 is up, line protocol is up (connected)
 FastEthernet0/0 (not half duplex)</code></pre>
 <div class="box tip"><span class="label">💡 點解 duplex mismatch 咁陰濕</span><p>Full 嗰邊想送就送；half 嗰邊見到自己送緊時有嘢入嚟，就當係 collision，停低再送。流量少時冇感覺，一忙就慢到爬。Ping 小 packet 通常仍然成功，所以好容易走漏眼。</p></div>
 
+<h3>分清流量控制同傳輸錯誤（14-06）</h3>
+<pre class="plain"><code>SW1# show interfaces Gi1/0/8
+  Full-duplex, 1000Mb/s
+  0 input errors, 0 CRC, 0 frame, 0 overrun, 0 ignored
+  0 watchdog, 0 multicast, 125 pause input</code></pre>
+<p><code>pause input</code> 係對面送過嚟的 Ethernet PAUSE frame，要求本機暫停發送。隔一陣再讀一次，如果 PAUSE 持續增加而 CRC 冇變，先查對面 buffer 同上行壅塞。一次讀到 125 只係累積值。呢個係逐段 link 的流量控制，同 TCP receiver window 分開睇。</p>
 <h2>自我測驗 Self-test</h2>
 <details class="q"><summary>Q1. <code>show ip interface brief</code> 見到 Gi0/1 係 administratively down/down。點解決？</summary><p>入 interface 打 <code>no shutdown</code>。</p></details>
 <details class="q"><summary>Q2. 寫出令 Layer 2 switch 可以由其他 subnet 管理的指令（IP 192.168.0.10/24，gateway 192.168.0.1）。</summary><p><code>interface vlan 1</code>、<code>ip address 192.168.0.10 255.255.255.0</code>、<code>no shutdown</code>，再喺 global mode 打 <code>ip default-gateway 192.168.0.1</code>。</p></details>

@@ -15,7 +15,9 @@ import {
 } from "@/lib/deck";
 import { courseLabel } from "@/lib/dsai";
 import {
+  LEARNING_STEPS,
   MAX_INTERVAL,
+  RELEARN_STEPS,
   MIN_EASE,
   STARTING_EASE,
   buildQueue,
@@ -71,9 +73,10 @@ function sanitizeState(v: unknown): CardState | null {
   if (!v || typeof v !== "object") return null;
   const s = v as Record<string, unknown>;
   if (typeof s.phase !== "string" || !PHASES.has(s.phase as Phase)) return null;
+  const steps = s.phase === "relearning" ? RELEARN_STEPS : LEARNING_STEPS;
   return {
     phase: s.phase as Phase,
-    step: clamp(s.step, 0, 16, 0),
+    step: Number.isInteger(s.step) ? clamp(s.step, 0, steps.length - 1, 0) : 0,
     ease: clamp(s.ease, MIN_EASE, 5, STARTING_EASE),
     interval: clamp(s.interval, 0, MAX_INTERVAL, 0),
     reps: clamp(s.reps, 0, 1e6, 0),
@@ -390,7 +393,7 @@ export default function FlashcardApp({ bank }: { bank: CardBank }) {
     function onKey(e: KeyboardEvent) {
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
-      if (document.querySelector("[role='dialog']")) return;
+      if (document.querySelector("dialog[open]")) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key.toLowerCase() === "z" && undo) {
         e.preventDefault();
@@ -577,7 +580,7 @@ export default function FlashcardApp({ bank }: { bank: CardBank }) {
         {/* Below lg the rail (queue, limits, decks) comes first and the card under it, as in PMLE;
             the markup keeps the card first, so the skip link and reading order reach it first. */}
         <aside className="study-rail max-lg:order-first" aria-label="Progress and filters">
-          <div className="holo flex flex-wrap items-end gap-x-5 gap-y-2 rounded-lg px-4 py-3 sm:px-5 sm:py-4 md:col-span-2">
+          <div className="holo flex flex-wrap items-end gap-x-3 gap-y-2 rounded-lg px-3 py-3 sm:px-5 sm:py-4 md:col-span-2">
             <div className="flex flex-col-reverse">
               <div className="hud-label">in queue</div>
               <div className="readout hud-figure text-[32px] leading-none">
@@ -586,7 +589,7 @@ export default function FlashcardApp({ bank }: { bank: CardBank }) {
             </div>
             {/* Neutral figures: colour only marks reviews waiting today, the one count that asks
                 for action. (New, learning and mature are states, not verdicts.) */}
-            <dl className="mb-0.5 grid grid-cols-4 gap-x-4 sm:gap-x-5">
+            <dl className="mb-0.5 flex flex-auto flex-wrap justify-between gap-x-2 gap-y-1">
               <Stat label="due" value={counts.due} tone={counts.due > 0 ? "text-signal" : "text-paper"} />
               <Stat label="new" value={counts.fresh} tone="text-paper" />
               <Stat label="learning" value={counts.learning} tone="text-paper" />
@@ -688,7 +691,7 @@ function Stat({ label, value, tone }: { label: string; value: number | string; t
   return (
     <div className="flex flex-col-reverse">
       <dt className="hud-label">{label}</dt>
-      <dd className={`hud-figure text-xl ${tone}`}>{value}</dd>
+      <dd className={`hud-figure text-base min-[400px]:text-xl ${tone}`}>{value}</dd>
     </div>
   );
 }
@@ -754,12 +757,14 @@ function Done({
   return (
     <section className="holo-card animate-cell-in rounded-lg p-8 text-center">
       <h2 className="neon-title font-display text-3xl font-semibold tracking-tight">
-        Nothing Left for Today
+        {counts.learning || counts.due ? "Caught Up for Now" : "Nothing Left for Today"}
       </h2>
       <p className="mx-auto mt-3 max-w-md font-sans text-base leading-relaxed text-paperdim">
         {today.newDone + today.reviewsDone > 0
           ? `You did ${today.reviewsDone} review${today.reviewsDone === 1 ? "" : "s"} and introduced ${today.newDone} new card${today.newDone === 1 ? "" : "s"}.`
-          : "Everything scheduled for today is already done."}{" "}
+          : "There are no cards in your queue right now."}{" "}
+        {counts.learning > 0 && "Learning cards will return when their next step is due. "}
+        {counts.due > 0 && "Increase the daily review limit to study more due cards. "}
         {counts.fresh > 0
           ? counts.fresh === 1
             ? "1 card in this deck is still unseen — it is held back by the daily new-card limit."

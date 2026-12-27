@@ -1317,11 +1317,10 @@
     "explanation": "Recall is the ratio of true positives to the sum of true positives and false negatives. It measures how well the model can identify all the relevant cases. In this scenario, the relevant cases are the pictures that do not meet the profile photo requirements. Therefore, minimizing false negatives means minimizing the cases where the model incorrectly predicts that a non-compliant picture meets the requirements. By using AutoML to optimize References: [AutoML Vision] is a service that allows you to train custom ML models for image classification and object detection tasks. You can use AutoML to optimize your model for different metrics, such as recall, precision, or F1 score. [Recall] is one of the evaluation metrics for ML models. It is defined as TP / (TP + FN), where TP is the number of true positives and FN is the number of false negatives. Recall measures how well the model can identify all the relevant cases. A high recall means that the model has a low rate of false negatives.",
     "needsReview": true,
     "flags": [
-      "defective_source",
-      "label_gap"
+      "ambiguous"
     ],
     "source": "解密 v10 (answers+explanations)",
-    "reviewNote": "Could not be confidently verified. Structurally broken: stem is truncated and options A/B are merged into one fragment ('B. false negatives.'). Intended answer (AutoML optimizing recall to minimize false negatives) is defensible but options must be repaired first. Treat the stored answer (A) as unconfirmed. — Structurally defective in every source PDF (truncated stem and/or missing options); it cannot be repaired and the stored answer is unreliable."
+    "reviewNote": "The question never names the positive class. A assumes that a non-compliant picture is positive, so accepting one by mistake is a false negative."
   },
   {
     "id": 45,
@@ -7091,28 +7090,33 @@
   },
   {
     "id": 235,
-    "question": "You work for a manufacturing company. You need to train a custom image classification model to detect product defects at the end of an assembly line Although your model is performing well some images in your holdout set are consistently mislabeled with high confidence You want to use Vertex Al to understand your model's results What should you do?",
+    "question": "You work for a manufacturing company. You need to train a custom image classification model to detect product defects at the end of an assembly line. Although your model is performing well, some images in your holdout set are consistently mislabeled with high confidence. You want to use Vertex AI to understand your model’s results. What should you do?",
     "options": [
       {
+        "label": "A",
+        "text": "Configure feature-based explanations by using Integrated Gradients. Set visualization type to PIXELS, and set clip_percent_upperbound to 95."
+      },
+      {
         "label": "B",
-        "text": "Create an index by using Vertex AI Matching Engine. Query the index with your mislabeled images"
+        "text": "Create an index by using Vertex AI Matching Engine. Query the index with your mislabeled images."
+      },
+      {
+        "label": "C",
+        "text": "Configure feature-based explanations by using XRAI. Set visualization type to OUTLINES, and set polarity to positive."
+      },
+      {
+        "label": "D",
+        "text": "Configure example-based explanations. Specify the embedding output layer to be used for the latent space representation."
       }
     ],
     "answers": [
       "C"
     ],
     "domain": 6,
-    "explanation": "Vertex Explainable AI is a set of tools and frameworks to help you understand and interpret predictions made References: Explainable AI | Google Cloud Introduction to Vertex Explainable AI | Vertex AI | Google Cloud Supported model types for feature-based explanations | Vertex AI | Google Cloud",
-    "needsReview": true,
-    "flags": [
-      "answer_not_in_options",
-      "defective_source",
-      "empty_option",
-      "few_options",
-      "label_gap"
-    ],
-    "source": "解密 v10 (answers+explanations)",
-    "reviewNote": "Could not be confidently verified. Structurally broken: the record has a single empty option 'B' and no usable answer choices, so the stored answer 'C' cannot be evaluated or even mapped to an option. Treat the stored answer (C) as unconfirmed. — Structurally defective in every source PDF (truncated stem and/or missing options); it cannot be repaired and the stored answer is unreliable."
+    "explanation": "XRAI 將相鄰的像素組合成區域。使用 OUTLINES 並將 polarity 設為 positive，就能看出哪些區域支持模型的預測，進而檢查模型是否因為背景或影像邊角等無關特徵而做出高信心的錯誤分類。",
+    "needsReview": false,
+    "flags": [],
+    "source": "解密 v10 | choices restored from matching Q72 (PMLE 339 #229)"
   },
   {
     "id": 236,
@@ -7382,13 +7386,10 @@
     "explanation": "AutoML Vision is a Google Cloud service that allows you to train custom ML models for image classification, object detection, and segmentation without writing any code. You can use AutoML Vision to upload your training data, label it, and train a model using a graphical user interface. You can also evaluate framework that lets you integrate ML models into iOS applications. Core ML optimizes the model for on- device performance, power efficiency, and minimal memory footprint. By using AutoML Vision and Core ML, you can minimize code development and have a model that is optimized for inference on mobile phones. References: AutoML Vision documentation Core ML documentation",
     "needsReview": true,
     "flags": [
-      "defective_source",
-      "empty_option",
-      "few_options",
-      "label_gap"
+      "defective_source"
     ],
     "source": "解密 v10 (answers+explanations)",
-    "reviewNote": "Could not be confidently verified. Structurally broken: stem is truncated and only two garbled option entries ('B.', 'D. Train a custom TF model...') survive extraction, so the stored answer 'A' maps to no readable option. Treat the stored answer (A) as unconfirmed. — Structurally defective in every source PDF (truncated stem and/or missing options); it cannot be repaired and the stored answer is unreliable."
+    "reviewNote": "The sentence before the mobile inference requirement is incomplete. A assumes an Apple device. Without a target platform, D is also plausible."
   },
   {
     "id": 245,

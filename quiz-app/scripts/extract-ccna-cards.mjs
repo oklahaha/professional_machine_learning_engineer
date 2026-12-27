@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Build data/ccna-cards.json and public/ccna-cards/ from the Flackbox Anki deck
-// (../Cisco-CCNA-200-301/Anki-Flashcards/*.apkg), plus the cards written here for the topics exam v2.0
-// added (../Cisco-CCNA-200-301/v2-cards.json). No dependencies: an .apkg is a zip of zstd-compressed
+// (../Cisco-CCNA-200-301/Anki-Flashcards/*.apkg), plus the cards written here for v2.0
+// (../Cisco-CCNA-200-301/v2-cards.json). No dependencies: an .apkg is a zip of zstd-compressed
 // files around a SQLite database, and Node 24 reads both of those itself.
 //
 // The pictures stay out of git (see the root .gitignore), like the slides they were taken from.
 //
-// Safe to re-run: those two files are the source of truth and nothing in the JSON is hand-edited. The
-// Anki cards keep the deck's own wording. What this file adds is the exam domain of each card, alt text
+// Safe to re-run: never edit the generated bank directly. See REVIEW for corrections by note id.
+// Anki cards keep their wording under any review note. We add the exam domain, alt text
 // for the pictures, and a text answer for the cards whose only answer is a picture.
 //
 // Usage: node scripts/extract-ccna-cards.mjs
@@ -111,6 +111,63 @@ const MOVED = {
   3: [1649001096825, 1649002541798, 1649002670309], // wildcard masks, and the distance of RIP
 };
 const movedTo = new Map(Object.entries(MOVED).flatMap(([domain, ids]) => ids.map((id) => [id, Number(domain)])));
+
+// By Anki note id, so all cloze variants share the same correction on reveal.
+const REVIEW = {
+  1648591652683: "This is the network address on an ordinary IPv4 LAN. Both addresses on an RFC 3021 /31 point-to-point link are usable.",
+  1648704379074: "Use this formula for ordinary IPv4 LANs. A /31 point-to-point link has two endpoints and a /32 names one address.",
+  1648712443522: "512 assumes the parent is 172.205.0.0/16. Subtract the parent length from 25 to find the borrowed bits. CIDR alone does not specify that parent.",
+  1648718786605: "Layer 2 groups bits into frames. Layer 1 encodes bits as physical signals on the medium.",
+  1648718953957: "This 24-bit OUI rule describes a traditional globally assigned MAC with a 24-bit vendor prefix. Locally assigned addresses need not identify a vendor.",
+  1648761780988: "On legacy 10/100 Ethernet without auto-MDI-X, a straight-through cable connects MDI to MDI-X. A PC and a router are both normally MDI.",
+  1648763248390: "100 m is the usual 1000BASE-T channel limit, including patch leads. Reach depends on the Ethernet standard and cable category.",
+  1648769883509: "Flooding stays within the frame's VLAN and uses only eligible forwarding ports other than the ingress port.",
+  1648838906454: "This sets the device's default DNS suffix. It does not create a public DNS zone or register a domain.",
+  1648845634697: "Traceroute sends probes with increasing TTLs. Classic IOS uses UDP probes and learns hops from ICMP replies. Windows tracert normally sends ICMP Echo.",
+  1648846620104: "The field is TTL. Cisco IOS typically sends UDP probes here, even though the question calls them pings.",
+  1648852379958: "Use `show ip interface brief`. Up/down means physical up, line protocol down. Check the link layer and, on serial links, encapsulation and clocking.",
+  1648929423480: "A factory reset is unnecessary for a restore and can destroy access. Back up first. Copying to startup-config replaces the saved configuration for the next boot. Copying to running-config merges.",
+  1648929745152: "On classic routers using this register layout, a zero boot field selects ROMMON. 0x2120 also changes console speed to 19200. 0x2100 keeps 9600.",
+  1649006740336: "An IPv4 local interface route is /32. Its IPv6 counterpart is /128.",
+  1649007804706: "The /28 is longest only for destinations it covers, such as 192.168.10.5. For 192.168.10.20 the /24 wins.",
+  1649007854956: "Equal prefix length alone is insufficient. Load sharing needs eligible equal-cost paths to the same prefix, within the platform's multipath limit.",
+  1649062342857: "This assumes internal EIGRP (default AD 90). With external EIGRP (170), OSPF (110) beats both RIP (120) and external EIGRP for this prefix.",
+  1649108235892: "U requires an ICMP Destination Unreachable reply. A silent discard normally gives a timeout (a dot).",
+  1649003305704: "A DBD summarises the database with LSA headers. LSR requests missing or newer LSAs, LSU carries the actual LSAs and LSAck acknowledges them.",
+  1649003510546: "LSU carries complete LSAs. The list requesting specific missing or newer LSAs is an LSR.",
+  1649003808760: "There is no universal serial transmit rate. A classic serial interface may show BW 1544 Kbit/sec for metrics. Actual timing comes from the DCE clock.",
+  1649005839574: "10 s is typical on OSPF broadcast and point-to-point links. Check the actual Hello and Dead timers with `show ip ospf interface`.",
+  1649006045137: "Area 0 carries inter-area transit traffic. OSPF also permits user networks in area 0.",
+  1649006139454: "One interface in area 0 is sufficient to be a backbone router. An ABR attached to area 0 qualifies too.",
+  1649088942356: "DHCPDISCOVER and the initial selecting DHCPREQUEST are broadcasts on the client LAN. Normal renewal at T1 is unicast. Rebinding at T2 is broadcast.",
+  1649098663860: "Blocking is classic 802.1D terminology. Rapid PVST+ uses discarding, learning and forwarding.",
+  1649098907945: "In the usual point-to-point topology, root bridge ports are designated. Two ports on the same shared segment can instead yield one designated and one backup.",
+  1649099366629: "PVST+ is the per-VLAN 802.1D variant. Many current Catalyst switches default to Rapid PVST+. Check `show spanning-tree summary`.",
+  1649099965504: "This global default targets nontrunking ports. Use PortFast only on suitable edge links.",
+  1725225692025: "An alternate port is in discarding, not administratively shut down. It can still process BPDUs. A backup port can also discard.",
+  1725225750752: "Classic STP blocks the non-designated port for data traffic. The interface is still up and receives BPDUs.",
+  1725226037017: "On Catalyst IOS the selectable mode is rapid-pvst, which implements RSTP per VLAN. This is a question about mode names, not lack of RSTP support.",
+  1725226071683: "A hub creates a shared link. A non-edge port cannot rely on the rapid point-to-point handshake. The 15 s default is one forward-delay interval, not a universal time to forwarding.",
+  1775000470975: "Alternate is the usual redundant path toward the root. Backup is also a discarding role on a shared segment.",
+  1649084839394: "DHCP snooping supplies dynamic bindings. DAI can also validate static hosts against an ARP ACL without a DHCP lease.",
+  1649085837534: "802.1X controls network access using EAP. Clients can authenticate with certificates as well as usernames and passwords.",
+  1648997009265: "The keyword is overload. PAT shares a global address using transport ports or other identifiers. Do not assume a particular pool address is always first.",
+  1648852841162: "A /64 is typical for Ethernet SLAAC. A routed host entry uses /128 and a point-to-point router link can use /127.",
+  1648855980803: "Neighbor Solicitation for address resolution targets a solicited-node group derived from the low 24 bits of the target. Only group members process it. The all-nodes group is ff02::1.",
+  1649110181691: "The reserved block is FE80::/10 (first hextet FE80 through FEBF). RFC 4291 link-local addresses have the next 54 bits zero, giving FE80::/64 plus the interface ID.",
+  1648891498434: "The limitation describes classic unicast policy-based IPsec. GRE over IPsec and multicast-capable VPN designs can carry multicast.",
+  1648891800462: "GETVPN uses IPsec tunnel mode with header preservation. Copying the original addresses into the outer header lets the provider route on them.",
+  1648894546898: "Public-key encryption uses the recipient's public key. The private key decrypts. Signing and verification are separate operations, not encryption in reverse.",
+  1648894667914: "Both are asymmetric algorithms. ECDSA is a signature algorithm, not encryption. RSA has separate encryption and signature schemes.",
+  1648976368189: "For IOS XE 17.10 and later use RSA keys of at least 2048 bits for SSH. The value below is a historical minimum.",
+  1648978458182: "`crypto key generate rsa` generates a key pair. A certificate binds an identity to a public key and requires a separate signing or enrollment step.",
+  1648980397810: "This obfuscates supported clear-text passwords (typically reversible type 7). It does not secure every credential. Use an appropriate secret type where supported.",
+  1648974328502: "`terminal monitor` enables delivery to the current remote session. Debug messages also require a monitor threshold that includes level 7.",
+  1648982929999: "The BSSID identifies the basic service set, typically a specific AP radio's WLAN. A client station has its own MAC.",
+  1648983680079: "The 6 GHz extension is Wi-Fi 6E. A Wi-Fi 6 label alone does not guarantee a 6 GHz radio.",
+  1648983977406: "Personal uses PSK in WPA/WPA2. WPA3-Personal uses SAE. Enterprise normally uses 802.1X/EAP.",
+  1724508068330: "GAN is the course comparison with a VAE. No model family guarantees better network diagrams. Check the links and labels against the real topology.",
+};
 
 // Alt text by picture. A new picture in a later release of the deck fails the run until it has one.
 const ALT = {
@@ -454,6 +511,7 @@ const anki = db
       if (f.length || b.length) card.images = { ...(f.length && { front: f }), ...(b.length && { back: b }) };
     }
 
+    if (REVIEW[nid]) card.back = `CCNA: ${REVIEW[nid]}\n\nOriginal deck: ${card.back}`;
     return { id: `${nid}-${ord}`, ...filed(Number(decks.get(did).match(/Section (\d+)$/)?.[1]), nid), ...card };
   });
 

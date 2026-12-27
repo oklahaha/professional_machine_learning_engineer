@@ -6601,7 +6601,7 @@
   },
   {
     "id": "6f1acfcfa371",
-    "front": "Complete the SQL CASE statement structure: CASE WHEN condition1 THEN result1 _____ default_result END",
+    "front": "Complete the SQL CASE statement structure:\nCASE\n    WHEN condition1 THEN result1\n    _____ default_result\nEND",
     "back": "ELSE",
     "course": "COM6002",
     "unit": "Lecture_4",
@@ -6651,7 +6651,7 @@
   },
   {
     "id": "e5ea4ed4d322",
-    "front": "Complete the filtering condition to find records where ID is greater than 100 and less than 102: SELECT * FROM Student WHERE ID _____ 100 _____ ID _____ 102;",
+    "front": "Complete the filtering condition to find records where ID is greater than 100 and less than 102:\nSELECT * FROM Student WHERE ID _____ 100 _____ ID _____ 102;",
     "back": "> AND < (forming ID > 100 AND ID < 102)",
     "course": "COM6002",
     "unit": "Lecture_4",

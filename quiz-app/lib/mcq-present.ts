@@ -3,7 +3,7 @@
  * but over the DSAI shape (string ids, a per-option explanation that travels with its option).
  *
  * State and scoring stay in ORIGINAL-label space; only the view is relabeled A/B/C… by position.
- * No DSAI text refers to an option by letter (checked across all 211 questions), so unlike the
+ * No DSAI text refers to an option by letter, so unlike the
  * PMLE presenter there is nothing in the prose to remap.
  */
 type Option = { label: string; text: string; explanation: string };

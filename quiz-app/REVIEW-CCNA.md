@@ -1,6 +1,45 @@
-# Review of the CCNA notes and added cards against Cisco's documentation
+# CCNA deck and study notes
 
-Done on 2026-12-27, after three Codex reviews had each found new factual slips.
+## Study-Notes comparison · 2026-12-27
+
+The 37 section pages match the section numbers and slide counts of **208 technical PDFs, 1,861 pages**
+in `Cisco-CCNA-200-301/Study-Notes`. The eight archives contain duplicate PDFs. The six-page Packet
+Tracer installation FAQ and the sample v1.1 study calendar are setup material. The guide follows
+[Cisco’s v2.0 objectives](https://learningcontent.cisco.com/documents/marketing/exam-topics/200-301_CCNA_v2.0_Exam_Topics_PDF.pdf).
+All 29 objectives have linked notes. The deck keeps 130 optional cards in Extra.
+
+I compared extracted slide text, lesson titles, section headings and card prompts and answers,
+then checked selected diagrams, commands and disputed claims. Seven one-page lab PDFs have little
+extractable text. The count checks establish section coverage. They cannot establish that every
+diagram, lab step or incidental fact is reproduced. The CLI examples are illustrative and have
+not been tested on Cisco equipment or in Packet Tracer.
+
+- **999 cards** include all 814 Anki cards and 185 authored cards. The 100 new cards cover 35 sections.
+  Sections 19 and 35 retain their optional course material. The 899 existing IDs, prompts, pictures,
+  units and domains survived regeneration. The generator also filled in the existing topic suffix
+  on the 85 older authored cards’ tags.
+- The extractor’s `REVIEW` table adds context or corrections to 56 imported cards, with the original
+  answer labelled below. Twelve authored answers changed without editing their prompts.
+- The 38 revised pages gained 26 section self-test questions and three guide cases. Start with
+  the cases to practise tracing a missing VLAN, a return route and an HTTPS refusal.
+
+| Study-Notes lessons or sections | What to practise | Additional reference |
+|---|---|---|
+| 03–12 | Follow MAC, IP and TTL across hops, calculate aligned subnets, distinguish DNS NODATA from truncation | [DNS over TCP](https://www.rfc-editor.org/rfc/rfc9210.html), [SMTP address resolution](https://www.rfc-editor.org/rfc/rfc5321.html#section-5.1) |
+| 13–14, 18 | Compare PAUSE and CRC counters, vary the ping source and interpret a missing TCP reply | [Ethernet flow control](https://www.cisco.com/c/en/us/td/docs/switches/lan/c9000/lyr2-fwd/flowcontrol-stormcontrol/flow-control-and-storm-control-configuration-guide/configure-flow-control.pdf), [extended ping](https://www.cisco.com/c/en/us/support/docs/ip/routing-information-protocol-rip/13730-ext-ping-trace.html) |
+| 15, 33 | Check SFTP client prerequisites, image integrity, AAA lists and platform-specific RSA requirements | [Catalyst 9300 SFTP](https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9300/software/release/17-16/configuration_guide/sec/b_1716_sec_9300_cg.pdf#page=357), [SSH on IOS XE](https://www.cisco.com/c/en/us/td/docs/routers/ios/config/17-x/sec-vpn/b-security-vpn/m_sec-secure-shell-v2-0.html) |
+| 16–17, 19–20 | Match the prefix before comparing AD, distinguish DBD from LSU and verify OSPFv3 adjacencies separately from routes | [Route selection](https://www.cisco.com/c/en/us/support/docs/ip/border-gateway-protocol-bgp/15986-admin-distance.html), [OSPFv2](https://www.rfc-editor.org/rfc/rfc2328.html), [OSPFv3 address families](https://www.cisco.com/c/en/us/td/docs/routers/ios-xe/ip-routing/b-ip-routing/m_ip6-route-ospfv3-add-fam-xe.html) |
+| 21–22, 25-08, 25-17, 26 | Read trunk lists, SVI autostate and LACP flags. Trace a learned MAC on the VLAN’s forwarding tree | [Rapid STP](https://www.cisco.com/c/en/us/support/docs/lan-switching/spanning-tree-protocol/24062-146.html), [EtherChannel output](https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst6500/ios/15-4SY/config_guide/sup6T/15_3_sy_swcg_6T/etherchannel.pdf#page=16) |
+| 23, 27 | Follow a relay address, lease renewal, Option 82 and the separate DAI trust decision | [DHCPv4](https://www.rfc-editor.org/rfc/rfc2131.html#section-4.4.5), [Cisco relay and snooping](https://www.cisco.com/c/en/us/support/docs/switches/catalyst-9600-series-switches/225929-dhcp-snooping-interactions-with-giaddr.html) |
+| 07, 24, 30 | Distinguish VRRP virtual IPs and MACs, TTL and multicast scope, SLAAC prefix and router lifetimes | [VRRPv3](https://www.rfc-editor.org/rfc/rfc9568.html), [IPv6 ND](https://www.rfc-editor.org/rfc/rfc4861.html), [SLAAC](https://www.rfc-editor.org/rfc/rfc4862.html) |
+| 28-04, 28-05, 29 | Place an ACL in the actual packet direction, check TCP and UDP DNS and follow PAT replies | [IOS XE ACL logging](https://www.cisco.com/c/en/us/td/docs/routers/ncs4200/configuration/guide/security/17-1-1/b-sec-data-acl-17-1-1-ncs4200.pdf#page=27), [NAT](https://www.cisco.com/c/en/us/td/docs/switches/lan/c9000/lyr3-fwd/nat/nat-configuration-guide/nat.html) |
+| 31–32 | Distinguish ESP from NAT-T, and signing from encryption | [IKEv1](https://www.cisco.com/c/en/us/support/docs/security-vpn/ipsec-negotiation-ike-protocols/217432-understand-ipsec-ikev1-protocol.html), [AH header coverage](https://www.rfc-editor.org/rfc/rfc4302.html) |
+| 34–37 | Interpret syslog severity, LLQ during congestion, guest kernels, SNR and 6 GHz security | [QoS scheduling](https://www.cisco.com/c/en/us/td/docs/routers/ios-xe/quality-of-service/quality-of-service/m_qos-scheduling.html), [6 GHz WLANs](https://www.cisco.com/c/en/us/support/docs/wireless/catalyst-9800-series-wireless-controllers/223061-migrate-to-wi-fi-7-and-6ghz.html) |
+| 38-08, 39-04 | Limit an Ansible run, read per-command results and challenge an unnecessary AI-suggested OSPF reset | [Ansible host patterns](https://docs.ansible.com/projects/ansible-core/devel/inventory_guide/intro_patterns.html), [ios_command](https://docs.ansible.com/projects/ansible/latest/collections/cisco/ios/ios_command_module.html) |
+
+## Earlier review of the original 85 authored cards · 2026-12-27
+
+The figures and open questions below describe the earlier pass.
 
 | | |
 |---|---|
@@ -46,7 +85,7 @@ Only the configuration register pages and the `power inline` reference were open
 | 14 | CDP 60 / 180 s and on; LLDP 30 / 120 s and off | [CDP](https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst3560/software/release/15-0_2_se/configuration/guide/scg3560/swcdp.html), [LLDP](https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst3750x_3560x/software/release/15-2_1_e/configuration/guide/scg3750x/swlldp.pdf) |
 | 16, 17 | Every default administrative distance | [Administrative distance](https://www.cisco.com/c/en/us/support/docs/ip/border-gateway-protocol-bgp/15986-admin-distance.html) |
 | 18 | Ping symbols and defaults; IOS traceroute uses UDP | [Ping and traceroute](https://www.cisco.com/c/en/us/support/docs/ios-nx-os-software/ios-software-releases-121-mainline/12778-ping-traceroute.html), [Traceroute](https://www.cisco.com/c/en/us/support/docs/ip/ip-routed-protocols/22826-traceroute.html) |
-| 20 | Neighbor states; stuck in EXSTART means MTU; cost; 10 / 40 s | [Neighbor states](https://www.cisco.com/c/en/us/support/docs/ip/open-shortest-path-first-ospf/13685-13.html), [EXSTART](https://www.cisco.com/c/en/us/support/docs/ip/open-shortest-path-first-ospf/13684-12.html), [OSPF guide](https://www.cisco.com/c/en/us/td/docs/switches/lan/c9000/lyr3-fwd/ospf/ospf-configuration-guide/ospf.html) |
+| 20 | Neighbor states; MTU mismatch can stall EXSTART; cost; 10 / 40 s | [Neighbor states](https://www.cisco.com/c/en/us/support/docs/ip/open-shortest-path-first-ospf/13685-13.html), [EXSTART](https://www.cisco.com/c/en/us/support/docs/ip/open-shortest-path-first-ospf/13684-12.html), [OSPF guide](https://www.cisco.com/c/en/us/td/docs/switches/lan/c9000/lyr3-fwd/ospf/ospf-configuration-guide/ospf.html) |
 | 21 | DTP results, default dynamic auto, same VTP domain | [VLAN trunks](https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9300/software/release/17-3/configuration_guide/vlan/b_173_vlan_9300_cg/configuring_vlan_trunks.html) |
 | 21 | VTP modes; the highest revision wins | [VTP](https://www.cisco.com/c/en/us/td/docs/switches/lan/c9000/lyr2-fwd/vlan/vlan-configuration-guide/configure-vtp.html) |
 | 22 | When an SVI is up | [Interface characteristics](https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst2960cx_3650cx/software/release/15-2_7_e/configuration_guide/b_1527e_consolidated_3560cx_2960cx_cg/configuring_interface_characteristics.html) |
@@ -59,10 +98,10 @@ Only the configuration register pages and the `power inline` reference were open
 | 28 | ACL number ranges, default wildcard, implicit deny | [IP access lists](https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/sec_data_acl/configuration/xe-3s/sec-data-acl-xe-3s-book/sec-access-list-ov.html) |
 | 29 | The four NAT address names; static, dynamic, overload | [NAT](https://www.cisco.com/c/en/us/td/docs/switches/lan/c9000/lyr3-fwd/nat/nat-configuration-guide/nat.html) |
 | 30 | Address ranges, solicited-node groups, link-local next hop | [IPv6 basics](https://www.cisco.com/c/en/us/td/docs/voice_ip_comm/uc_system/IPv6/vtgs_b_ipv6-deployment-guide-for-cisco/vtgs_b_ipv6-deployment-guide-for-cisco_chapter_01.html), [MDS IPv6](https://www.cisco.com/c/en/us/td/docs/dcn/mds9000/sw/9x/configuration/ip-services/cisco-mds-9000-nx-os-ip-services-configuration-guide-9x/configuring-ipv6.html), [Static routing](https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/iproute_pi/configuration/xe-16-10/iri-xe-16-10-book/ip6-route-static-xe.pdf) |
-| 31 | IPsec carries unicast only; GETVPN keeps the addresses in tunnel mode | [Multicast security](https://sec.cloudapps.cisco.com/security/center/resources/multicast_toolkit.html) |
+| 31 | Classic unicast policy-based IPsec limitations; GETVPN keeps the addresses in tunnel mode | [Multicast security](https://sec.cloudapps.cisco.com/security/center/resources/multicast_toolkit.html) |
 | 33 | SSH keys, privilege levels, 10-minute timeout, stratum 8 | [SSH](https://www.cisco.com/c/en/us/support/docs/security-vpn/secure-shell-ssh/4145-ssh.html), [Privilege levels](https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/sec_usr_cfg/configuration/15-sy/sec-usr-cfg-15-sy-book/sec-cfg-sec-4cli.html), [`exec-timeout`](https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/fundamentals/command/cf_command_ref/D_through_E.html), [`ntp master`](https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/bsm/command/bsm-cr-book/bsm-cr-n1.html) |
 | 34 | Logging defaults; SNMPv3 views; traps default to version 1 | [Logging](https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9500/software/release/17-4/configuration_guide/sys_mgmt/b_174_sys_mgmt_9500_cg/configuring_system_message_logs.html), [SNMP](https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/snmp/command/nm-snmp-cr-book/nm-snmp-cr-s5.html) |
-| 37 | CAPWAP ports and discovery; −67 dBm and 25 dB for voice; WPA3 on 6 GHz | [AP join](https://www.cisco.com/c/en/us/support/docs/wireless/catalyst-9120axe-access-point/221056-understand-the-ap-join-process-with-the.html), [Voice site survey](https://www.cisco.com/c/en/us/td/docs/wireless/technology/vowlan/troubleshooting/vowlan_troubleshoot/8_Site_Survey_RF_Design_Valid.html), [WPA3](https://www.cisco.com/c/en/us/td/docs/wireless/controller/9800/technical-reference/wpa3-dg.pdf) |
+| 37 | CAPWAP ports and discovery; −67 dBm and 25 dB for voice; WPA3 or Enhanced Open on 6 GHz | [AP join](https://www.cisco.com/c/en/us/support/docs/wireless/catalyst-9120axe-access-point/221056-understand-the-ap-join-process-with-the.html), [Voice site survey](https://www.cisco.com/c/en/us/td/docs/wireless/technology/vowlan/troubleshooting/vowlan_troubleshoot/8_Site_Survey_RF_Design_Valid.html), [WPA3](https://www.cisco.com/c/en/us/td/docs/wireless/controller/9800/technical-reference/wpa3-dg.pdf) |
 | 38 | SD-WAN's new names | [Release notes 20.12](https://www.cisco.com/c/en/us/td/docs/routers/sdwan/release/notes/controllers-20-12/rel-notes-controllers-20-12.html) |
 
 SCP, SFTP, storm control, RA guard, packet capture, OSPFv3, transceiver levels, agentic AI and Ansible were

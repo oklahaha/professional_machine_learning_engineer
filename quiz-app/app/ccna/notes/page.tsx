@@ -10,13 +10,9 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <NotesIndex source={CCNA_NOTES}>
-      <p>
-        An exam guide and a page for each course section: the concepts explained in Traditional Chinese with
-        the English terms and commands kept, worked examples, a self-test and a one-page cheat sheet.
-      </p>
-      <p className="text-base leading-relaxed text-mist">
-        Written from the Flackbox slides, and from Cisco&rsquo;s documentation for the topics v2.0 added. The
-        slides do not name a domain, so a section that touches two is under the closer one.
+      <p>CCNA 200-301 v2.0 · Study by section or exam topic. Notes use Traditional Chinese with English terms and commands.</p>
+      <p className="text-sm leading-relaxed text-mist">
+        Based on Flackbox slides and Cisco documentation. Sections are grouped by the closest exam domain.
       </p>
     </NotesIndex>
   );

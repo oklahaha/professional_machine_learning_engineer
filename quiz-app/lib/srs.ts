@@ -346,6 +346,7 @@ export const LEARN_AHEAD_GAP = 3;
 
 export function requeue(queue: string[], id: string, gap = LEARN_AHEAD_GAP): string[] {
   const rest = queue.filter((x) => x !== id);
+  if (!rest.length) return []; // Let buildQueue wait for the step to become due.
   const at = Math.min(gap, rest.length);
   return [...rest.slice(0, at), id, ...rest.slice(at)];
 }

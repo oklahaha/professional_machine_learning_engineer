@@ -17,35 +17,36 @@ export default function Tile({ href, glyph, title, subtitle, blurb, stats, actio
   return (
     <Link
       href={href}
-      className="holo-card lift group animate-cell-in flex flex-col rounded-lg p-6 focus-visible:border-signal sm:p-8"
+      className="holo-card lift group animate-cell-in flex flex-col min-w-0 rounded-lg p-4 focus-visible:border-signal sm:p-6"
     >
       <div className="flex items-start gap-3">
-        <span aria-hidden className="neon-glyph mt-1 text-xl">
+        <span aria-hidden className="neon-glyph mt-1 hidden text-xl sm:block">
           {glyph}
         </span>
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-2xl font-semibold tracking-tight text-paper sm:text-[28px]">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <h2 className="font-display text-[1.4rem] leading-tight text-paper sm:text-[28px]">
               {title}
             </h2>
             {badge}
           </div>
           <p className="hud-label mt-1">{subtitle}</p>
         </div>
+        <span aria-hidden className="text-xl text-signal sm:hidden">→</span>
       </div>
 
-      <p className="mt-5 flex-1 font-sans text-base leading-relaxed text-paperdim">{blurb}</p>
+      <p className="mt-2 flex-1 text-sm leading-relaxed text-paperdim sm:mt-4 sm:text-base">{blurb}</p>
 
-      <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3">
+      <dl className="mt-3 flex flex-wrap gap-x-4 gap-y-1 sm:mt-5 sm:gap-x-7">
         {stats.map((s) => (
-          <div key={s.label} className="flex flex-col-reverse">
+          <div key={s.label} className="flex flex-row-reverse items-baseline gap-1 sm:flex-col-reverse sm:gap-0">
             <dt className="hud-label">{s.label}</dt>
-            <dd className="hud-figure text-3xl text-signal">{s.value}</dd>
+            <dd className="hud-figure text-sm text-signal sm:text-2xl">{s.value}</dd>
           </div>
         ))}
       </dl>
 
-      <span className="btn-cyber btn-neon mt-7 self-start px-5 py-2.5 text-sm">
+      <span className="mt-4 hidden items-center gap-2 self-start text-sm font-medium text-signal group-hover:underline sm:flex">
         {action}
         <span aria-hidden className="transition-transform group-hover:translate-x-1">
           →

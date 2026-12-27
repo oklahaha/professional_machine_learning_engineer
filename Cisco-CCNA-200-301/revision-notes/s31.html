@@ -21,7 +21,7 @@
     <li>VPN = 喺<b>共用</b>的 Internet 上面起一條<b>加密 tunnel</b>，代替專線</li>
     <li><b>Site-to-site</b>：兩邊 router / firewall 對接，用戶<b>唔使</b>裝軟件，通常用 <b>IPsec</b></li>
     <li><b>Remote access</b>：用戶部機裝 client（或用瀏覽器），常用 <b>TLS / SSL</b> 或 <b>IPsec（IKEv2）</b></li>
-    <li>普通 IPsec tunnel <b>唔支援 multicast</b>；要行 routing protocol 就用 <b>GRE over IPsec</b></li>
+    <li>傳統 unicast policy-based IPsec <b>唔直接帶 multicast</b>；要行 routing protocol 就用 <b>GRE over IPsec</b></li>
     <li><b>DMVPN</b>：hub-and-spoke 設定，spokes 之間可以動態直接起 tunnel</li>
   </ol>
   <p><b>⏭️ v2.0 冇列出：</b>WAN 連線、MPLS、PPPoE、topology（第 1、3–6 節）。只溫<b>第 2 節 VPN</b> 就夠。</p>
@@ -50,7 +50,7 @@
 <h3>Site-to-site 的幾種做法</h3>
 <table>
 <tr><th>方案</th><th>標準</th><th>特點</th></tr>
-<tr><td><b>IPsec tunnel</b></td><td>Open</td><td><b>唔支援 multicast</b></td></tr>
+<tr><td><b>傳統 unicast policy-based IPsec</b></td><td>Open</td><td><b>唔支援 multicast</b></td></tr>
 <tr><td><b>GRE over IPsec</b></td><td>Open</td><td>GRE（IP protocol <b>47</b>、多 <b>24 bytes</b> overhead）帶 multicast，通常配 IPsec <b>Transport mode</b> 加密 → 可以行 OSPF 等</td></tr>
 <tr><td><b>IPsec VTI</b></td><td>Open（標準 IPsec）</td><td>Route-based IPsec（VTI 係 Cisco 的介面叫法，底層屬標準 IPsec 可跨廠商互通）；設定簡化，支援 multicast</td></tr>
 <tr><td><b>DMVPN</b></td><td>Cisco</td><td>Hub-and-spoke 設定，spokes 之間可以<b>動態直接</b>起 tunnel</td></tr>
@@ -72,7 +72,7 @@
 <tr><td><b>4G / 5G</b></td><td>快裝，做後備好方便</td><td>通常冇</td></tr>
 </table>
 </div>
-<p>SLA（Service Level Agreement）保證 uptime、delay、loss。冇 SLA 的平價線路通常加 VPN 做 backup。</p>
+<p><b>CPE（Customer Premises Equipment）</b> 係放喺客戶場地的設備，例如 DSL modem 或接 ISP 的 router。排錯先查 CPE 的 WAN interface 同 provider 的交接點，再按 <b>SLA（Service Level Agreement）</b> 約定的 uptime、delay 同 loss 指標比較量度結果。</p>
 <h3>Leased line 速度</h3>
 <table>
 <tr><th>北美</th><th>速度</th><th>歐洲</th><th>速度</th></tr>
@@ -81,7 +81,7 @@
 <tr><td>T3</td><td>45 Mbps</td><td>E3</td><td>34 Mbps</td></tr>
 <tr><td>T4</td><td>275 Mbps</td><td>E4</td><td>140 Mbps</td></tr>
 </table>
-<p>傳統 leased line 用 <b>serial</b> interface card，唔係 Ethernet port。T1 亦可以載 24 路電話，E1 載 30 路，但今日多數改用 VoIP（SIP）。新的專線好多已經直接俾 Ethernet。</p>
+<p>傳統 leased line 用 <b>serial</b> interface card，唔係 Ethernet port。傳統電話系統用 TDM（Time Division Multiplexing）按時段分配頻寬，PBX（公司電話交換機）可經 T1 載 24 路電話，E1 常用 30 路，但今日多數改用 VoIP（SIP）。新的專線好多已經直接俾 Ethernet。</p>
 <h3>Fiber 相關名詞</h3>
 <ul>
 <li><b>SONET</b>（北美）/ <b>SDH</b>（其他地方）：provider fiber network 的標準，OC-1 = 51.84 Mbps，OC-3 = 155.52 Mbps</li>
@@ -111,7 +111,7 @@ edge        edge                               edge        edge
 
 <h2>5. PPPoE</h2>
 <p><b>PPPoE（Point-to-Point Protocol over Ethernet）</b>常用喺 DSL：將 PPP 放入 Ethernet frame，保留 PPP 的<b>登入認證</b>，ISP 就知係邊個客戶。可以設喺 DSL modem 或者 router。</p>
-<div class="box note"><span class="label">📝 補充：MTU</span><p>PPPoE header 佔 8 bytes，所以 IP MTU 要由 1500 降到 <b>1492</b>，否則大 packet 會出問題（細網頁開到，大檔案卡住）。</p></div>
+<div class="box note"><span class="label">📝 補充：MTU</span><p>標準 Ethernet payload 1500 bytes，扣除 PPPoE header 6 bytes 同 PPP Protocol ID 2 bytes，常見 IP MTU 係 <b>1492</b>，否則大 packet 會出問題（細網頁開到，大檔案卡住）。</p></div>
 
 <h2>6. Topology 同 Internet redundancy</h2>
 <div class="box exam"><span class="label">📘 課程重點</span>
@@ -135,7 +135,7 @@ edge        edge                               edge        edge
 <div class="box tip"><span class="label">💡 記法</span><p><b>Dual</b> = 線有兩份；<b>multi</b> = ISP 有多過一個。兩樣都有就係 dual multihomed。</p></div>
 
 <h2>自我測驗 Self-test</h2>
-<details class="q"><summary>Q1. 公司想喺兩個 office 之間經 Internet 行 OSPF，兼要加密。點解普通 IPsec tunnel 唔得？用乜？</summary><p>OSPF hello 用 multicast，普通 IPsec tunnel 唔支援。用 GRE over IPsec（或 VTI）。</p></details>
+<details class="q"><summary>Q1. 公司想喺兩個 office 之間經 Internet 行 OSPF，兼要加密。點解傳統 unicast policy-based IPsec 唔得？用乜？</summary><p>OSPF hello 用 multicast，呢種 policy 只配對 unicast。用 GRE over IPsec（或 VTI）。</p></details>
 <details class="q"><summary>Q2. 喺 L3 MPLS VPN，客戶的 CE router 要唔要設定 MPLS？</summary><p>唔使。佢只係同 PE 行 static route 或 routing protocol，MPLS 只喺 PE 同 P 之間。</p></details>
 <details class="q"><summary>Q3. 兩個 data center 要放同一個 subnet 做 application clustering。用 L2 定 L3 MPLS VPN？</summary><p>L2 MPLS VPN。</p></details>
 <details class="q"><summary>Q4. VPLS 同 VPWS 的分別？</summary><p>VPLS 係 multipoint，似一個 LAN；VPWS 係 point-to-point，似一條線。</p></details>

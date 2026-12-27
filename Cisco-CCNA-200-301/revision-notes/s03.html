@@ -159,7 +159,7 @@ Hop 2 (R1 -&gt; Server): L2: 33-&gt;44 | L3: A-&gt;B | L4 | Data
 <details class="q"><summary>Q6. 用戶投訴上唔到內部網站。你 ping 到 server，但 browser 連唔到。點樣用 OSI 收窄範圍？</summary><p>Ping 得代表 L1 至 L3 正常。問題喺 L4 或以上：可能 firewall 或 ACL 擋咗 port 80/443（L4），或者 web service 冇開（L7）。</p></details>
 <details class="q"><summary>Q7. OSI Model 同 TCP/IP Stack 最大分別係乜？</summary><p>OSI 係七層的概念參考模型，用嚟教學、溝通同排錯；TCP/IP 係四層，係 production network 真正用緊的 protocol stack。</p></details>
 <details class="q"><summary>Q8. 點解話分層令 multi-vendor interoperability 變得可能？</summary><p>每層只要跟足同上下層之間的公開標準，內部點實現冇所謂。所以 Cisco switch 可以接 HP 電腦，唔同廠的 network card 都識得同一種 Ethernet frame。</p></details>
-<details class="q"><summary>Q9. Packet 經過兩部 router 去到目的地（冇 NAT），途中邊個 header 會不斷重寫，邊個由頭到尾唔變？</summary><p>L2 header（Source/Dest MAC 同 FCS）每過一部 router 都會重寫（per-hop）；L3 header 的 Source/Dest IP address 由頭到尾唔變（end-to-end）。</p></details>
+<details class="q"><summary>Q9. Packet 經過兩部 router 去到目的地（冇 NAT），途中邊啲欄位會重寫，邊啲由頭到尾唔變？</summary><p>每個 Ethernet hop 都有新 L2 header（Source / Destination MAC）同 trailer（FCS）。L3 的兩個 IP 地址保持不變，但每部 router 都會遞減 IPv4 TTL，同時更新 IPv4 header checksum。</p></details>
 <details class="q"><summary>Q10. Layer 2 的兩個 sublayers 叫乜名？ICMP 有冇 port number？</summary><p>LLC（IEEE 802.2，對接 L3 標示上層協定）同 MAC（IEEE 802.3，framing、MAC address、控制存取）。ICMP 屬於 L3（IP protocol 1），冇 L4 port number。</p></details>
 
 <h2>一頁總結 Cheat sheet</h2>

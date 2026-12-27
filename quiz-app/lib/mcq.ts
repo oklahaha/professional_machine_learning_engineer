@@ -12,7 +12,7 @@ import { deriveUnits, type Unit } from "./dsai";
 export type McqOption = {
   label: string; // "A".."D"
   text: string;
-  explanation: string; // may be "" — one source option has none
+  explanation: string;
 };
 
 export type Mcq = {

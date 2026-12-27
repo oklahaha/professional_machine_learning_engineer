@@ -235,7 +235,14 @@ test("requeue puts a learning card back a few cards later, never next", () => {
   assert.deepEqual(requeue(q, "a", 3), ["b", "c", "d", "a", "e"]);
   // and it clamps rather than falling off the end of a short queue
   assert.deepEqual(requeue(["a", "b"], "a", 3), ["b", "a"]);
-  assert.deepEqual(requeue(["a"], "a", 3), ["a"]);
+  assert.deepEqual(requeue(["a"], "a", 3), []);
+});
+
+test("the last learning card returns on the due step, including after a reload", () => {
+  const states = { a: grade(initialState(), 3) };
+  const limits = { newPerDay: 0, reviewPerDay: 10, newDone: 1, reviewsDone: 0 };
+  assert.deepEqual(buildQueue([card("a")], states, limits, NOW), []);
+  assert.deepEqual(buildQueue([card("a")], states, limits, states.a.due), ["a"]);
 });
 
 test("dayKey buckets on local midnight", () => {

@@ -51,7 +51,7 @@ function load({ questions, domains, storageKey }: Bank): Persisted | null {
   if (typeof window === "undefined") return null;
   try {
     const raw = window.localStorage.getItem(storageKey);
-    return raw ? parsePractice(raw, questions.length, (d) => domains.some((x) => x.id === d)) : null;
+    return raw ? parsePractice(raw, questions, (d) => domains.some((x) => x.id === d)) : null;
   } catch {
     return null; // storage may be unavailable (private mode)
   }
@@ -125,24 +125,6 @@ export default function PracticeApp({ bank }: { bank: Bank }) {
     }
   }, [hydrated, baseOrder, rawPos, answers, optSeed, domainFilter]);
 
-  // Another tab answering or resetting writes the same key; adopt its answers, or this tab's next
-  // save would overwrite them with its stale copy. Order, position and filter stay per tab.
-  useEffect(() => {
-    function onStorage(e: StorageEvent) {
-      if (e.key !== STORAGE_KEY) return;
-      const p = load(bank);
-      // Unchanged answers keep the same object: no re-render, no save, no echo back to the other tab.
-      if (p)
-        setAnswers((prev) => {
-          if (JSON.stringify(prev) === JSON.stringify(p.answers)) return prev;
-          skipNextSave.current = true;
-          return p.answers;
-        });
-    }
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, []);
-
   // The run the user is actually walking: the persisted order, narrowed to the selected
   // exam sections. filterByDomain guarantees a non-empty result, so `order[pos]` is always
   // a real question.
@@ -161,7 +143,7 @@ export default function PracticeApp({ bank }: { bank: Bank }) {
 
   // Moving to another question while scrolled down (the phone's → sits at the bottom, under the
   // explanation) would leave the new stem above the screen, and on a phone the card sits below the
-  // rail. Bring its top into view, but only if it is off-screen, and never on the first render.
+  // rail. Keep filters in view while editing them and leave the initial position alone.
   const shownId = useRef<number | null>(null);
   useEffect(() => {
     if (!hydrated) return;
@@ -169,7 +151,9 @@ export default function PracticeApp({ bank }: { bank: Bank }) {
     shownId.current = q.id;
     if (first) return;
     const card = document.getElementById("main");
-    if (!card || card.getBoundingClientRect().top >= 0) return;
+    if (!card) return;
+    const top = card.getBoundingClientRect().top;
+    if (top >= 0 && (top < window.innerHeight / 3 || document.activeElement?.closest(".study-rail"))) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     card.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
   }, [hydrated, q.id]);
@@ -185,6 +169,25 @@ export default function PracticeApp({ bank }: { bank: Bank }) {
 
   const committed = answers[q.id] ?? null;
   const revealed = committed != null;
+
+  // Another tab answering or resetting writes the same key; adopt its answers, or this tab's next
+  // save would overwrite them with its stale copy. Order, position and filter stay per tab.
+  useEffect(() => {
+    function onStorage(e: StorageEvent) {
+      if (e.key !== STORAGE_KEY) return;
+      const p = load(bank);
+      if (!p || JSON.stringify(answers) === JSON.stringify(p.answers)) return;
+      // A remote check or retry ends this attempt. Leave drafts on unrelated questions alone.
+      if (answers[q.id] || p.answers[q.id]) {
+        setPending([]);
+      }
+      skipNextSave.current = true;
+      setAnswers(p.answers);
+    }
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [answers, q.id, bank]);
+
   // Option shuffle is a pure presentation transform: state/scoring below stay
   // in ORIGINAL-letter space; only the view is remapped to display labels.
   const view = useMemo(
@@ -329,7 +332,7 @@ export default function PracticeApp({ bank }: { bank: Bank }) {
         // Enter checks, then Enter again moves on: the whole loop works from the keyboard.
         e.preventDefault();
         goto(pos + 1);
-      } else if ((k === "arrowright" || k === "arrowleft") && el?.closest("[data-options], pre")) {
+      } else if ((k === "arrowright" || k === "arrowleft") && el?.closest("[data-options], pre, .question-map")) {
         // inside the answer options ←/→ move between options, inside a code listing they scroll it
       } else if (k === "arrowright") goto(pos + 1);
       else if (k === "arrowleft") goto(pos - 1);
@@ -340,12 +343,11 @@ export default function PracticeApp({ bank }: { bank: Bank }) {
 
   return (
     <div className="study-shell pb-28 sm:pb-12">
-      {/* ── eval console header ─────────────────────────────── */}
-      {/* No wrap: with only the style toggle on the right, it shares the title's row on a phone
-          rather than taking a row of its own; the subtitle wraps instead. */}
-      <header className="flex items-start justify-between gap-x-4 sm:gap-x-6">
-        <div className="min-w-0">
+      <header className="grid grid-cols-[1fr_auto] items-center gap-x-4">
+        <div className="justify-self-start">
           <HomeLink />
+        </div>
+        <div className="col-span-2 min-w-0 sm:col-span-1 sm:col-start-1 sm:row-start-2">
           <div className="mt-1.5 flex items-center gap-2.5">
             <span aria-hidden className="neon-glyph text-lg">◇</span>
             <h1 className="neon-title text-balance font-display text-2xl font-semibold tracking-tight sm:text-3xl">
@@ -355,7 +357,7 @@ export default function PracticeApp({ bank }: { bank: Bank }) {
           <p className="hud-label mt-1">{bank.subtitle}</p>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2 sm:self-center">
+        <div className="col-start-2 row-start-1 sm:row-span-2">
           <StyleToggle />
         </div>
       </header>
@@ -397,10 +399,7 @@ export default function PracticeApp({ bank }: { bank: Bank }) {
             reach it before the rail. On desktop the grid places them side by side as before. */}
         <aside className="study-rail max-lg:order-first" aria-label="Progress and filters">
           {/* accuracy readout — the metric this whole app computes */}
-          {/* One line even at the widest figures ("100.0%", "521/521") down to a 360px phone: no
-              wrap, and the stats size to their own content — equal grid columns each took the
-              width of "521/521" and pushed the line over. */}
-          <div className="holo flex items-end justify-between gap-x-3 rounded-lg px-4 py-3 sm:px-5 sm:py-4">
+          <div className="quiz-score">
             <div className="flex shrink-0 flex-col-reverse">
               <div className="hud-label">accuracy</div>
               <div className="readout hud-figure text-[28px] leading-none sm:text-[32px]">
@@ -409,7 +408,7 @@ export default function PracticeApp({ bank }: { bank: Bank }) {
                 ) : (
                   <>
                     {PERCENT.format(accuracy)}
-                    <span className="ml-0.5 text-lg text-signal/60">%</span>
+                    <span className="ml-0.5 text-lg text-signal">%</span>
                   </>
                 )}
               </div>
@@ -433,7 +432,7 @@ export default function PracticeApp({ bank }: { bank: Bank }) {
 
           {/* coverage minimap — signature: the question bank as an eval set */}
           <Minimap
-            className="md:col-start-2 md:row-start-1"
+            className="md:col-span-2"
             questions={questions}
             order={order}
             pos={pos}
@@ -485,49 +484,63 @@ const Minimap = memo(function Minimap({
   answers: Answers;
   onJump: (n: number) => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const map = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const grid = map.current;
+    if (!expanded || !grid) return;
+    const current = grid.children[pos] as HTMLElement;
+    grid.scrollTop = current.offsetTop - (grid.clientHeight - current.offsetHeight) / 2;
+  }, [expanded, pos]);
   return (
-    <div className={`holo rounded-lg px-4 py-3 ${className}`}>
-      <div className="hud-label mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <span>Coverage of {order.length} questions</span>
-        <span className="flex items-center gap-2.5">
-          <Legend color="bg-correct" text="right" />
-          <Legend color="bg-wrong" text="wrong" />
-          <Legend color="bg-linestrong" text="unseen" />
-        </span>
-      </div>
-      {/* Pointer shortcut to any question. Kept out of the tab sequence (the
-          full bank of cells would bury the answer options) — the Jump input is
-          the keyboard-accessible path to any question. Cells grow on a touch
-          screen, where 8px is no target. content-visibility clips painting to this
-          box, so it carries 4px of padding (cancelled by the negative margin) for
-          the current cell's ring and the hover zoom to draw into. */}
-      <div
-        className="-m-1 flex flex-wrap gap-[3px] p-1 [@media(pointer:coarse)]:gap-1 [contain-intrinsic-size:auto_10rem] [content-visibility:auto]"
-        role="group"
-        aria-label="Question coverage map"
+    <div className={`holo rounded-lg ${className}`}>
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}
+        className="flex w-full items-center gap-2 px-3 py-2 text-sm font-medium text-paperdim lg:hidden"
       >
-        {order.map((qi, i) => {
-          const item = questions[qi];
-          const labels = answers[item.id];
-          const answered = labels != null;
-          const right = answered && sameSet(labels, item.answers);
-          const isCurrent = i === pos;
-          let tone = "bg-linestrong/50 hover:bg-linestrong";
-          if (answered) tone = right ? "bg-correct" : "bg-wrong";
-          return (
-            <button
-              key={item.id}
-              type="button"
-              tabIndex={-1}
-              onClick={() => onJump(i)}
-              title={`Q${item.id}${answered ? (right ? " · correct" : " · wrong") : ""}`}
-              aria-label={`Go to question ${i + 1}`}
-              className={`h-2 w-2 rounded-[2px] [@media(pointer:coarse)]:h-3 [@media(pointer:coarse)]:w-3 transition-transform hover:scale-150 ${tone} ${
-                isCurrent ? "ring-2 ring-signal ring-offset-1 ring-offset-ink shadow-[0_0_8px_2px_rgba(var(--glow-cyan),0.7)]" : ""
-              }`}
-            />
-          );
-        })}
+        <span aria-hidden className={expanded ? "rotate-90" : ""}>›</span>
+        Question map
+        <span className="hud-label tabular-nums">{pos + 1} of {order.length}</span>
+      </button>
+      <div className={`px-4 py-3 ${expanded ? "" : "hidden lg:block"}`}>
+        <div className="hud-label mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <span className="hidden lg:inline">Coverage of {order.length} questions</span>
+          <span className="flex items-center gap-2.5">
+            <Legend color="bg-correct" text="right" />
+            <Legend color="bg-wrong" text="wrong" />
+            <Legend color="bg-linestrong" text="unseen" />
+          </span>
+        </div>
+        {/* The jump input gives keyboard users the same destinations in one Tab stop. */}
+        <div ref={map} className="question-map" tabIndex={0} role="group" aria-label="Question coverage map">
+          {order.map((qi, i) => {
+            const item = questions[qi];
+            const labels = answers[item.id];
+            const answered = labels != null;
+            const right = answered && sameSet(labels, item.answers);
+            const state = !answered ? "unseen" : right ? "correct" : "wrong";
+            const label = `Question ${i + 1} · ID ${item.id} · ${state}`;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                tabIndex={-1}
+                onClick={() => {
+                  setExpanded(false);
+                  onJump(i);
+                }}
+                title={label}
+                aria-label={label}
+                aria-current={i === pos ? "step" : undefined}
+                className={!answered ? "bg-linestrong/50 hover:bg-linestrong" : right ? "bg-correct text-ink" : "bg-wrong text-ink"}
+              >
+                <span className="lg:hidden">{i + 1}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
@@ -606,9 +619,10 @@ function JumpControl({
         enterKeyHint="go"
         value={draft ?? pos + 1}
         onChange={(e) => setDraft(e.target.value.replace(/\D/g, ""))}
+        onFocus={(e) => e.currentTarget.select()}
         onBlur={commit}
         onKeyDown={(e) => {
-          if (e.key === "Enter") commit();
+          if (e.key === "Enter") e.currentTarget.blur();
           else if (e.key === "Escape") setDraft(null);
         }}
         className="field w-[4.5rem] px-2 py-1.5 text-center text-sm tabular-nums"

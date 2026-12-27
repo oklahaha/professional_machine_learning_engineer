@@ -238,6 +238,8 @@ SW1#<b>show ipv6 nd raguard policy</b></code></pre>
 <details class="q"><summary>Q9. 用戶 port 設咗 <code>storm-control broadcast level 5</code>，冇設 action。Broadcast 升到 8% 會點？</summary><p>個 port 的 broadcast 會被擋住，直到跌返 5% 以下；port 繼續 up，其他 traffic 照行。要設 <code>storm-control action shutdown</code> 先會 err-disabled。</p></details>
 <details class="q"><summary>Q10. Office 的 IPv6 clients 突然全部經一部 laptop 出街。用咩功能防止？設喺邊？</summary><p>RA guard，喺接用戶的 ports 用 <code>device-role host</code>。</p></details>
 
+<details class="q"><summary>Q11. 接去 DHCP server 的 uplink 已設 <code>ip dhcp snooping trust</code>。DAI 會唔會自動 trust 呢個 port？</summary><p><b>唔會。</b>兩種 trust 分開設。分別用 <code>show ip dhcp snooping</code> 同 <code>show ip arp inspection interfaces</code> 核對。按實際 ARP 來源決定用 ARP ACL 或者喺可信上行設 <code>ip arp inspection trust</code>。</p></details>
+
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
 <li>Snooping：global + vlan + trust uplink；丟 untrusted port 的 server 回覆；防 Option 82（<code>giaddr=0.0.0.0</code>）被拒要打 <code>no ip dhcp snooping information option</code>；<code>limit rate</code> 限速</li>

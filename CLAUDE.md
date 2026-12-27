@@ -21,9 +21,8 @@ share a build, a theme and a Docker image. `/` is a home page that picks one:
   the exam dump, and the UI deliberately shows no placeholder for it.
 
 PMLE and AIF-C01 share the whole quiz UI (see below) but no data and no localStorage key.
-PMLE and DSAI share no data, no localStorage key and no components beyond `ModeSwitch` and `Tile`. A
-change to one is not expected to touch the other; if it does, that is a signal the abstraction is
-wrong, not a shortcut. Within DSAI the cards and quiz *do* share `lib/dsai.ts` (unit derivation, course
+The three quizzes share `validAnswers` for checking saved selections against their own banks.
+Within DSAI the cards and quiz share `lib/dsai.ts` (unit derivation, course
 labels), `lib/deck.ts` (the course/unit filter) and `RichText` (inline `code` + KaTeX `$math$`); the
 notes share none of those, only the `DSAI/` folder and the `ModeSwitch`.
 
@@ -44,6 +43,7 @@ npm run notes      # rebuild data/notes.json from DSAI/revision-notes/*.html (sa
 npm run cards:ccna # rebuild data/ccna-cards.json and public/ccna-cards/ from the Anki .apkg and v2-cards.json (safe to re-run)
 npm run notes:ccna # rebuild data/ccna-notes.json from Cisco-CCNA-200-301/revision-notes/*.html (same builder)
 npm run validate:cards  # structural integrity check of data/cards.json
+npx tsc --noEmit   # type-check the app and Node tests
 npm test           # unit tests (node:test; Node strips the TS, no test deps)
 ```
 
@@ -100,11 +100,11 @@ not authored by hand:
   previous dump before diffing against the bank** — that is what separates "the dump changed its mind"
   from "the bank was deliberately corrected", and it is the difference between a 1-answer edit and
   wrongly reverting 44 doc-backed corrections.
-- Because that source is clean, **33 of the previously defective records were repaired from it**, leaving
-  5 unrepairable ones (ids 34, 44, 124, 235, 244 — no counterpart in any PDF).
+- The 339題 source repaired 33 records. Q235 was later restored from Q72 (339題 #229).
+  Both records have the same stem, surviving option B and key C. Keep both ids for saved progress.
 - **The first 383 questions have been independently re-reviewed against official Google Cloud docs**
-  (`quiz-app/REVIEW-FULL.md`). 27 answers were corrected; **20 questions are now `needsReview: true`**
-  because they are genuinely doubtful, not merely mis-extracted. `needsReview` therefore now means
+  (`quiz-app/REVIEW-FULL.md`). 27 answers were corrected. **19 questions remain flagged**
+  after restoring Q235. `needsReview` means
   *"do not trust this answer"*, and the `flags` say why: `answer_disputed` (expert reviews conflict),
   `duplicate_conflict` (the bank stores the same question twice with different answers),
   `ambiguous` (two defensible options, or the stem lost a figure/code block), `defective_source`.
@@ -131,10 +131,10 @@ not authored by hand:
   `needsReview === (flags.length > 0)`.
 - **`npm run extract` regenerates only the base 285.** It **refuses to overwrite** a union
   `data/questions.json` (any records with a `source`, or more than it parsed) unless given `--force` —
-  running it with `--force` would destroy the other 98 questions and all the answer corrections.
+  running it with `--force` would destroy the other 132 questions and all the answer corrections.
   The merge pipelines are not committed; the JSON is the source of truth and hand-editing it is the
   supported way to fix a question. Run `npm run validate` after any data edit — it hard-fails on
-  integrity errors in clean questions and lists known-defect notes for `needsReview` ones.
+  structural errors even on questions flagged for review.
 - **Answer letters are not comparable across dumps.** The same question is often reprinted with its
   options reordered or reworded (AI Platform-era vs Vertex AI-era), so a differing `Correct Answer`
   letter usually means the *options* moved, not that the answer changed. When reconciling a new dump,
@@ -179,9 +179,8 @@ not authored by hand:
   stored state is parsed by `parsePractice` (`lib/practice-store.ts`, tested), which only reshuffles an
   order that no longer fits. **Every mode adopts another tab's writes** via the `storage` event (quizzes:
   answers; flashcards: schedules, log, limits), or the last tab to save would erase the other's. **Reset** clears the
-  answers and reshuffles both. On a phone it sits in the fixed bottom bar, right of the
-  question-number field, as plain text (PMLE); the DSAI quiz keeps it at the foot of the rail instead
-  (its bottom-bar `JumpControl` gets no `onReset`). Both ask for confirmation.
+  answers and reshuffles both. PMLE, AIF and the DSAI quiz ask for confirmation and show Reset
+  next to the question-number field in the fixed bottom bar on phones.
 - `components/QuestionCard.tsx` is presentational: renders the stem/options, handles select →
   check/reveal → correct-highlight + explanation.
 - `app/pmle/page.tsx` just renders `<PmleApp />` (which hands the PMLE bank to `PracticeApp`). `app/page.tsx` is the source picker (a server
@@ -290,8 +289,9 @@ and the `ModeSwitch` pill.
   Explanation}], answers, hints, course, week}`) and writes `data/dsai-questions.json` — **853
   questions**, all single-answer. It renames `Explanation`→`explanation` and `hints`→`hint`, ignores
   the record's `course`/`week` in favour of the file name, and **hard-fails without writing** on an
-  answer letter that matches no option, a duplicate question, or < 2 options. Ids are the same content
-  hash as the cards (`course::unit::question`), so stored answers survive a rebuild.
+  empty deck, unmatched answer, duplicate question or choice, or option count outside 2–8.
+  Both DSAI builders preserve spaces inside examples for display. They still collapse whitespace
+  when computing ids so that existing schedules and answers survive a rebuild.
 - `components/DsaiQuizApp.tsx` mirrors `PracticeApp`'s order/pos model (persisted full-bank `order`
   of **ids**, filter as a presentation cut, restart at 0 on filter change) under storage key
   `dsai-mcq-v1`. `load()` keeps stored order for ids that still exist, deals new ones in at random
@@ -368,8 +368,8 @@ and the `ModeSwitch` pill.
   picture's alt text instead (`Picture` in `Flashcard.tsx`). A Docker image built where the pictures are does
   contain them, so do not push one to a public registry.
 - **Cards.** `scripts/extract-ccna-cards.mjs` (zero-dep: `unzip`, plus Node's own zstd and `node:sqlite`,
-  so it needs a recent Node) writes **899 cards**: the deck's 814, and 85 written here for topics v2.0
-  added, which the deck lacks. Those live in `Cisco-CCNA-200-301/v2-cards.json` (hand-edited; section,
+  so it needs a recent Node) writes **999 cards**. The Anki deck supplies 814. The other 185
+  cover v2.0 additions and applied practice. Those live in `Cisco-CCNA-200-301/v2-cards.json` (hand-edited; section,
   front, back) and carry the topic "added for v2.0" in the card's header. A test compares them with the
   built bank, so an edit there without `npm run cards:ccna` fails.
 - **Filing.** `course` is the exam domain (`3.0 IP Routing`), `unit` the course section (`25_…`). The deck
@@ -383,11 +383,10 @@ and the `ModeSwitch` pill.
   CCNA bank is checked by `lib/ccna-cards.test.ts`.
 - **The question side shows "Section 25", not the section's title** (`unitTitle` in `lib/deck.ts`): the
   title is often the answer. The answer side shows it in full.
-- **The wording is the deck's own.** Do not correct it in the JSON (a rebuild would undo it). Five cards
-  are doubtful: GETVPN "transport mode", a hub on Rapid PVST+ taking "15 seconds", solicited-node
-  multicast reaching "all hosts", asymmetric encryption working "vice versa" (a private key signs, it
-  does not encrypt), and PVST+ being "the default on Cisco switches" (Rapid PVST+ on current ones). The
-  notes say so where it matters.
+- **Review notes.** The 814 imported prompts and answers retain their original wording. On 56 cards,
+  `REVIEW` in the extractor puts the correction or context first on the answer side and labels the
+  original answer. Key by Anki note id to cover all cloze variants. Edit authored cards in
+  `v2-cards.json`. Changing an authored prompt changes its id, so keep it stable for answer corrections.
 - **Pictures.** 87 cards have one, in `public/ccna-cards/` (not in git). A label the card hides is a
   `Mask`, placed in percent of the picture; `ask` marks the one being asked for. The front's `alt` text
   must describe the picture **without naming the hidden label**. In the script, `REDRAWN` replaces four
@@ -430,16 +429,15 @@ and the `ModeSwitch` pill.
 - **Both quizzes deep-link.** The URL mirrors the current question and filter via `replaceState`
   (PMLE `?q=<id>&s=<sections>`, DSAI quiz `?q=<id>&c=<courses>&u=<COURSE::UNIT,…>`) and **wins over
   `localStorage` on load**; a linked question the linked filter would hide clears the filter. The
-  flashcards are queue-based and do not deep-link.
+  flashcards use queues and accept temporary `?section=` or `?unit=` filters. The notes index
+  keeps the search in `?filter=` so Back restores it.
 - **The rail's panels (`DomainPanel`, `DeckPanel`, `QuizDeckPanel`) default open on desktop and shut on
   a phone by CSS, not by an effect**: `userOpen` stays `null` until the first toggle, and the body
   renders `hidden lg:block`. Opening it from a `useEffect` after mount shoved the rail down on every
-  desktop load (layout shift 0.03–0.05); don't reintroduce that. On a phone the card comes *before*
-  the rail in the markup (`.study-main` / `.study-rail` in `globals.css` place them on desktop) — except
-  PMLE, the DSAI quiz, the flashcards and the lecture pages, whose rail is `max-lg:order-first` so the score/queue and filters show
-  above the card below lg. PMLE scrolls the card back into view on a question change when its top is
-  off-screen; the flashcard scrolls its grade buttons into view on reveal (`block: "nearest"`) — and
-  each app's loading placeholder holds roughly a card's height so the rail doesn't jump when it lands.
+  desktop load (layout shift 0.03–0.05). Below lg, the score and filters appear above the card.
+  Quiz maps start collapsed there and open to numbered targets centred on the current question.
+  On reveal, flashcards scroll the grades into view when the whole card fits. Long answers start
+  at the top. Zoom uses a modal dialog to keep focus and preserve the question masks.
 - **Answer options are an ARIA radio group** (`role="checkbox"` for a "choose two"): one Tab stop,
   arrows move between options and, for a single answer, select. Both cards mark the list
   `data-options`, and each quiz's global ←/→ question navigation skips key presses from inside it

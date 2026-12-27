@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import Link from "next/link";
 import type { Card, CardImage } from "@/lib/cards";
 import { unitTitle } from "@/lib/deck";
@@ -46,40 +45,11 @@ const GRADE_TONE: Record<Grade, string> = {
 
 const EASE = new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/**
- * A CCNA picture with percentage-positioned masks and a portaled tap-to-zoom lightbox
- * (rendered onto document.body so 3D card transforms and overflow-hidden never clip it,
- * while preserving all hidden masks so zooming on the Question side never reveals answers).
- */
+// A modal dialog sits above the transformed card and handles Escape and focus trapping natively.
 function Picture({ image }: { image: CardImage }) {
   const [missing, setMissing] = useState(false);
-  const [zoomed, setZoomed] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
-  const wasZoomed = useRef(false);
-
-  useEffect(() => {
-    if (zoomed) {
-      wasZoomed.current = true;
-      closeRef.current?.focus();
-      const onKey = (e: KeyboardEvent) => {
-        if (e.key === "Escape") {
-          e.preventDefault();
-          setZoomed(false);
-        } else if (e.key === "Tab") {
-          // Only one focusable control inside the modal: keep Tab trapped on Close.
-          e.preventDefault();
-          closeRef.current?.focus();
-        }
-      };
-      window.addEventListener("keydown", onKey);
-      return () => window.removeEventListener("keydown", onKey);
-    }
-    if (wasZoomed.current) {
-      wasZoomed.current = false;
-      triggerRef.current?.focus();
-    }
-  }, [zoomed]);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [fit, setFit] = useState(true);
 
   if (missing) {
     return (
@@ -89,10 +59,14 @@ function Picture({ image }: { image: CardImage }) {
     );
   }
 
+  // Reserve height for the toolbar, then scale the picture and its masks together.
+  const dialogWidth = fit
+    ? `min(100%, calc((100dvh - 8rem) * ${image.width / image.height}))`
+    : `max(160%, ${image.width}px)`;
   const maskedCanvas = (inLightbox: boolean) => (
     <div
-      className="relative mx-auto max-w-full rounded-md bg-white p-1.5 [container-type:inline-size]"
-      style={{ width: inLightbox ? Math.max(image.width, 960) : image.width }}
+      className={`relative mx-auto rounded-md bg-white p-1.5 [container-type:inline-size] ${inLightbox && !fit ? "" : "max-w-full"}`}
+      style={{ width: inLightbox ? dialogWidth : image.width }}
     >
       <div className="relative">
         <img
@@ -130,11 +104,10 @@ function Picture({ image }: { image: CardImage }) {
       <div className="relative mx-auto max-w-full" style={{ width: image.width }}>
         {maskedCanvas(false)}
         <button
-          ref={triggerRef}
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            setZoomed(true);
+            dialog.current?.showModal();
           }}
           aria-label="Zoom picture"
           className="absolute right-2.5 top-2.5 rounded-md border border-line bg-ink/85 px-2.5 py-1 font-display text-xs font-medium text-paperdim transition hover:border-signal hover:text-paper"
@@ -153,42 +126,43 @@ function Picture({ image }: { image: CardImage }) {
         </p>
       )}
 
-      {zoomed &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Zoomed card picture"
-            onClick={(e) => {
-              e.stopPropagation();
-              setZoomed(false);
-            }}
-            onKeyDown={(e) => e.stopPropagation()}
-            className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/85 p-4 sm:p-8"
-          >
-            <div className="flex w-full max-w-5xl items-center justify-end">
-              <button
-                ref={closeRef}
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setZoomed(false);
-                }}
-                className="btn-cyber btn-ghost px-3.5 py-1.5 text-sm"
-              >
-                Close (Esc)
-              </button>
-            </div>
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="max-h-[82dvh] w-full max-w-5xl overflow-auto rounded-lg"
+      <dialog
+        ref={dialog}
+        aria-label="Zoomed card picture"
+        onClose={() => setFit(true)}
+        onClick={(e) => {
+          e.stopPropagation();
+          e.currentTarget.close();
+        }}
+        className="m-auto max-h-none w-full max-w-none bg-transparent text-paper backdrop:bg-black/85"
+      >
+        <div className="mx-auto flex max-h-dvh max-w-5xl flex-col gap-3 p-4 sm:p-8">
+          <div className="flex justify-end gap-3">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setFit(!fit);
+              }}
+              className="btn-cyber btn-ghost px-4 py-2 text-sm"
             >
-              {maskedCanvas(true)}
-            </div>
-          </div>,
-          document.body,
-        )}
+              {fit ? "Zoom in" : "Fit to screen"}
+            </button>
+            <button type="button" className="btn-cyber btn-ghost px-4 py-2 text-sm">
+              Close (Esc)
+            </button>
+          </div>
+          <div
+            tabIndex={0}
+            role="group"
+            aria-label="Scrollable picture"
+            onClick={(e) => e.stopPropagation()}
+            className="overflow-auto overscroll-contain rounded-lg"
+          >
+            {maskedCanvas(true)}
+          </div>
+        </div>
+      </dialog>
     </>
   );
 }
@@ -236,17 +210,22 @@ export default function Flashcard({
   const [peekFront, setPeekFront] = useState(false);
   const showBack = revealed && !peekFront;
 
-  // When the last learning card is requeued as queue[0], `card.id` stays the same while `revealed`
-  // resets to false — clear `peekFront` so the next reveal always flips to the answer face.
+  // A new reveal always starts on the answer face.
   useEffect(() => {
     if (!revealed) setPeekFront(false);
   }, [revealed]);
 
-  const gradesRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!revealed) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    gradesRef.current?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+    // Keep the beginning of a long answer visible even if the grades fall below the fold.
+    const card = cardRef.current;
+    if (!card) return;
+    card.scrollIntoView({
+      block: card.offsetHeight > window.innerHeight - 32 ? "start" : "nearest",
+      behavior: reduce ? "auto" : "smooth",
+    });
   }, [revealed]);
 
   function flip() {
@@ -255,7 +234,8 @@ export default function Flashcard({
   }
 
   function onSurfaceClick(e: React.MouseEvent) {
-    if ((e.target as HTMLElement).closest("a, button, [role='dialog']")) return;
+    if (!window.getSelection()?.isCollapsed) return;
+    if ((e.target as HTMLElement).closest("a, button, dialog")) return;
     flip();
   }
 
@@ -297,7 +277,7 @@ export default function Flashcard({
     "holo-card holo-solid col-start-1 row-start-1 flex flex-col overflow-hidden rounded-lg [backface-visibility:hidden]";
 
   return (
-    <section className="animate-cell-in">
+    <section ref={cardRef} className="animate-cell-in scroll-my-4">
       <div className="[perspective:1600px]">
         <div
           onClick={onSurfaceClick}
@@ -310,7 +290,7 @@ export default function Flashcard({
             inert={showBack}
           >
             {header("question")}
-            <div className="flex min-h-[16rem] flex-1 flex-col justify-center p-6 sm:min-h-[18rem] sm:p-10">
+            <div className="flex min-h-[12rem] flex-1 flex-col justify-center p-4 sm:min-h-[18rem] sm:p-10">
               <Body
                 text={card.front}
                 images={card.images?.front}
@@ -334,7 +314,7 @@ export default function Flashcard({
             inert={!showBack}
           >
             {header("answer")}
-            <div className="flex min-h-[16rem] flex-1 flex-col justify-center p-6 sm:min-h-[18rem] sm:p-10">
+            <div className="flex min-h-[12rem] flex-1 flex-col justify-center p-4 sm:min-h-[18rem] sm:p-10">
               <Body
                 text={card.back}
                 images={card.images?.back}
@@ -367,18 +347,18 @@ export default function Flashcard({
       </div>
 
       {revealed && (
-        <div ref={gradesRef} className="animate-verdict-in mt-5 grid scroll-mb-4 grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="animate-verdict-in mt-3 grid grid-cols-4 gap-1.5 sm:mt-5 sm:gap-2">
           {GRADES.map((g) => (
             <button
               key={g}
               type="button"
               onClick={() => onGrade(g)}
               title={`Key ${g}`}
-              className={`flex flex-col items-center gap-0.5 rounded-md border px-3 py-3 font-display transition hover:-translate-y-0.5 active:translate-y-0 ${GRADE_TONE[g]}`}
+              className={`flex flex-col items-center gap-0.5 rounded-md border px-0.5 py-3 font-display sm:px-3 transition hover:-translate-y-0.5 active:translate-y-0 ${GRADE_TONE[g]}`}
             >
-              <span className="text-base font-semibold">{GRADE_LABEL[g]}</span>
-              <span className="text-[13px] tabular-nums opacity-80">
-                {previews[g]} · {g}
+              <span className="text-sm font-semibold sm:text-base">{GRADE_LABEL[g]}</span>
+              <span className="text-[13px] tabular-nums">
+                {previews[g]}<span className="hidden sm:inline"> · {g}</span>
               </span>
             </button>
           ))}

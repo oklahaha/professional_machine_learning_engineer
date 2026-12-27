@@ -50,7 +50,7 @@ export function NotesToc({ headings, variant }: { headings: Heading[]; variant: 
               if (variant === "inline" && detailsRef.current) detailsRef.current.open = false;
             }}
             aria-current={active === h.id ? "location" : undefined}
-            className="block rounded-[4px] px-2.5 py-1.5 text-[14px] leading-snug text-mist transition hover:bg-signal/10 hover:text-paper aria-[current=location]:bg-signal/10 aria-[current=location]:text-signal"
+            className="block [overflow-wrap:anywhere] rounded-[4px] px-2.5 py-1.5 text-[14px] leading-snug text-mist transition hover:bg-signal/10 hover:text-paper aria-[current=location]:bg-signal/10 aria-[current=location]:text-signal"
           >
             {h.text}
           </a>

@@ -144,6 +144,8 @@ R1(config)#<b>ip route 10.10.0.0 255.255.0.0 10.10.100.1</b></code></pre>
 <details class="q"><summary>Q6. RoaS 之中，VLAN 10 的 PC 送 1 GB 檔案俾 VLAN 20 的 PC。Router 同 switch 之間的線實際載幾多？</summary><p>上去 1 GB、落返嚟 1 GB，同一條線行兩次。</p></details>
 <details class="q"><summary>Q7. <code>interface vlan 30</code> 顯示 up/down 或 down/down。兩個常見原因？</summary><p>VLAN 30 未建立；或者冇任何 up 兼 STP forwarding 的 port 屬於 VLAN 30。</p></details>
 
+<details class="q"><summary>Q8. Router 用 <code>Gi0/0.50</code>、<code>encapsulation dot1Q 20</code>。對面 trunk 要放行 VLAN 50 定 20？</summary><p><b>20</b>。子介面編號 .50 只係本機識別。真正 tag 由 encapsulation 決定。再核對 parent interface 已 up、VLAN 20 在 trunk 兩端都 active 同 forwarding。</p></details>
+
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
 <li>跨 VLAN = 跨 subnet = 一定要 L3</li>

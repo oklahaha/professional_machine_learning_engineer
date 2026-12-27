@@ -157,11 +157,11 @@ IDS (alongside):  Internet ------+---------- [ Firewall ] ---- LAN
 </table>
 <table>
 <tr><th></th><th>Tunnel mode</th><th>Transport mode</th></tr>
-<tr><td>加密範圍</td><td><b>成個原 packet</b>，連 IP header，外面加新 header</td><td>只有 payload，<b>原 IP header 保留</b></td></tr>
+<tr><td>ESP 開啟加密時的範圍</td><td><b>成個原 packet</b>，連 IP header，外面加新 header</td><td>只有 payload，<b>原 IP header 保留</b></td></tr>
 <tr><td>用途</td><td>Site-to-site</td><td>端到端；或者已經有 GRE / L2TP 包住</td></tr>
 </table>
 </div>
-<p><b>點解 AH 過唔到 NAT？</b>AH 的完整性驗證（hash）涵蓋<b>成個外層 IP header</b>（包括 source / destination IP）；經過 NAT 一改 IP，對面驗證就會失敗而丟包！ESP 唔會認證外層 IP header，所以配 NAT-T 就可以穿過 NAT / PAT。</p>
+<p><b>點解 AH 過唔到 NAT？</b>AH 的完整性驗證（hash）涵蓋外層 IP header 入面<b>傳送途中應該保持不變的欄位</b>（包括一般封包的 source / destination IP，TTL 等可變欄位計算前當作 0）；經過 NAT 一改 IP，對面驗證就會失敗而丟包！ESP 唔會認證外層 IP header，所以配 NAT-T 就可以穿過 NAT / PAT。</p>
 <pre class="plain"><code>Original:     | IP | TCP | Data |
 
 ESP Transport:| IP | ESP |[ TCP | Data | ESP Trl ]| ESP Auth |
@@ -174,14 +174,14 @@ AH Tunnel:    | New IP | AH | IP | TCP | Data |
 <h3>建立過程：IKEv1 對 IKEv2、Ports、SA 同 PFS</h3>
 <ol>
 <li><b>Interesting traffic</b>：ACL 定義邊啲 traffic 要加密</li>
-<li><b>IKE Phase 1</b>：互相認證（pre-shared key 或 certificate）並跑 <b>DH</b>，建立安全的管理通道</li>
-<li><b>IKE Phase 2</b>：商定點樣保護真正的資料（建立 IPsec SA）</li>
+<li><b>IKEv1 Phase 1</b>（建立 ISAKMP SA）：互相認證（pre-shared key 或 certificate）並跑 <b>DH</b>，建立安全的管理通道</li>
+<li><b>IKEv1 Phase 2</b>（Quick Mode）：商定點樣保護真正的資料（建立 IPsec SA）</li>
 <li><b>Data transfer</b>：用 symmetric key 加密傳送資料</li>
 </ol>
 <div class="box exam"><span class="label">⭐ 考試重點：IKE Ports、IKEv1 對 IKEv2、SA 同 PFS</span>
 <table>
 <tr><th></th><th>IKEv1</th><th>IKEv2（現代主流）</th></tr>
-<tr><td>訊息數目</td><td>Phase 1：Main <b>6 條</b> / Aggressive <b>3 條</b>；Phase 2：Quick <b>3 條</b></td><td>只需 <b>4 條</b>（<code>IKE_SA_INIT</code> + <code>IKE_AUTH</code>）</td></tr>
+<tr><td>訊息數目</td><td>Phase 1：Main <b>6 條</b> / Aggressive <b>3 條</b>；Phase 2：Quick <b>3 條</b></td><td>基本交換 <b>4 條</b>（<code>IKE_SA_INIT</code> + <code>IKE_AUTH</code>），EAP 等情況可更多</td></tr>
 <tr><td>NAT-T</td><td>外加擴充</td><td><b>內置</b></td></tr>
 <tr><td>EAP 認證</td><td>唔原生支援</td><td><b>原生支援</b>（適合 remote access）</td></tr>
 </table>
@@ -220,6 +220,8 @@ AH Tunnel:    | New IP | AH | IP | TCP | Data |
 <details class="q"><summary>Q7. 邊個係真正的 MFA：密碼 + PIN；密碼 + 手機 app code；指紋 + 面容？</summary><p>密碼 + 手機 app code（know + have）。另外兩個都係同一類 factor。</p></details>
 <details class="q"><summary>Q8. 員工用 VPN 時，看 YouTube 的流量唔應該塞住公司條線。用 split 定 full tunneling？代價係乜？</summary><p>Split tunneling；代價係嗰部分 traffic 唔受公司 firewall 同 policy 保護。</p></details>
 <details class="q"><summary>Q9. 點解 DDoS 比 DoS 難擋？</summary><p>來源有成千上萬部真實的中毒機，睇落同正常用戶差唔多，擋唔晒亦容易誤殺。</p></details>
+
+<details class="q"><summary>Q10. VPN trace 先見 UDP 500，之後大量 UDP 4500，但搵唔到 TCP port 50。係咪代表 ESP 冇行？</summary><p><b>唔係。</b>原生 ESP 用 IP protocol 50，唔係 TCP / UDP port。NAT-T 會將 ESP 包喺 UDP 4500。IKE 都可以用 4500，所以要再睇封包解碼同 IPsec SA counters。</p></details>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>

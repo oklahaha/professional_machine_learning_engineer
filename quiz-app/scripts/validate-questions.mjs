@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 // Validate data/questions.json structural integrity. Run in CI / before commit.
-// Hard-fails on defects in "clean" (non-needsReview) questions; only reports
-// issues on questions already tagged needsReview (known source-PDF defects).
+// A disputed or damaged source still needs a playable set of choices.
 //
 // Usage: node scripts/validate-questions.mjs [aif]   (default: the PMLE bank)
 
@@ -45,35 +44,17 @@ const SECTIONS = bank.sections;
 const DATA = resolve(dirname(fileURLToPath(import.meta.url)), "..", "data", bank.file);
 const q = JSON.parse(readFileSync(DATA, "utf8"));
 
-const hard = []; // failures on structurally-sound questions -> non-zero exit
-const soft = []; // issues on known-broken source records -> reported only
-
-// `needsReview` means "don't trust this answer" and covers two different things: records the source
-// PDFs mangled, and records whose ANSWER is doubtful but whose structure is perfectly fine. Only the
-// former may skip the structural checks — routing on needsReview alone would silently exempt every
-// answer-disputed question from validation.
-// Every flag the extractor's computeFlags() can emit, plus `defective_source` for records the
-// merge pipelines could not repair. Keep in sync with extract-questions.mjs.
-const STRUCTURAL_DEFECT = new Set([
-  "defective_source",
-  "few_options",
-  "short_stem",
-  "no_answer",
-  "answer_not_in_options",
-  "label_gap",
-  "empty_option",
-]);
+const hard = [];
 
 // Flags meaning "the structure is fine, but a human must adjudicate the ANSWER". These are the ones
 // that owe the reader an explanation; a structural flag already describes itself.
 const JUDGMENT = new Set(["answer_disputed", "ambiguous", "duplicate_conflict"]);
 
 const flagsOf = (item) => (Array.isArray(item.flags) ? item.flags : []);
-const isSourceDefective = (item) => flagsOf(item).some((f) => STRUCTURAL_DEFECT.has(f));
 const needsExplanation = (item) => flagsOf(item).some((f) => JUDGMENT.has(f));
 
 function issue(item, msg) {
-  (isSourceDefective(item) ? soft : hard).push(`Q${item.id}: ${msg}`);
+  hard.push(`Q${item.id}: ${msg}`);
 }
 
 const ids = new Set();
@@ -82,6 +63,7 @@ for (const item of q) {
   ids.add(item.id);
 
   const labels = item.options.map((o) => o.label);
+  if (labels.length < 2 || labels.length > 8) issue(item, "expected 2–8 options");
   if (!Array.isArray(item.answers) || item.answers.length === 0) {
     issue(item, "no answers");
   } else {
@@ -93,7 +75,7 @@ for (const item of q) {
   for (const o of item.options)
     if (!o.text || o.text.trim().length < 3) issue(item, `empty option ${o.label}`);
   const expected = labels.map((_, i) => String.fromCharCode(65 + i));
-  if (labels.join("") !== expected.join(""))
+  if (labels.some((label, i) => label !== expected[i]))
     issue(item, `non-contiguous labels [${labels}]`);
   if (item.needsReview !== (Array.isArray(item.flags) && item.flags.length > 0))
     hard.push(`Q${item.id}: needsReview/flags mismatch`);
@@ -143,13 +125,9 @@ SECTIONS.forEach(([title, weight], i) => {
     `    ${i + 1}. ${String(n).padStart(3)} q  ${share.padStart(5)}% vs ~${weight}%  ${title}`,
   );
 });
-if (soft.length) {
-  console.log(`\nKnown-defect notes (${soft.length}, non-blocking):`);
-  for (const s of soft.slice(0, 40)) console.log("  - " + s);
-}
 if (hard.length) {
-  console.error(`\nFAILED — ${hard.length} integrity error(s) on clean questions:`);
+  console.error(`\nFAILED — ${hard.length} integrity error(s):`);
   for (const h of hard) console.error("  ✗ " + h);
   process.exit(1);
 }
-console.log("\nOK — no integrity errors on clean questions.");
+console.log("\nOK — no integrity errors.");

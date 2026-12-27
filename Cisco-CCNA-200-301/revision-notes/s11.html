@@ -138,6 +138,8 @@ Vlan    Mac Address       Type        Ports
 <details class="q"><summary>Q7. PC 192.168.1.10/24 想連 192.168.2.10/24，兩部都接落同一部 Layer 2 switch。通唔通？</summary><p>唔通。唔同 subnet 要有 Layer 3 設備 route；Layer 2 switch 做唔到。</p></details>
 <details class="q"><summary>Q8. 將 Layer 2 switch 換成 router，broadcast 會有乜唔同？</summary><p>Router default 唔會轉發 broadcast，所以每個 interface 變成獨立的 broadcast domain。</p></details>
 
+<details class="q"><summary>Q9. VLAN 10 已經學到目的 MAC，但 VLAN 20 收到去同一個 MAC 的 frame。會直接由 VLAN 10 嗰個 port 送出嗎？</summary><p>唔會。Switch 用 <b>VLAN + MAC</b> 查表。假設 VLAN 20 冇對應記錄，預設只會 flood 去其他有承載 VLAN 20 而且 forwarding 的 ports。</p></details>
+
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
 <li>Learn 睇 source；forward 睇 destination；unknown unicast、broadcast 同 multicast（除非開咗 IGMP snooping）就 flood（入口除外）；同 port 就 filter/drop</li>

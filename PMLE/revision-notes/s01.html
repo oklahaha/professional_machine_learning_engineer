@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>PMLE · Section 1 · BigQuery ML</title></head>
+<body>
+<span class="crumb">1.0 Low-code AI › Section 1</span>
+<main>
+<p class="meta">Google Cloud PMLE · Section 1 · Topic 1.1 · BigQuery ML, SQL Feature Engineering, Model Export &amp; Vertex AI Registry</p>
+<h1>BigQuery ML：SQL 建構、特徵工程與模型匯出</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>辨別幾時應該揀 <b>BigQuery ML（BQML）</b> 而非 AutoML 或 Custom Training</li>
+    <li>按業務問題揀啱 <code>MODEL_TYPE</code>（回歸、分類、樹模型、時間序列、推薦、聚類、異常偵測、匯入模型、遠端 LLM）</li>
+    <li>用 <code>TRANSFORM</code> 子句將特徵工程封裝喺模型入面，杜絕 Training-Serving Skew</li>
+    <li>掌握 <code>ML.EVALUATE</code>、<code>ML.PREDICT</code>、<code>ML.EXPLAIN_PREDICT</code>、<code>ALTER MODEL ... model_registry='vertex_ai'</code> 同模型匯出部署流程</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li>資料已經喺 <b>BigQuery</b>＋團隊熟 <b>SQL</b>＋要 <b>最快出 baseline / 唔搬移資料</b> → 首選 <b>BigQuery ML</b></li>
+    <li>只有寫喺 <b><code>TRANSFORM(...)</code></b> 入面嘅特徵轉換會隨模型保存同匯出；喺 <code>SELECT</code> 外面做嘅轉換推論時要人手重做，極易造成 Skew</li>
+    <li><b><code>ARIMA_PLUS</code></b> 係單變量時間序列預測（支援自動季節性、假期、異常修正），要加外部協變量（如促銷、天氣）用 <b><code>ARIMA_PLUS_XREG</code></b></li>
+    <li>想將已訓練好嘅 BQML 模型部署去 Vertex AI Endpoint 做低延遲線上推論：用 <b><code>ALTER MODEL ... SET OPTIONS(model_registry='vertex_ai')</code></b>，唔使重新訓練</li>
+    <li>可以將 GCS 嘅 <b>TensorFlow SavedModel / ONNX / XGBoost</b> 直接 <code>CREATE MODEL ... MODEL_TYPE='TENSORFLOW'</code> 匯入 BigQuery 原地做批次推論</li>
+  </ol>
+</div>
+
+<h2>1. 幾時揀 BigQuery ML？</h2>
+<p>PMLE 考題經常出現「資料已經喺 BigQuery、資料分析師主要識 SQL、想用最少開發時間建立基準模型或者做大規模批次預測」——呢個就係 BigQuery ML 嘅主場。</p>
+<ul>
+  <li><b>零資料搬移（In-place ML）</b>：唔使將 TB 級資料匯出到 Cloud Storage 再讀入 VM，省時又省 egress/儲存費</li>
+  <li><b>自動前處理（Automatic preprocessing）</b>：BQML 預設會自動做數值特徵標準化（standardization）、類別欄位 one-hot encoding 同處理缺失值</li>
+  <li><b>自動資料切分（<code>DATA_SPLIT_METHOD</code>）</b>：支援 <code>AUTO_SPLIT</code>（預設）、<code>RANDOM</code>、<code>SEQUENTIAL</code>（按時間順序切分，防未來洩漏）、<code>CUSTOM</code>（指定 boolean 欄位）同 <code>NO_SPLIT</code></li>
+</ul>
+<div class="box warn"><span class="label">⚠️ 常見陷阱：BQML 唔適合咩場景？</span><p>如果題目要求<b>超低延遲（&lt;50 ms）線上推論</b>，千祈唔好直接叫前端 app 每次 query BigQuery <code>ML.PREDICT</code>（BigQuery 係 OLAP 分析引擎，單次查詢延遲以秒計）。正確做法係將 BQML 模型註冊去 <b>Vertex AI Model Registry</b> 再部署去 <b>Vertex AI Endpoint</b>，或匯出 SavedModel 用 Dataflow <code>RunInference</code>。</p></div>
+
+<h2>2. BigQuery ML 模型類型速查表</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：MODEL_TYPE 對應業務問題</span>
+<table>
+<tr><th>MODEL_TYPE</th><th>任務類型</th><th>常見考題關鍵字</th></tr>
+<tr><td><code>LINEAR_REG</code></td><td>回歸（Regression）</td><td>預測連續數值（樓價、銷量），高可解釋性、快速 baseline</td></tr>
+<tr><td><code>LOGISTIC_REG</code></td><td>二元／多元分類</td><td>客戶流失（churn）、欺詐偵測；可設 <code>AUTO_CLASS_WEIGHTS=TRUE</code> 處理類別不平衡</td></tr>
+<tr><td><code>BOOSTED_TREE_CLASSIFIER</code> / <code>_REGRESSOR</code></td><td>梯度提升樹（XGBoost）</td><td>結構化表格資料非線性關係、高精度、比線性模型強</td></tr>
+<tr><td><code>RANDOM_FOREST_CLASSIFIER</code> / <code>_REGRESSOR</code></td><td>隨機森林</td><td>平行訓練多棵決策樹、抗過擬合</td></tr>
+<tr><td><code>DNN_CLASSIFIER</code> / <code>_REGRESSOR</code> / <code>DNN_LINEAR_COMBINED_*</code></td><td>深度神經網絡 / Wide &amp; Deep</td><td>高維稀疏類別特徵（如廣告點擊 CTR）＋複雜非線性交互</td></tr>
+<tr><td><code>AUTOML_CLASSIFIER</code> / <code>_REGRESSOR</code></td><td>透過 BQML 呼叫 Vertex AutoML</td><td>SQL 介面直接觸發 AutoML Tabular 搜索最佳架構（收費較高、訓練需數小時）</td></tr>
+<tr><td><code>KMEANS</code></td><td>非監督聚類（Clustering）</td><td>顧客分群（segmentation）；可用 <code>ML.DETECT_ANOMALIES</code> 配合做異常偵測</td></tr>
+<tr><td><code>PCA</code> / <code>AUTOENCODER</code></td><td>降維 / 非監督異常偵測</td><td><code>PCA</code> 線性降維壓縮特徵；<code>AUTOENCODER</code> 透過重建誤差偵測非線性異常</td></tr>
+<tr><td><code>MATRIX_FACTORIZATION</code></td><td>協同過濾推薦系統</td><td>用戶-商品評分矩陣（explicit <code>FEEDBACK_TYPE='EXPLICIT'</code> 或 implicit 點擊/購買次數），需用 <b>BigQuery Reservations（Slots）</b>而非按需定價</td></tr>
+<tr><td><code>ARIMA_PLUS</code> / <code>ARIMA_PLUS_XREG</code></td><td>時間序列預測</td><td><code>ARIMA_PLUS</code> 單變量＋自動處理趨勢、季節性、假期、異常值；<code>ARIMA_PLUS_XREG</code> 支援額外外部特徵（協變量）；用 <code>ML.FORECAST</code> 預測、<code>ML.ARIMA_EVALUATE</code> 評估</td></tr>
+<tr><td><code>TENSORFLOW</code> / <code>ONNX</code> / <code>XGBOOST</code></td><td>匯入外部已訓練模型</td><td>將 GCS 嘅 SavedModel / ONNX 匯入 BQ 原地行 <code>ML.PREDICT</code></td></tr>
+<tr><td><code>REMOTE</code>（<code>REMOTE_SERVICE_TYPE</code>）</td><td>呼叫 Vertex AI 基礎模型 / 預訓練 API</td><td>喺 SQL 內直接用 <code>ML.GENERATE_TEXT</code>（Gemini）、<code>ML.GENERATE_EMBEDDING</code>、<code>ML.ANNOTATE_IMAGE</code>、<code>ML.TRANSLATE</code></td></tr>
+</table>
+</div>
+
+<h2>3. 特徵工程與 TRANSFORM 子句</h2>
+<p>BigQuery ML 提供兩類特徵前處理方式，考試極常考佢哋嘅差別：</p>
+<ul>
+  <li><b>Manual preprocessing（喺 <code>CREATE MODEL</code> 外面或 <code>SELECT</code> 內轉換）</b>：轉換邏輯<b>唔會</b>記落模型入面。推論時要人手寫多次一模一樣嘅 SQL；若果涉及全資料集統計量（例如 <code>ML.STANDARD_SCALER</code> 嘅 mean/std），推論時重新計算就會導致 <b>Training-Serving Skew</b>！</li>
+  <li><b><code>TRANSFORM</code> 子句（Model-bound preprocessing）</b>：寫喺 <code>TRANSFORM(...)</code> 入面嘅所有函數（<code>ML.STANDARD_SCALER</code>、<code>ML.MIN_MAX_SCALER</code>、<code>ML.QUANTILE_BUCKETIZE</code>、<code>ML.FEATURE_CROSS</code>、<code>ML.ONE_HOT_ENCODER</code>、<code>ML.NGRAMS</code>、<code>ML.IMPUTER</code>）都會<b>鎖定訓練集嘅統計參數並連同模型一齊保存</b>。將來行 <code>ML.PREDICT</code> 或者匯出做 SavedModel 時會自動套用！</li>
+</ul>
+
+<pre class="plain"><code>CREATE OR REPLACE MODEL `my_dataset.churn_model`
+TRANSFORM(
+  ML.STANDARD_SCALER(monthly_spend) OVER() AS scaled_spend,
+  ML.QUANTILE_BUCKETIZE(tenure_days, 5) OVER() AS tenure_bucket,
+  ML.FEATURE_CROSS(STRUCT(plan_type, region)) AS plan_region,
+  is_churned
+)
+OPTIONS(
+  MODEL_TYPE = 'BOOSTED_TREE_CLASSIFIER',
+  INPUT_LABEL_COLS = ['is_churned'],
+  AUTO_CLASS_WEIGHTS = TRUE,
+  DATA_SPLIT_METHOD = 'RANDOM',
+  DATA_SPLIT_EVAL_FRACTION = 0.2,
+  MODEL_REGISTRY = 'VERTEX_AI'
+) AS
+SELECT monthly_spend, tenure_days, plan_type, region, is_churned
+FROM `my_dataset.customers_train`;</code></pre>
+
+<div class="box tip"><span class="label">💡 實戰貼士：Point-in-time 與時間切分</span><p>如果資料有時間相依性（例如每日銷售、詐欺隨時間演變），一定要用 <code>DATA_SPLIT_METHOD = 'SEQUENTIAL'</code> 並指定 <code>DATA_SPLIT_COL = 'event_timestamp'</code>，否則 <code>RANDOM</code> 切分會將未來資料漏入訓練集（Data Leakage）。</p></div>
+
+<h2>4. 評估、解釋、超參數微調與推論函數</h2>
+<table>
+<tr><th>SQL 函數</th><th>用途</th><th>注意事項</th></tr>
+<tr><td><code>ML.EVALUATE(MODEL ...)</code></td><td>計算模型評估指標（Precision、Recall、F1、ROC-AUC、Log Loss / RMSE、MAE、\( R^2 \)）</td><td>分類模型可傳入 <code>STRUCT(0.3 AS threshold)</code> 測試唔同決策閾值</td></tr>
+<tr><td><code>ML.CONFUSION_MATRIX</code></td><td>回傳單一閾值下嘅混淆矩陣（TP/FP/TN/FN）</td><td>只睇到單一閾值；要全面睇 PR/ROC 曲線應註冊至 Vertex AI Model Registry 或用 <code>ML.ROC_CURVE</code></td></tr>
+<tr><td><code>ML.ARIMA_EVALUATE</code></td><td>評估 <code>ARIMA_PLUS</code> 時間序列模型（AIC、variance、drift）</td><td><b>只適用於 ARIMA 模型</b>，唔可以用喺 Logistic / Linear Regression！（高頻干擾選項）</td></tr>
+<tr><td><code>ML.PREDICT(MODEL ...)</code></td><td>對輸入資料表做批次預測</td><td>有 <code>TRANSFORM</code> 時直接傳原始欄位即可</td></tr>
+<tr><td><code>ML.FORECAST(MODEL ...)</code></td><td><code>ARIMA_PLUS</code> 預測未來 <code>horizon</code> 個時間步及信賴區間</td><td>回傳 <code>forecast_value</code>、<code>prediction_interval_lower/upper_bound</code></td></tr>
+<tr><td><code>ML.EXPLAIN_PREDICT</code></td><td>局部可解釋性（Local Explainability）：每個預測樣本嘅 top-k 特徵歸因</td><td>底層使用 <b>Shapley Values</b>（樹模型用 TreeSHAP，線性／其他用 Sampled Shapley）</td></tr>
+<tr><td><code>ML.GLOBAL_EXPLAIN</code></td><td>全局可解釋性（Global Explainability）：成個模型邊啲特徵最重要</td><td>建立模型時必須先開啟 <code>ENABLE_GLOBAL_EXPLAIN = TRUE</code></td></tr>
+<tr><td><code>ML.TRIAL_INFO</code></td><td>查看 BQML Hyperparameter Tuning 每個 trial 嘅超參數與評估分數</td><td>建立模型時設 <code>NUM_TRIALS &gt; 1</code> 並用 <code>HPARAM_RANGE</code> / <code>HPARAM_CANDIDATES</code>（底層用 Vertex AI Vizier）</td></tr>
+</table>
+
+<h2>5. 註冊去 Vertex AI、匯出與跨服務推論</h2>
+<p>已訓練好嘅 BQML 模型有三條常見生產化路徑：</p>
+<ol>
+  <li><b>直接註冊至 Vertex AI Model Registry（唔使重訓）</b>：
+<pre class="plain"><code>ALTER MODEL `my_dataset.churn_model`
+SET OPTIONS(model_registry = 'vertex_ai', vertex_ai_model_id = 'churn_v1');</code></pre>
+    註冊後就可以直接喺 Vertex AI Console 睇完整評估曲線（ROC/PR/Confusion Matrix），並一鍵部署至 <b>Vertex AI Endpoint</b> 提供低延遲線上推論。</li>
+  <li><b>匯出為 TensorFlow SavedModel 到 Cloud Storage</b>：
+<pre class="plain"><code>EXPORT MODEL `my_dataset.churn_model`
+OPTIONS(URI = 'gs://my-bucket/models/churn_v1');</code></pre>
+    匯出後可部署到 Cloud Run、GKE、Edge，或者喺 <b>Dataflow（Apache Beam <code>RunInference</code>）</b>做高吞吐串流推論（in-process 推論，避免每個事件都發 RPC 去 Endpoint）。</li>
+  <li><b>BigQuery 原地呼叫遠端 GenAI 與向量搜尋</b>：透過 BigQuery Connection 連去 Vertex AI，用 <code>ML.GENERATE_EMBEDDING</code> 產生向量並建立 <code>CREATE VECTOR INDEX</code>，再用 <code>VECTOR_SEARCH(...)</code> 直接喺 BigQuery 做大規模語意檢索或 RAG 前置步驟。</li>
+</ol>
+
+<div class="box link"><span class="label">🔗 跨章連結</span><p>關於將 BQML 模型註冊後點做 Traffic Split、Canary Rollout 與 Private Endpoint，詳見 <a href="s10.html">Section 10</a> 同 <a href="s11.html">Section 11</a>；關於點同 AutoML 比較，見 <a href="s02.html">Section 2</a>。</p></div>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 你已經喺 BigQuery ML 訓練好一個預測模型，而家業務要求提供 &lt;100 ms 線上即時 API 預測，想最少工序完成，應該點做？</summary><p>用 <code>ALTER MODEL ... SET OPTIONS(model_registry = 'vertex_ai')</code> 將現有模型直接註冊去 Vertex AI Model Registry，再由 Model Registry 部署至 Vertex AI Endpoint。唔需要重寫模型，亦唔需要重新訓練。</p></details>
+<details class="q"><summary>Q2. 一個 BQML 模型喺訓練查詢嘅 <code>SELECT</code> 入面用咗 <code>(x - AVG(x) OVER()) / STDDEV(x) OVER()</code> 做標準化，後來匯出做線上推論時準確度大跌，點解？點修？</summary><p>因為寫喺 <code>SELECT</code> 外面嘅標準化唔會隨模型保存，線上單筆推論計唔到原本訓練集嘅 mean/stddev，導致嚴重的 Training-Serving Skew。應該改寫入 <code>TRANSFORM(ML.STANDARD_SCALER(x) OVER() AS x_scaled, ...)</code> 子句，令統計值同轉換圖隨模型一齊匯出。</p></details>
+<details class="q"><summary>Q3. 銷售資料喺 BigQuery，只有 365 列每日總銷量（一年資料），想用最少工序預測未來 30 日銷量，應該揀 BigQuery ML <code>ARIMA_PLUS</code> 定 Vertex AI AutoML Forecasting？</summary><p>揀 <b>BigQuery ML <code>ARIMA_PLUS</code></b>。Vertex AI AutoML Tabular／Forecasting 要求訓練資料集至少有 <b>1,000 列</b>，365 列連訓練門檻都過唔到，而且 AutoML 訓練需時數小時；<code>ARIMA_PLUS</code> 幾十秒內就能完成單變量時間序列預測。</p></details>
+<details class="q"><summary>Q4. 你喺 BigQuery ML 訓練 <code>MATRIX_FACTORIZATION</code> 推薦模型時報錯，最常見嘅計費／配置前提係乜？</summary><p><code>MATRIX_FACTORIZATION</code> 唔支援 BigQuery On-demand（按查詢掃描量）定價，必須使用 <b>BigQuery Reservations（Flex / Edition Slots）</b> 先可以訓練。</p></details>
+<details class="q"><summary>Q5. 團隊已經有一個訓練好嘅 TensorFlow SavedModel 存喺 GCS，而家需要對 BigQuery 入面 5 TB 嘅每日表格做批次預測，唔想搬移 5 TB 資料，點做最直接？</summary><p>用 <code>CREATE MODEL ... OPTIONS(MODEL_TYPE='TENSORFLOW', MODEL_PATH='gs://bucket/saved_model/*')</code> 直接將 SavedModel 匯入 BigQuery，再執行 <code>ML.PREDICT</code> 原地完成批次推論。</p></details>
+<details class="q"><summary>Q6. 點解喺評估 Logistic Regression 模型時，選項入面寫 <code>ML.ARIMA_EVALUATE</code> 一定係錯？想睇埋 PR 曲線同 ROC 曲線應該用咩？</summary><p><code>ML.ARIMA_EVALUATE</code> 專屬於 <code>ARIMA_PLUS</code> 時間序列模型，對分類模型無效。應該用 <code>ML.EVALUATE</code> / <code>ML.ROC_CURVE</code>，或者將模型註冊去 Vertex AI Model Registry 查看完整嘅 Precision-Recall、ROC 曲線與混淆矩陣。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li><b>BigQuery ML 適用</b>：資料喺 BQ＋SQL 團隊＋最快 baseline／原地批次預測</li>
+<li><b>防 Skew 關鍵</b>：特徵轉換必須放喺 <b><code>TRANSFORM(...)</code></b> 內，先會連同模型保存與匯出</li>
+<li><b>關鍵 MODEL_TYPE</b>：<code>LOGISTIC_REG</code>（可加 <code>AUTO_CLASS_WEIGHTS=TRUE</code>）、<code>BOOSTED_TREE_*</code>、<code>KMEANS</code> / <code>AUTOENCODER</code>（異常偵測）、<code>MATRIX_FACTORIZATION</code>（需 Slots）、<code>ARIMA_PLUS</code> / <code>ARIMA_PLUS_XREG</code>、<code>TENSORFLOW</code>（匯入 GCS SavedModel）、<code>REMOTE</code>（呼叫 Gemini / Embeddings）</li>
+<li><b>線上低延遲部署</b>：<code>ALTER MODEL ... SET OPTIONS(model_registry='vertex_ai')</code> → Vertex AI Endpoint</li>
+<li><b>串流推論</b>：<code>EXPORT MODEL</code>（SavedModel）→ Dataflow <code>RunInference</code></li>
+<li><b>可解釋性</b>：<code>ML.EXPLAIN_PREDICT</code>（單筆 Shapley）、<code>ML.GLOBAL_EXPLAIN</code>（需開 <code>ENABLE_GLOBAL_EXPLAIN=TRUE</code>）</li>
+</ul></div>
+</main>
+</body>
+</html>

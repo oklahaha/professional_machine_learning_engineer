@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>PMLE · Section 11 · Scaling Online Serving, Private Endpoints &amp; Compression</title></head>
+<body>
+<span class="crumb">4.0 Serving › Section 11</span>
+<main>
+<p class="meta">Google Cloud PMLE · Section 11 · Topic 4.2 · Autoscaling, Latency vs Throughput, Private Service Connect, GKE &amp; Model Compression</p>
+<h1>線上推論擴展、低延遲最佳化、私密端點與模型壓縮</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>正確設定 Vertex AI Endpoint <b>Autoscaling</b>（<code>min/max_replica_count</code>、Scale-to-zero、CPU / GPU 指標）平衡冷啟動延遲與成本</li>
+    <li>理解 <b>Latency vs Throughput</b> 權衡（特別係 <b>Dynamic Batching</b> 同 <b>Prediction Caching</b> 嘅考題陷阱！）</li>
+    <li>區分 <b>Private Service Connect（PSC）</b>與 <b>VPC Network Peering</b> 部署私密端點，以及幾時揀 <b>GKE</b> 自管推論</li>
+    <li>熟記四大模型壓縮技術：<b>Post-Training Quantization（PTQ）、Quantization-Aware Training（QAT）、Pruning 同 Knowledge Distillation</b></li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li><b>防冷啟動（Cold Start）延遲</b>：生產環境必須設 <b><code>min_replica_count &gt;= 1</code></b>（甚至按基準流量設高啲）；只有低頻開發／測試環境先設 <b><code>min_replica_count = 0</code>（Scale-to-zero）</b>慳錢</li>
+    <li><b>Dynamic Batching（調高 <code>max_batch_size</code>，Q194）</b>：<b>提高吞吐量（Throughput）並降低單位成本</b>，但因為要等齊一個 batch 先推論，反而會<b>增加單筆請求延遲（Latency）</b>！考題要「降延遲」時千祈唔好揀調大 <code>max_batch_size</code>！</li>
+    <li><b>Private Endpoint 首選 Private Service Connect（PSC）</b>：唔使預留大段連續 IP 網段、避免跨專案／混合雲 IP 重疊問題，並透過私密 IP 連接唔經公網</li>
+    <li><b>模型壓縮首選階梯</b>：最快免重訓 → <b>Post-Training Quantization（PTQ，FP32 → FP16/INT8）</b>；PTQ 令準確率跌太多 → <b>Quantization-Aware Training（QAT）</b>；換細架構保留大模型能力 → <b>Knowledge Distillation</b></li>
+    <li><b>需要極致基礎設施控制（自訂 GPU/TPU 拓撲、進階 vLLM/Triton 調優、現有微服務同叢集部署）</b> → 揀 <b>GKE（Google Kubernetes Engine）</b>配 Model Garden GKE 部署（Q210）</li>
+  </ol>
+</div>
+
+<h2>1. Endpoint 自動擴展與運算選型</h2>
+<ul>
+  <li><b>Horizontal Autoscaling（水平擴展）</b>：Vertex AI Endpoint 預設根據 <b>CPU utilization（預設 60%）</b>或 <b>GPU duty cycle（<code>accelerator_duty_cycle</code>）</b>喺 <code>min_replica_count</code> 到 <code>max_replica_count</code> 之間自動增減副本。</li>
+  <li><b>Scale-to-Zero（<code>min_replica_count = 0</code>）</b>：無流量時自動縮至 0 節點免計費；代價係下一個請求要等幾十秒至數分鐘載入容器與模型（Cold Start），所以<b>唔適用於嚴格低延遲生產系統</b>。</li>
+  <li><b>Shared vs Dedicated Endpoint</b>：一般使用 Shared public endpoint；高吞吐（高 QPS）、大 payload（&gt;1.5 MB，最高支援 10 MB）或超低延遲場景使用 <b>Dedicated Endpoint</b>（專屬 DNS，唔同其他租戶爭資源）。</li>
+  <li><b>Vertex AI Endpoint vs Cloud Run vs GKE</b>：
+    <table>
+    <tr><th>平台</th><th>優勢</th><th>幾時揀佢</th></tr>
+    <tr><td><b>Vertex AI Endpoint</b></td><td>全受管 MLOps 生態（原生整合 Model Registry、Traffic Split、Model Monitoring、Explainable AI）</td><td><b>絕大多數受管線上推論首選</b></td></tr>
+    <tr><td><b>GKE（+ GPU/TPU）</b></td><td>完全掌控 K8s 網路、Pod 排程、NVIDIA Triton / vLLM / JetStream、多模型共用單張 GPU（MPS/MIG）</td><td>要求完全控制基建、極致推論調優（Q210）、或公司已有成熟 K8s 運維團隊</td></tr>
+    <tr><td><b>Cloud Run（+ GPU）</b></td><td>極速 Scale-to-zero、無伺服器容器、按請求秒級計費</td><td>突發間歇性輕中量推論、低成本微服務整合</td></tr>
+    </table>
+  </li>
+</ul>
+
+<h2>2. 低延遲 vs 高吞吐量最佳化權衡</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：邊招降延遲？邊招升吞吐？</span>
+<table>
+<tr><th>優化手段</th><th>對單次 Latency 影響</th><th>對總 Throughput 影響</th><th>適用條件與陷阱</th></tr>
+<tr><td><b>加 GPU（T4 / L4 / A100）</b></td><td><b>大幅降低</b>（深度學習）</td><td>大幅提升</td><td>細小線性／樹模型放 GPU 反而因 CPU→GPU 資料拷貝更慢，留 CPU 更好！</td></tr>
+<tr><td><b>Dynamic Batching（<code>max_batch_size</code>）</b></td><td><b>略為增加</b>（需等待湊齊 batch）</td><td><b>大幅提升</b>（善用 GPU 並行）</td><td><b>陷阱（Q194）</b>：追求極致低延遲唔好增大 <code>max_batch_size</code>；追求高 QPS 慳 GPU 先用</td></tr>
+<tr><td><b>Vertex AI Feature Store（Online）</b></td><td><b>大幅降低</b>特徵計算延遲（&lt;10 ms）</td><td>高</td><td>將耗時聚合特徵預先計算好同步至線上，推論時只需按 entity key 讀取</td></tr>
+<tr><td><b>Prediction Caching（Memorystore / Redis）</b></td><td><b>極低</b>（直接命中快取）</td><td>極高</td><td><b>陷阱（Q166）</b>：只適用於<b>重複出現嘅熱門輸入</b>（如熱門商品頁）；若百萬用戶每次請求特徵都獨一無二，cache hit rate 趨近於零！</td></tr>
+<tr><td><b>Model Warm-up</b></td><td>消除首批請求尖峰延遲</td><td>穩定</td><td>喺 SavedModel 加入 <code>assets.extra/tf_serving_warmup_requests</code>，容器啟動時先預熱編譯圖</td></tr>
+</table>
+</div>
+
+<h2>3. 私密與安全推論網路：PSC vs VPC Peering</h2>
+<table>
+<tr><th>方案</th><th>原理</th><th>考試重點</th></tr>
+<tr><td><b>Private Service Connect（PSC）</b></td><td>喺你嘅 VPC 建立一個私有終端點（單一內部 IP）連向 Vertex AI Dedicated Private Endpoint</td><td><b>Google 官方推薦現代首選！</b>免除 IP 網段規劃衝突、支援跨專案與混合雲（Cloud VPN / Interconnect）存取、配置簡單且可結合 VPC-SC</td></tr>
+<tr><td><b>VPC Network Peering（Private Services Access）</b></td><td>將整個 VPC 同 Google 受管服務網路對等連線，需預先切出一段私有 CIDR（如 <code>/16</code>）</td><td>舊版方式；唔支援傳遞性路由（Transitive peering），IP 網段消耗大</td></tr>
+</table>
+
+<h2>4. 四大模型壓縮技術（Edge 與低延遲必考！）</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：壓細模型體積、降記憶體與加快推論</span>
+<table>
+<tr><th>技術</th><th>原理</th><th>需要重新訓練？</th><th>壓縮／加速效果與精度影響</th></tr>
+<tr><td><b>Post-Training Quantization（PTQ）</b></td><td>訓練完將權重（同激活值）由 FP32 轉成 <b>FP16</b> 或 <b>INT8</b>（動態範圍或全整數校準）</td><td><b>唔需要</b>（只需少量代表性校準資料集）</td><td>體積縮小 <b>2×–4×</b>、CPU/Edge TPU 推論快 2×–4×；FP16 幾乎無損，INT8 可能有輕微掉點</td></tr>
+<tr><td><b>Quantization-Aware Training（QAT）</b></td><td>訓練／微調階段喺前向傳播插入「偽量化（Fake Quant）」節點，令模型學識適應低精度誤差</td><td><b>需要</b>（少量 epochs 微調）</td><td>當 PTQ INT8 令模型準確率跌太多時，用 QAT <b>挽回幾乎全部精度</b></td></tr>
+<tr><td><b>Pruning（權重剪枝）</b></td><td>訓練期間逐步將接近 0 嘅細權重設為 0（稀疏化）</td><td>需要（訓練／微調）</td><td>配合稀疏推論引擎或壓縮儲存大幅減細下載體積（如手機 App OTA 更新）</td></tr>
+<tr><td><b>Knowledge Distillation（知識蒸餾）</b></td><td>訓練一個全新嘅<b>小型 Student 模型</b>去模仿龐大 <b>Teacher 模型</b>嘅軟機率分佈（Soft logits）</td><td>需要（訓新細模型）</td><td>可大幅改變架構縮小 10×+（例如用 Gemini Pro 蒸餾小型 Gemma / Flash），精度高過直接用硬標籤訓細模型</td></tr>
+</table>
+</div>
+
+<div class="box link"><span class="label">🔗 跨章連結</span><p>點樣將訓練、壓縮、評估、部署全部自動化成一條可重複執行嘅 CI/CD/CT 流水線？請看下一章 <a href="s12.html">Section 12</a> 同 <a href="s13.html">Section 13</a>。</p></div>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 團隊嘅 Vertex AI Online Endpoint 喺高峰期延遲飄升，某工程師提議將 serving container 嘅 <code>max_batch_size</code> 調大去「降低單筆請求延遲」。呢個講法啱唔啱？</summary><p><b>唔啱！</b>調大 <code>max_batch_size</code>（Dynamic Batching）會令伺服器等待湊夠更多請求先一齊算，結果係<b>提高整體吞吐量（QPS）</b>，但會<b>增加單筆請求嘅延遲</b>。要降單筆延遲應換更快硬件（GPU）、壓縮模型、水平擴容或調細 batch timeout。</p></details>
+<details class="q"><summary>Q2. 一個手機 App 要內嵌視覺分類模型做離線即時識別，團隊做咗 Post-Training INT8 Quantization 後體積縮細咗 4 倍，但準確率由 94% 跌到 86%（唔達標）。下一步最應該做乜？</summary><p>改用 <b>Quantization-Aware Training（QAT）</b>。喺微調過程中模擬 INT8 量化誤差，保留 4× 壓縮與加速效果同時將準確率恢復至接近原 FP32 水準。</p></details>
+<details class="q"><summary>Q3. 銀行嘅核心交易系統部署喺公司內部 VPC，需要以私密連線（完全唔經公開互聯網）呼叫 Vertex AI Endpoint，而且公司 VPC 網段極緊張、唔想預留大段 CIDR 亦要避免跨專案 IP 衝突。應該用咩連線方式？</summary><p>使用 <b>Private Service Connect（PSC）</b>搭配 Vertex AI Dedicated Private Endpoint。佢只需喺你嘅 VPC 佔用極少私有 IP 即可安全直連，解決 VPC Peering 嘅 CIDR 消耗與非傳遞性問題。</p></details>
+<details class="q"><summary>Q4. 團隊喺一個大型 120 億參數模型上取得極佳準確率，但延遲同 GPU 成本超標 10 倍，想換成一個細 10 倍嘅輕量架構並盡可能保留大模型嘅判斷力。應該用邊種技術？</summary><p><b>Knowledge Distillation（知識蒸餾）</b>。以 12B 模型作 Teacher，產生軟標籤（soft targets / 合成訓練資料）訓練輕量 Student 模型。</p></details>
+<details class="q"><summary>Q5. 一個新開發嘅內部推薦 Endpoint 只有返工時間偶爾有人測試，團隊想喺夜晚同週末完全唔使交伺服器錢，可以接受首次請求等 1 分鐘啟動。應該點設 autoscaling？</summary><p>將 <b><code>min_replica_count = 0</code>（Scale-to-zero）</b>，無請求時自動縮零停計費（註：生產低延遲服務則必須設 <code>min_replica_count &gt;= 1</code>）。</p></details>
+<details class="q"><summary>Q6. 一個個人化客服 LLM 系統有 500 萬名用戶，每個用戶嘅提問同帳戶狀態都幾乎獨一無二。有人建議用 Redis Cache 緩存完整模型回覆來降延遲同減少幻覺，有效嗎？</summary><p><b>無效！</b>因為 500 萬名用戶查詢高度獨特，Cache Hit Rate 極低，而且快取唔會解決 LLM 幻覺問題。應該用 <b>Embedding ＋ Vector Search（RAG）</b>做低延遲 grounding，並用輕量模型（如 Gemini Flash / 蒸餾小模型）＋ Context Caching 降低延遲。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li><b>Autoscaling</b>：生產防冷啟動 = <code>min_replica_count &gt;= 1</code>；測試慳錢 = <code>0</code>（Scale-to-zero）；按 CPU / GPU duty cycle 水平擴展</li>
+<li><b>Latency vs Throughput</b>：<b>Dynamic Batching 升吞吐但增延遲</b>；<b>Feature Store Online</b> 降特徵計算延遲；Caching 只啱高重複輸入</li>
+<li><b>私密端點</b>：首選 <b>Private Service Connect（PSC）</b>（勝過 VPC Peering）</li>
+<li><b>全控基建推論</b>：<b>GKE</b>（+ Model Garden vLLM / Triton）</li>
+<li><b>壓縮四大法</b>：免重訓首選 = <b>PTQ（FP16/INT8）</b>；PTQ 掉點救回 = <b>QAT</b>；稀疏減體積 = <b>Pruning</b>；大教細換架構 = <b>Knowledge Distillation</b></li>
+</ul></div>
+</main>
+</body>
+</html>

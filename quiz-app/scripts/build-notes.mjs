@@ -4,9 +4,13 @@
 // template (see that folder's TEMPLATE in the original notes project): a topbar with a
 // `.crumb`, then `<main>` holding a `.meta` line, the `<h1>`, the content and a `.pager`.
 //
-// With `ccna`, build data/ccna-notes.json the same way from ../Cisco-CCNA-200-301/revision-notes/:
+// With `ccna`, build data/ccna-notes.json from ../Cisco-CCNA-200-301/revision-notes/:
 // one page per course section (s25.html), whose crumb files it under an exam domain
 // ("3.0 IP Routing › Section 20"), and guide.html, which comes first.
+//
+// With `pmle`, build data/pmle-notes.json the same way from ../PMLE/revision-notes/:
+// one page per study section (s01.html..s15.html) grouped by the six exam sections
+// ("1.0 Low-code AI › Section 1"), plus guide.html first.
 //
 // Only the content is kept. The topbar, the pager and the page's own scripts are dropped:
 // the app draws its own chrome and generates prev/next from the order here, so the pages'
@@ -17,7 +21,7 @@
 // Anything that would execute or load in the browser (a script, an inline handler, an
 // image, a stray link) is a hard failure — the body is injected with dangerouslySetInnerHTML.
 //
-// Usage: node scripts/build-notes.mjs [ccna] [--dir <path>]
+// Usage: node scripts/build-notes.mjs [ccna|pmle] [--dir <path>]
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -26,14 +30,37 @@ import { dataPath, sourceDir } from "./dsai-common.mjs";
 const rawArgs = process.argv.slice(2);
 const dirIdx = rawArgs.indexOf("--dir");
 const posArgs = rawArgs.filter((_, i) => dirIdx === -1 || (i !== dirIdx && i !== dirIdx + 1));
-const CCNA = posArgs.includes("ccna");
-const DIR =
-  dirIdx !== -1
-    ? sourceDir()
-    : resolve(sourceDir(), ...(CCNA ? ["..", "Cisco-CCNA-200-301"] : []), "revision-notes");
-const PAGE = CCNA ? /^(guide|labs|drag-drop|s\d+)\.html$/ : /^[A-Z]+\d+-[a-z0-9]+\.html$/i;
-const ROUTE = CCNA ? "/ccna/notes/" : "/dsai/notes/";
-const OUT = CCNA ? "ccna-notes.json" : "notes.json";
+const TARGET = posArgs.includes("ccna") ? "ccna" : posArgs.includes("pmle") ? "pmle" : "dsai";
+const CONFIG = {
+  dsai: {
+    relDir: [],
+    page: /^[A-Z]+\d+-[a-z0-9]+\.html$/i,
+    route: "/dsai/notes/",
+    out: "notes.json",
+    hint: "COURSE-unit",
+    matchCoursePrefix: true,
+  },
+  ccna: {
+    relDir: ["..", "Cisco-CCNA-200-301"],
+    page: /^(guide|labs|drag-drop|s\d+)\.html$/,
+    route: "/ccna/notes/",
+    out: "ccna-notes.json",
+    hint: "sNN",
+    matchCoursePrefix: false,
+  },
+  pmle: {
+    relDir: ["..", "PMLE"],
+    page: /^(guide|s\d+)\.html$/,
+    route: "/pmle/notes/",
+    out: "pmle-notes.json",
+    hint: "sNN",
+    matchCoursePrefix: false,
+  },
+}[TARGET];
+const DIR = dirIdx !== -1 ? sourceDir() : resolve(sourceDir(), ...CONFIG.relDir, "revision-notes");
+const PAGE = CONFIG.page;
+const ROUTE = CONFIG.route;
+const OUT = CONFIG.out;
 
 if (!existsSync(DIR)) {
   console.error(`FAILED — source directory not found: ${DIR}`);
@@ -61,7 +88,7 @@ const files = readdirSync(DIR)
   });
 
 if (files.length === 0) {
-  console.error(`FAILED — no ${CCNA ? "sNN" : "COURSE-unit"}.html pages in ${DIR}`);
+  console.error(`FAILED — no ${CONFIG.hint}.html pages in ${DIR}`);
   process.exit(1);
 }
 
@@ -88,7 +115,7 @@ for (const file of files) {
     continue;
   }
   const [, course, courseTitle, unitLabel] = cm;
-  if (!CCNA && !slug.startsWith(course + "-")) fail(`file name says ${slug.split("-")[0]}, crumb says ${course}`);
+  if (CONFIG.matchCoursePrefix && !slug.startsWith(course + "-")) fail(`file name says ${slug.split("-")[0]}, crumb says ${course}`);
 
   let body = main[1];
   const h1 = body.match(/<h1>([\s\S]*?)<\/h1>/);

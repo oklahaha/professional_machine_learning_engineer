@@ -26,7 +26,7 @@ test("only fenced blocks are touched, and their text survives", () => {
 });
 
 test("every code block in the banks reads the same once highlighted", () => {
-  const notes: { html: string }[] = ["notes.json", "ccna-notes.json"].flatMap((name) =>
+  const notes: { html: string }[] = ["notes.json", "ccna-notes.json", "pmle-notes.json"].flatMap((name) =>
     JSON.parse(readFileSync(new URL(`../data/${name}`, import.meta.url), "utf8")),
   );
   const text = (html: string) =>

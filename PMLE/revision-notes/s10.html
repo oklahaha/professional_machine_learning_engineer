@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>PMLE · Section 10 · Serving Modes, Model Registry &amp; Rollouts</title></head>
+<body>
+<span class="crumb">4.0 Serving › Section 10</span>
+<main>
+<p class="meta">Google Cloud PMLE · Section 10 · Topic 4.1 · Online vs Batch vs Streaming vs Edge, Model Registry, CPR &amp; Canary/A-B/Shadow Rollouts</p>
+<h1>Batch vs Online Prediction、Model Registry 與部署策略</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>根據延遲、吞吐量、成本與資料位置，精準揀選 <b>Online、Batch、Streaming（Dataflow <code>RunInference</code>）、BigQuery ML 同 Edge</b> 推論模式</li>
+    <li>掌握 <b>Vertex AI Model Registry</b> 嘅版本管理、Aliases、Custom Prediction Routines（CPR）與容器選項</li>
+    <li>區分 <b>Canary Rollout（Traffic Splitting）、A/B Testing、Shadow Deployment 與 Blue/Green</b> 嘅用途與實作方式</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li><b>唔需要即時回覆、每日／每週大規模預測</b> → <b>Vertex AI Batch Prediction</b>（按需開機跑完即關，唔使養長開 Endpoint，而且<b>原生直接讀取 BigQuery 表或 GCS</b>，唔使先匯出 10 TB 成 CSV！）</li>
+    <li><b>海量即時事件串流（Pub/Sub → Dataflow）同時要最低延遲＋唔想每個事件都發網絡 RPC 去 Endpoint</b> → 用 <b>Apache Beam <code>RunInference</code> 喺 Dataflow worker 內直接載入模型做 in-process 推論（Q26 / Q332）</b>！</li>
+    <li><b>需要喺推論前後加入輕量自訂 Python 前處理／後處理（唔想自己由零寫 HTTP server Dockerfile）</b> → 用 <b>Custom Prediction Routines（CPR）</b>；需要非標準框架／複雜系統庫先寫完整 <b>Custom Container</b></li>
+    <li><b>Canary（Traffic Split）</b>＝先分 5–10% 真實流量驗證系統穩定性與延遲；<b>A/B Testing</b>＝按用戶分流長期對比業務 KPI（如轉化率）；<b>Shadow Deployment</b>＝複製 100% 流量俾新模型只記 Log <b>唔回傳俾用戶</b>，零風險壓測！</li>
+    <li><b>Vertex AI Model Registry</b> 係所有模型（AutoML、Custom、BQML、Model Garden）嘅統一版本庫，支援 <b>Version Aliases</b>（如 <code>default</code>、<code>prod</code>、<code>challenger</code>）同直接查看評估報告</li>
+  </ol>
+</div>
+
+<h2>1. 五大推論模式決策矩陣（必考！）</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：按業務條件揀啱 Serving Pattern</span>
+<table>
+<tr><th>模式</th><th>GCP 服務</th><th>延遲</th><th>成本特性</th><th>幾時揀佢</th></tr>
+<tr><td><b>Online Prediction</b></td><td>Vertex AI Endpoints</td><td>毫秒級（~10–100 ms）</td><td>持續計費（節點長開，可設 autoscaling / scale-to-zero）</td><td>即時同步 API（搜尋排序、即時欺詐攔截、聊天機器人、動態定價）</td></tr>
+<tr><td><b>Batch Prediction</b></td><td>Vertex AI Batch Prediction</td><td>分鐘至小時（非同步）</td><td><b>最省錢</b>（按需配置運算，跑完即停）</td><td>每日／每週大量評分（客戶流失清單、隔夜推薦表）；<b>直接支援 BigQuery Table 或 GCS JSONL/CSV/TFRecord 作為輸入輸出（Q97）</b></td></tr>
+<tr><td><b>In-place SQL Batch</b></td><td>BigQuery ML <code>ML.PREDICT</code></td><td>秒至分鐘</td><td>BigQuery 查詢計費，<b>零資料搬移</b></td><td>BQML 模型或匯入 BQ 嘅 TF SavedModel / ONNX，對 BigQuery 大表批次推論</td></tr>
+<tr><td><b>Streaming In-process</b></td><td>Pub/Sub → Dataflow（<code>RunInference</code>）</td><td>亞秒至秒級高吞吐</td><td>Dataflow worker 彈性擴展，<b>免除每條訊息外部 Endpoint RPC 延遲</b></td><td>海量串流事件（IoT、點擊流），需要喺串流管線內以最低端到端延遲做推論</td></tr>
+<tr><td><b>Edge / On-device</b></td><td>TFLite / CoreML / Coral Edge TPU / TF.js</td><td>超低（&lt;10 ms，無網絡往返）</td><td>無雲端推論費用</td><td>無網絡連線（工廠／飛機／手機）、極度隱私（影片／音訊唔可離機）、硬即時限制</td></tr>
+</table>
+</div>
+
+<div class="box warn"><span class="label">⚠️ 經典考題陷阱（Q26 &amp; Q97）</span>
+<ul>
+  <li><b>陷阱 1（Q26）</b>：事件已經流經 <b>Dataflow</b>，題目要求「<b>最小化推論延遲</b>」——千祈唔好從 Dataflow 逐條發 HTTP 呼叫去 Vertex AI Endpoint（每次加一跳網絡 RPC 延遲又受 Endpoint QPS 限制）！正解係用 <b><code>RunInference</code>（或 <code>tfx_bsl</code>）將模型直接載入 Dataflow worker 記憶體做本地推論</b>！</li>
+  <li><b>陷阱 2（Q97）</b>：10 TB 結構化資料喺 BigQuery，要用 Custom-trained 模型做每日批次預測——<b>唔使先匯出 10 TB 到 GCS CSV</b>！<b>Vertex AI Batch Prediction 原生支援直接指定 BigQuery 表作為輸入與輸出</b>。</li>
+</ul>
+</div>
+
+<h2>2. Vertex AI Model Registry 與推論容器選擇</h2>
+<p><b>Vertex AI Model Registry</b> 統一管理所有類型模型（Custom、AutoML、BQML、Model Garden）：</p>
+<ul>
+  <li><b>Model Versions &amp; Aliases</b>：同一個 Model ID 下可存 v1、v2、v3…，並貼上可移動標籤（Aliases），如 <code>prod</code>、<code>staging</code>、<code>default</code>。上線新版本或緊急回滾只需切換 Alias 或 Endpoint 流量！</li>
+  <li><b>三種 Serving Container 選擇</b>：
+    <table>
+    <tr><th>選項</th><th>幾時揀佢</th></tr>
+    <tr><td><b>Pre-built Prediction Container</b></td><td>標準 TensorFlow、PyTorch、XGBoost、scikit-learn 模型，無需自訂前後處理邏輯</td></tr>
+    <tr><td><b>Custom Prediction Routines（CPR）</b></td><td>使用標準框架，但需要喺推論前後加 <b>自訂 Python 程式碼</b>（例如自訂輸入驗證、特徵格式化、輸出後處理），又想 Vertex AI 幫你包好 HTTP server（唔使自己寫 FastAPI/Flask）</td></tr>
+    <tr><td><b>Custom Prediction Container</b></td><td>非支援框架（R、ONNX Runtime、Triton、vLLM、Rust/C++）、需要完全控制 HTTP server（需暴露 <code>/predict</code> 同 <code>/health</code> 端點）</td></tr>
+    </table>
+  </li>
+</ul>
+
+<h2>3. 安全上線與漸進式發佈策略（Rollout Patterns）</h2>
+<pre class="plain"><code>  1. Traffic Split / Canary (Vertex AI Endpoint native)
+     Requests ──┬── 95% ──&gt; Model v1 (Champion)
+                └──  5% ──&gt; Model v2 (Canary)  [watch errors/latency -&gt; ramp to 100%]
+
+  2. Shadow Deployment (Zero user impact!)
+     Requests ──┬── 100% ──&gt; Model v1 ──&gt; Returned to User
+                └── (mirrored async) ──&gt; Model v2 ──&gt; Logged to BQ for offline comparison
+
+  3. A/B Testing (Business KPI comparison)
+     User ID hash ──┬── Group A (50%) ──&gt; Model v1 ──&gt; Measure CTR / Revenue
+                    └── Group B (50%) ──&gt; Model v2 ──&gt; Measure CTR / Revenue</code></pre>
+
+<div class="box exam"><span class="label">⭐ 考試重點：四種部署策略一句辨認</span>
+<ul>
+  <li><b>Canary Rollout（金絲雀發佈）</b>：喺同一個 <b>Vertex AI Endpoint</b> 上部署兩個 DeployedModel，設定 <b>Traffic Split（如 95% / 5%）</b>，監察錯誤率與延遲正常後逐步加到 100%；出事即刻將 v2 流量改回 0%（零停機回滾）。</li>
+  <li><b>A/B Testing</b>：比較兩個模型對<b>真實業務指標</b>（轉化率、點擊率、留存）嘅統計顯著差異；<b>必須確保同一個用戶每次都落喺同一組（Sticky / User-level routing）</b>，唔可以隨機每次變模型！</li>
+  <li><b>Shadow Deployment（影子部署）</b>：將生產請求複製俾新模型跑，記錄佢嘅預測與延遲但<b>完全唔影響用戶見到嘅回覆</b>——最適合高風險場景（醫療、金融交易）上線前做真實負載驗證。</li>
+  <li><b>Blue/Green Deployment</b>：同時養住舊環境（Blue）同新環境（Green），驗證完一次過把 100% 流量切換過去，出問題即刻切返 Blue。</li>
+</ul>
+</div>
+
+<pre><code>from google.cloud import aiplatform
+
+endpoint = aiplatform.Endpoint("projects/my-proj/locations/us-central1/endpoints/12345")
+new_model = aiplatform.Model("projects/my-proj/locations/us-central1/models/67890@2")
+
+# Canary rollout: route 10% traffic to v2, keep 90% on existing v1
+endpoint.deploy(
+    model=new_model,
+    deployed_model_display_name="churn-v2-canary",
+    machine_type="n1-standard-4",
+    min_replica_count=1,
+    max_replica_count=5,
+    traffic_percentage=10,
+)</code></pre>
+
+<div class="box link"><span class="label">🔗 跨章連結</span><p>部署上 Endpoint 後點樣做自動擴展、Dynamic Batching、Private Service Connect 同模型量化壓縮，見下一頁 <a href="s11.html">Section 11</a>。</p></div>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 零售公司每晚凌晨 2 點要幫 800 萬名會員計算流失分數，原始資料喺 BigQuery，預測結果寫返 BigQuery 俾行銷團隊朝早用。模型係 PyTorch Custom Model。應該點部署？</summary><p>使用 <b>Vertex AI Batch Prediction</b>，直接將輸入與輸出指向 <b>BigQuery Table</b>。唔需要養長開嘅 Online Endpoint，亦唔需要先將資料匯出 GCS CSV。</p></details>
+<details class="q"><summary>Q2. 電信商每分鐘經 Pub/Sub 湧入數百萬條通話紀錄，由 Dataflow 做即時異常偵測，要求端到端延遲最低且避免頻繁外部 API 呼叫開銷。最佳推論架構係乜？</summary><p>將模型匯出到 GCS，喺 Dataflow 管線內使用 Apache Beam <b><code>RunInference</code></b>（in-process 推論），直接喺 Dataflow worker 記憶體完成預測，省去每筆事件經網絡呼叫 Vertex AI Endpoint 嘅 RPC 延遲。</p></details>
+<details class="q"><summary>Q3. 金融機構準備升級自動批核貸款模型 v2，法規要求必須先用真實生產請求測試 v2 嘅延遲同輸出分佈一星期，但期間<b>絕對唔可以將 v2 嘅結果實際用於任何真實顧客批核</b>。應該用邊種部署模式？</summary><p><b>Shadow Deployment（影子部署）</b>。將真實流量非同步鏡像到 v2 並記錄其預測至 BigQuery 作離線比較，所有用戶依然只接收 v1 嘅結果。</p></details>
+<details class="q"><summary>Q4. 團隊訓練咗一個 scikit-learn 模型，推論前要對輸入 JSON 做一啲額外字串解析與輸出業務規則過濾，但團隊唔想自己由頭寫 FastAPI 伺服器同維護 Dockerfile。最省力嘅 Vertex AI 功能係乜？</summary><p>使用 <b>Vertex AI Custom Prediction Routines（CPR）</b>。只需繼承 <code>Predictor</code> 寫 <code>preprocess()</code>、<code>predict()</code>、<code>postprocess()</code>，Vertex AI 會自動幫你打包容器同 HTTP server。</p></details>
+<details class="q"><summary>Q5. 喺 Vertex AI Endpoint 上做 Canary Rollout（v1 佔 90%、v2 佔 10%），10 分鐘後監控顯示 v2 錯誤率飆升，最快零停機回滾方法係乜？</summary><p>直接更新 Endpoint 嘅 <b>Traffic Split</b> 將 v1 調回 <b>100%</b>、v2 調為 <b>0%</b>，即時切斷 v2 流量而不中斷線上服務，隨後再 undeploy v2。</p></details>
+<details class="q"><summary>Q6. 做 A/B Testing 比較兩個電商推薦模型對「7 日內人均消費額」嘅影響，如果直接用 Vertex AI Endpoint 嘅隨機 50/50 Traffic Split，會有咩統計問題？</summary><p>Vertex AI Endpoint 嘅 Traffic Split 係<b>按每次請求（per-request）隨機分流</b>，同一個用戶第一次撳見到模型 A、重新整理又見到模型 B，會嚴重污染 7 日用戶級指標！A/B Testing 必須喺應用層／API Gateway <b>按 <code>user_id</code> 做確定性 Hash 分流（Sticky routing）</b>導向兩個獨立端點或版本。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li><b>推論選型</b>：即時同步 = <b>Vertex AI Endpoint</b>；定期大量（可直讀 BQ） = <b>Batch Prediction</b>；BQ 原地 SQL = <b>BQML <code>ML.PREDICT</code></b>；海量串流最低延遲 = <b>Dataflow <code>RunInference</code></b>；離線／私密 = <b>TFLite / Edge</b></li>
+<li><b>容器選擇</b>：標準無改動 = Pre-built；輕量 Python 前後處理免寫伺服器 = <b>CPR</b>；非標準框架／全控 HTTP = Custom Container（<code>/predict</code>, <code>/health</code>）</li>
+<li><b>Rollout 區別</b>：<b>Canary</b>（Endpoint Traffic Split 5%→100% 測穩定性）、<b>Shadow</b>（鏡像只記 Log 唔影響用戶）、<b>A/B Test</b>（按 user_id 固定分流測業務 KPI）</li>
+</ul></div>
+</main>
+</body>
+</html>

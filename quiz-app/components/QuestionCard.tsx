@@ -10,6 +10,7 @@ import type { Domain } from "@/lib/domains";
 type Props = {
   question: Question;
   domain?: Domain; // the question's exam-guide section, from its own bank's list
+  notesHref?: string; // optional link to the matching revision notes section
   index: number; // 1-based position within the current run
   total: number;
   selected: string[]; // labels currently selected (multi-answer aware)
@@ -117,6 +118,7 @@ function Stem({ text, id }: { text: string; id: string }) {
 export default function QuestionCard({
   question,
   domain,
+  notesHref,
   index,
   total,
   selected,
@@ -389,10 +391,20 @@ export default function QuestionCard({
                 Section {question.note.section} · {question.note.title} <span aria-hidden>→</span>
               </Link>
             ) : domain && (
-              <p className="hud-label mt-3">
-                Exam guide §{domain.id}, {domain.title} (about {domain.weight}% of the exam):{" "}
-                {domain.blurb}
-              </p>
+              <div className="mt-3 space-y-1.5">
+                <p className="hud-label">
+                  Exam guide §{domain.id}, {domain.title} (about {domain.weight}% of the exam):{" "}
+                  {domain.blurb}
+                </p>
+                {notesHref && (
+                  <Link
+                    href={notesHref}
+                    className="inline-block text-sm text-signal underline-offset-4 hover:underline"
+                  >
+                    Read §{domain.id} Revision Notes <span aria-hidden>→</span>
+                  </Link>
+                )}
+              </div>
             )}
             {references.length > 0 && (
               <ul className="mt-3 space-y-1 border-t border-line pt-3">

@@ -5,9 +5,12 @@ import { usePathname } from "next/navigation";
 
 type Mode = { href: string; label: string; title: string };
 
-// The study modes inside each source. PMLE has one, so it gets no switch — just the way home.
+// The study modes inside each source.
 const MODES: Record<"pmle" | "dsai" | "ccna", Mode[]> = {
-  pmle: [],
+  pmle: [
+    { href: "/pmle/quiz", label: "Quiz", title: "PMLE multiple-choice questions" },
+    { href: "/pmle/notes", label: "Notes", title: "PMLE revision notes by exam section" },
+  ],
   dsai: [
     { href: "/dsai/flashcards", label: "Cards", title: "DSAI flashcards with spaced repetition" },
     { href: "/dsai/quiz", label: "Quiz", title: "DSAI multiple-choice questions" },

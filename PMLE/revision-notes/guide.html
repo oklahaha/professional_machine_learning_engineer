@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>PMLE · Exam Guide</title></head>
+<body>
+<span class="crumb">PMLE Exam guide › 15 topics</span>
+<main>
+<p class="meta">Google Cloud PMLE · 120 分鐘 · 50–60 題 · 6 大範疇、15 個官方考點 · Source: Official PMLE Exam Guide &amp; Google Cloud Docs</p>
+<h1>考試指南：6 大範疇、15 個考點，點溫最有效率</h1>
+
+<div class="overview">
+  <h3>🎯 點用呢套筆記</h3>
+  <ul>
+    <li>每個官方考點（<b>1.1–6.2</b>）都對應下方嘅 Section 連結，撳入去就有詳細架構比較、SQL／Python 範例、考點陷阱同自測題</li>
+    <li>溫完每個 Section，先做該頁底部嘅 <b>Self-test</b>，再撳右上或底部嘅 <b>Practice §N Quiz</b> 直接刷該範疇嘅實戰選擇題</li>
+    <li>考試重點在於「<b>揀啱 Google Cloud 服務＋用最少工序達成業務限制</b>」：見到 <i>minimum effort / fastest time to market / SQL team</i>，優先考慮預訓練 API、BigQuery ML、AutoML、Model Garden</li>
+    <li>GenAI（Gemini、Model Garden、RAG、Vector Search、SFT/LoRA、AutoSxS、Model Armor）已經貫穿全卷 6 個範疇，唔止考 Section 1</li>
+  </ul>
+  <h3>⭐ 考前必記三大黃金原則</h3>
+  <ol>
+    <li><b>先低碼後自訂（Low-code First）</b>：能用 Pre-trained API 就唔好自己 train；資料已經喺 BigQuery 且團隊熟 SQL 就優先 <b>BigQuery ML</b>；有標註資料但唔想寫模型就用 <b>AutoML</b>；只有需要自訂架構、框架或特製 Loss 先上 <b>Vertex AI Custom Training</b></li>
+    <li><b>Training-Serving Skew 係全卷高頻陷阱</b>：任何需要全資料集統計值（mean/std/vocabulary）嘅前處理，必須鎖入模型或共用特徵層——<b><code>tf.Transform</code>（TFT）</b>、<b>BigQuery ML <code>TRANSFORM</code></b>、<b>Keras Preprocessing Layers</b> 或 <b>Vertex AI Feature Store</b></li>
+    <li><b>§3 Training（21%）＋ §4 Serving（20%）＋ §5 Pipelines（18%）合共佔近 60%</b>：硬件選型（CPU vs GPU vs TPU）、分散式策略、Online vs Batch vs Streaming 推論、KFP vs TFX vs Composer 同 CI/CD/CT 係必殺高分區</li>
+  </ol>
+</div>
+
+<h2>1. Architecting Low-code AI Solutions（~13%）</h2>
+<table>
+<tr><th>Topic</th><th>考乜</th><th>Section</th></tr>
+<tr><td><b>1.1</b></td><td>用 BigQuery ML（分類、回歸、時間序列、推薦、聚類、<code>TRANSFORM</code>、匯出）同 AutoML（Tabular/Forecasting/Image/Text/Video）建模型</td><td><a href="s01.html">Section 1</a>、<a href="s02.html">Section 2</a></td></tr>
+<tr><td><b>1.2</b></td><td>揀預訓練 AI API（Vision、NL、Translation、Speech、Document AI、Retail）同基礎模型（Model Garden、Agent Builder、RAG）</td><td><a href="s02.html">Section 2</a>、<a href="s03.html">Section 3</a></td></tr>
+<tr><td><b>1.3</b></td><td>微調基礎模型與低碼適配：Prompting vs Grounding/RAG vs SFT（LoRA/PEFT）vs RLHF、參數控制與部署限制</td><td><a href="s03.html">Section 3</a></td></tr>
+</table>
+
+<h2>2. Collaborating Within and Across Teams to Manage Data &amp; Models（~16%）</h2>
+<table>
+<tr><th>Topic</th><th>考乜</th><th>Section</th></tr>
+<tr><td><b>2.1</b></td><td>大規模資料探索與前處理（BigQuery、Dataflow、Dataproc、Dataprep、TFRecord）、資料切分防洩漏、不平衡處理</td><td><a href="s04.html">Section 4</a>、<a href="s05.html">Section 5</a></td></tr>
+<tr><td><b>2.2</b></td><td>Vertex AI Feature Store、Sensitive Data Protection（Cloud DLP）去識別化、IAM / VPC-SC / CMEK 治理、Workbench vs Colab Enterprise</td><td><a href="s05.html">Section 5</a>、<a href="s06.html">Section 6</a></td></tr>
+<tr><td><b>2.3</b></td><td>實驗追蹤（Vertex AI Experiments、TensorBoard、ML Metadata）同評估指標選擇（Precision/Recall、PR-AUC vs ROC-AUC、RMSE vs MAE、AutoSxS）</td><td><a href="s06.html">Section 6</a></td></tr>
+</table>
+
+<h2>3. Scaling Prototypes into ML Models（~21%）</h2>
+<table>
+<tr><th>Topic</th><th>考乜</th><th>Section</th></tr>
+<tr><td><b>3.1</b></td><td>模型架構選擇（線性、GBDT/XGBoost、DNN、CNN、Transformer）、過擬合／欠擬合診斷、正則化、參數量計算</td><td><a href="s07.html">Section 7</a></td></tr>
+<tr><td><b>3.2</b></td><td>Vertex AI Custom Training、預建 vs 自訂容器、CPU / GPU（V100/A100/H100）/ TPU 選型、Spot VM＋Checkpointing、分散式訓練（<code>tf.distribute</code>）</td><td><a href="s08.html">Section 8</a>、<a href="s09.html">Section 9</a></td></tr>
+<tr><td><b>3.3</b></td><td><code>tf.data</code> I/O 效能調優、TensorFlow Profiler、OOM 排錯、超參數微調（Vertex AI Vizier Bayesian vs Grid/Random）</td><td><a href="s08.html">Section 8</a>、<a href="s09.html">Section 9</a></td></tr>
+</table>
+
+<h2>4. Serving and Scaling Models（~20%）</h2>
+<table>
+<tr><th>Topic</th><th>考乜</th><th>Section</th></tr>
+<tr><td><b>4.1</b></td><td>Batch vs Online vs Streaming（Dataflow <code>RunInference</code>）vs BQML <code>ML.PREDICT</code> vs Edge、Model Registry、Canary / A/B / Shadow 部署</td><td><a href="s10.html">Section 10</a></td></tr>
+<tr><td><b>4.2</b></td><td>Endpoint 自動擴展、低延遲最佳化、Dynamic Batching 權衡、Private Service Connect（PSC）、模型壓縮（PTQ / QAT / Pruning / Distillation）</td><td><a href="s11.html">Section 11</a></td></tr>
+</table>
+
+<h2>5. Automating and Orchestrating ML Pipelines（~18%）</h2>
+<table>
+<tr><th>Topic</th><th>考乜</th><th>Section</th></tr>
+<tr><td><b>5.1</b></td><td>Vertex AI Pipelines（KFP v2）vs TFX vs Cloud Composer、GCPC 預建元件、TFDV/TFMA 驗證關卡、用 TFT 消除訓練推論偏差</td><td><a href="s12.html">Section 12</a></td></tr>
+<tr><td><b>5.2</b></td><td>MLOps Level 0/1/2、Cloud Build＋Artifact Registry CI/CD/CT、自動重訓觸發（排程、新資料事件、Drift 警報）、ML Metadata 稽核追溯</td><td><a href="s13.html">Section 13</a></td></tr>
+</table>
+
+<h2>6. Monitoring AI Solutions（~13%）</h2>
+<table>
+<tr><th>Topic</th><th>考乜</th><th>Section</th></tr>
+<tr><td><b>6.1</b></td><td>AI 安全防護（VPC-SC、Model Armor、Prompt Injection、DLP 防洩漏）、Responsible AI、各類偏差（Bias）、公平性指標與 WIT / LIT</td><td><a href="s14.html">Section 14</a></td></tr>
+<tr><td><b>6.2</b></td><td>Vertex AI Model Monitoring（Skew vs Feature Drift vs Concept Drift vs Attribution Drift、JSD / \( L_\infty \)）、Explainable AI（Sampled Shapley / IG / XRAI）</td><td><a href="s15.html">Section 15</a></td></tr>
+</table>
+
+<h2>7. GCP ML 服務秒選決策地圖</h2>
+<pre class="plain"><code>Problem Type
+  ├── Standard task (OCR / Sentiment / Speech / Translate / Invoice)?
+  │     └── Pre-trained API / Document AI  [s02]
+  ├── GenAI / LLM / Multimodal?
+  │     ├── Out-of-the-box / promptable ──&gt; Gemini API + System Prompt [s03]
+  │     ├── Needs fresh private enterprise facts ──&gt; RAG (Vertex AI Search / Vector Search) [s03]
+  │     ├── Needs consistent style/format (1000s examples) ──&gt; SFT / LoRA [s03]
+  │     └── Must self-host on custom VM/GKE ──&gt; Open weights (Llama/Gemma) from Model Garden [s03]
+  ├── Structured data already in BigQuery + SQL team / fast baseline?
+  │     └── BigQuery ML (CREATE MODEL + TRANSFORM)  [s01]
+  ├── Labeled data (&gt;=1,000 rows tabular), minimal code, high accuracy?
+  │     └── Vertex AI AutoML  [s02]
+  └── Custom architecture / PyTorch / TF / custom loss / full control?
+        └── Vertex AI Custom Training (Prebuilt or Custom Container)  [s08, s09]</code></pre>
+
+<h2>8. 建議溫習次序</h2>
+<ol>
+  <li><b>建立服務直覺（§1）</b>：<a href="s01.html">Section 1</a> → <a href="s02.html">Section 2</a> → <a href="s03.html">Section 3</a>，先分清幾時用 BQML、AutoML、預訓練 API 同 GenAI/RAG/SFT</li>
+  <li><b>打穩資料與指標（§2）</b>：<a href="s04.html">Section 4</a> → <a href="s05.html">Section 5</a> → <a href="s06.html">Section 6</a>，掌握 Dataflow/Dataproc/Feature Store/DLP 同不平衡指標</li>
+  <li><b>攻克高比重核心（§3 + §4）</b>：<a href="s07.html">Section 7</a> → <a href="s08.html">Section 8</a> → <a href="s09.html">Section 9</a> → <a href="s10.html">Section 10</a> → <a href="s11.html">Section 11</a>，背熟硬件選型、<code>tf.distribute</code>、Online/Batch/Streaming 同壓縮技巧</li>
+  <li><b>打通 MLOps 與監控（§5 + §6）</b>：<a href="s12.html">Section 12</a> → <a href="s13.html">Section 13</a> → <a href="s14.html">Section 14</a> → <a href="s15.html">Section 15</a>，將 CI/CD/CT、Model Monitoring 同 Explainable AI 串連成完整閉環</li>
+</ol>
+
+<h2>9. 跨範疇實戰情境演練</h2>
+<p>真實 PMLE 考題通常會將 2–3 個範疇混埋一齊考。揭開答案前，先自己拆解每個業務限制（latency、data location、privacy、effort）！</p>
+
+<details class="q"><summary>情境 A · 零售公司有 10 TB 交易資料喺 BigQuery，要每日批次預測顧客流失（churn），模型已經係 TensorFlow SavedModel 放喺 GCS，想最慳工序同搬移成本，點設計？</summary><p><b>直接喺 BigQuery ML 匯入 TF SavedModel（<code>CREATE MODEL ... OPTIONS(MODEL_TYPE='TENSORFLOW', MODEL_PATH='gs://...')</code>），再用 <code>ML.PREDICT</code> 原地做批次推論</b>，或者直接用 <b>Vertex AI Batch Prediction 讀取 BigQuery table</b>。兩者都唔需要將 10 TB 資料匯出做 CSV 再搬返去。溫 <a href="s01.html">Section 1</a>、<a href="s10.html">Section 10</a>。</p></details>
+
+<details class="q"><summary>情境 B · 金融團隊有一個 20 GB 參數嘅 PyTorch/TF 模型，入面包含自訂 C++ ops，想加速訓練；之後部署做低延遲推論，而且訓練資料因為法規必須留喺 on-prem 唔可以上雲，要點揀硬件同點做 Model Monitoring？</summary><p><b>訓練硬件</b>：有自訂 C++ ops 喺主訓練迴圈 → <b>唔可以用 TPU</b>；20 GB 模型裝唔落 16 GB V100 → 揀 <b>NVIDIA A100（40/80 GB VRAM）＋混合精度（<code>bfloat16</code>）</b>。<b>監控</b>：訓練資料唔可以放上雲 → 唔可以開 Training-Serving <b>Skew</b> detection，應該開 <b>Feature Drift detection</b>（比較唔同時段嘅線上推論分佈變化）。溫 <a href="s08.html">Section 8</a>、<a href="s15.html">Section 15</a>。</p></details>
+
+<details class="q"><summary>情境 C · 醫療客服 LLM 應用需要答覆最新院內指引，同時要防止病人 PII 洩漏同 Prompt Injection，並且要求團隊喺自家 VPC 內託管開源權重模型。應該點架構？</summary><p><b>模型</b>：Gemini 係受管 API 唔可以自託管，所以要喺 <b>Model Garden 揀開源模型（如 Llama / Gemma）</b>部署喺 GKE 或 Vertex AI Private Endpoint（經 <b>Private Service Connect</b>）。<b>最新知識</b>：用 <b>RAG（Vector Search / Vertex AI Search）</b>做 grounding 而非日日微調。<b>安全與隱私</b>：呼叫前先過 <b>Sensitive Data Protection（DLP）</b>遮罩 PII，配合 <b>Model Armor</b> 攔截 Prompt Injection，外層加 <b>VPC Service Controls</b> 防資料外洩。溫 <a href="s03.html">Section 3</a>、<a href="s05.html">Section 5</a>、<a href="s11.html">Section 11</a>、<a href="s14.html">Section 14</a>。</p></details>
+</main>
+</body>
+</html>

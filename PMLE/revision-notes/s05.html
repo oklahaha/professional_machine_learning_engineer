@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>PMLE · Section 5 · Feature Store, Privacy (DLP) &amp; Governance</title></head>
+<body>
+<span class="crumb">2.0 Data &amp; Collab › Section 5</span>
+<main>
+<p class="meta">Google Cloud PMLE · Section 5 · Topics 2.1, 2.2 · Vertex AI Feature Store, Sensitive Data Protection (Cloud DLP), PII De-identification &amp; Governance</p>
+<h1>Vertex AI Feature Store、資料隱私（Sensitive Data Protection）與治理</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>掌握 <b>Vertex AI Feature Store</b>（BigQuery-backed 架構）嘅核心元件、Point-in-time Lookups 同低延遲線上服務</li>
+    <li>精通 <b>Cloud DLP（Sensitive Data Protection）</b>各種去識別化技術，特別係 <b>Quasi-identifiers（準識別碼）</b>與 <b>Tokenization</b> 嘅選用區別</li>
+    <li>理解 GCP ML 平台嘅資料安全與治理防護：<b>IAM、VPC Service Controls、CMEK、BigQuery Policy Tags 與 Dataplex</b></li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li><b>跨團隊共用特徵＋防止 Training-Serving Skew＋低延遲線上查詢</b> → 必揀 <b>Vertex AI Feature Store</b></li>
+    <li><b>Point-in-time lookups（時間點查詢）</b>確保回溯生成歷史訓練集時，只讀取該事件發生「當時」嘅特徵值，杜絕未來資料洩漏</li>
+    <li><b>直接識別碼（Direct PII，如姓名、身分證、信用卡號）</b>需要保留跨表 Join 能力或可還原 → <b>Crypto-based Tokenization（Deterministic Encryption / FPE）</b>；<b>準識別碼（Quasi-identifiers，如年齡、郵遞區號、薪金）</b>防重識別攻擊 → <b>Bucketing / Generalization（泛化分箱）</b>＋ <b>k-anonymity</b>！（高頻陷阱！）</li>
+    <li><b>防止內部員工或被入侵嘅 Notebook 將敏感資料外洩到外部專案／公開 Bucket</b> → <b>VPC Service Controls（VPC-SC）</b></li>
+    <li><b>BigQuery 欄位級存取控制與動態遮罩</b>：用 <b>Policy Tags（Data Catalog / Dataplex）</b>控制邊啲角色睇到明文、邊啲角色只睇到遮罩後數值</li>
+  </ol>
+</div>
+
+<h2>1. Vertex AI Feature Store 架構與價值</h2>
+<p>喺大型組織，唔同 ML 團隊經常重複計算相同特徵（例如「用戶過去 30 日消費總額」），而且線下訓練用 BigQuery SQL、線上推論由工程師用 Java/Go 重寫一次，極易出現 <b>Training-Serving Skew</b> 同 <b>高延遲</b>。<b>Vertex AI Feature Store</b> 正係為此而生：</p>
+
+<pre class="plain"><code>  BigQuery Tables / Views (Source of Truth - Offline Store)
+        │
+        ├──[1] Feature Groups &amp; Feature Definitions (Metadata Registry)
+        │        └── Point-in-time joins for reproducible training sets
+        │
+        └──[2] Feature Views ──(scheduled/on-demand sync)──&gt; Online Store
+                                                                ├── Bigtable Online Serving
+                                                                └── Optimized Online Serving
+                                                                    (ultra-low latency + embeddings)
+                                                                          │
+                                                                          ▼
+                                                                 Vertex AI Endpoint (&lt;10ms lookup)</code></pre>
+
+<h3>新版 Feature Store（BigQuery-backed）核心概念</h3>
+<table>
+<tr><th>元件</th><th>作用</th></tr>
+<tr><td><b>Feature Group</b></td><td>將 BigQuery Table / View 註冊為特徵來源，集中管理特徵定義、描述與跨團隊探索（資料保留喺 BigQuery，免額外複製）</td></tr>
+<tr><td><b>Feature Online Store</b></td><td>託管低延遲線上儲存實例，支援兩種模式：<b>Bigtable online serving</b>（可彈性擴展）或 <b>Optimized online serving</b>（專為超低延遲線上推論及向量近似搜尋優化，可配 Private Service Connect）</td></tr>
+<tr><td><b>Feature View</b></td><td>連結 BigQuery 來源表與 Feature Online Store，設定同步排程（例如每日或每小時將最新特徵同步到線上）</td></tr>
+<tr><td><b>Point-in-time Lookups</b></td><td>按每條訓練樣本嘅 <code>timestamp</code> 回溯查詢「該時刻或之前最新嘅特徵值」，防止將未來更新咗嘅特徵漏入過去嘅訓練樣本</td></tr>
+</table>
+
+<div class="box tip"><span class="label">💡 考試點判斷要唔要用 Feature Store？</span><p>如果只有一個小團隊做離線批次預測，唔使特登開 Feature Store（直接喺 BigQuery 算即可，慳錢）。但只要題目提到 <b>「多個團隊共享特徵 / 避免重複造輪子」</b>、<b>「線上推論需要低延遲查預先聚合好嘅歷史特徵」</b>、或 <b>「避免訓練與線上特徵定義唔一致」</b>，就係 Vertex AI Feature Store 嘅標準答案！</p></div>
+
+<h2>2. Sensitive Data Protection（Cloud DLP）與 PII 去識別化</h2>
+<p>醫療、金融、零售資料經常包含 PII（Personally Identifiable Information）。喺送入 ML 訓練或 LLM 之前，必須用 <b>Sensitive Data Protection（原 Cloud DLP）</b>進行掃描（Inspection）、風險分析（Risk Analysis）與去識別化（De-identification）。</p>
+
+<div class="box exam"><span class="label">⭐ 考試重點：去識別化轉換方法對照表（必考！）</span>
+<table>
+<tr><th>方法</th><th>原理與例子</th><th>可逆？</th><th>保留 ML 訊號 / Join？</th><th>適用場景</th></tr>
+<tr><td><b>Redaction（刪除）</b></td><td>直接刪走敏感字元</td><td>否</td><td>否</td><td>完全唔需要該欄位（例如自由文本內嘅姓名）</td></tr>
+<tr><td><b>Character Masking（遮罩）</b></td><td><code>4111-xxxx-xxxx-1234</code></td><td>否</td><td>低</td><td>只需顯示部分字元作客服核對，保留格式</td></tr>
+<tr><td><b>Crypto Hash（單向雜湊）</b></td><td>HMAC-SHA-256 轉成固定雜湊值</td><td>否</td><td>可 Join（同輸入同輸出）</td><td>唔需要還原原始 ID，但想跨表關聯同一用戶</td></tr>
+<tr><td><b>Crypto Tokenization（Deterministic / FPE）</b></td><td>以 KMS 金鑰加密（<code>CRYPTO_DETERMINISTIC_CONFIG</code> 或 Format-Preserving Encryption <code>CRYPTO_REPLACE_FFX_FPE</code>）</td><td><b>可逆</b>（持有金鑰可 re-identify）</td><td><b>可 Join</b> 且 FPE 保留原格式（如 16 位數）</td><td>需要保留用戶 ID 關聯性／格式，並喺授權時還原結果俾業務系統</td></tr>
+<tr><td><b>Bucketing / Generalization（分箱／泛化）</b></td><td>年齡 <code>37</code> → <code>30-39</code>；郵遞區號 <code>94107</code> → <code>941**</code></td><td>否</td><td><b>高（保留統計分佈）</b></td><td><b>準識別碼（Quasi-identifiers）</b>！降低重識別風險同時保留預測力</td></tr>
+<tr><td><b>Date Shifting（日期偏移）</b></td><td>將同一用戶嘅所有日期隨機平移相同天數（如 +14 日）</td><td>可（若用加密 seed）</td><td><b>保留相對時間間隔與星期幾</b></td><td>醫療就診紀錄、交易時間序列，既遮蓋真實日期又保留間隔特徵</td></tr>
+</table>
+</div>
+
+<div class="box warn"><span class="label">⚠️ 經典考題陷阱（Q41）：Quasi-identifiers 唔好用 Tokenization！</span><p>如果題目問：「資料已經移除姓名與身分證，但依然包含 <b>年齡、性別、郵遞區號（Quasi-identifiers）</b>，組合埋一齊仍然可以反推個人身份，應該點降低重識別風險同時保留模型可用性？」<br>
+<b>正解：Bucketing / Generalization（分箱／泛化）</b>，配合 DLP Risk Analysis 檢查 <b>k-anonymity</b>（確保每組準識別碼組合至少對應 \( k \) 個人）或 <b>l-diversity</b>。對準識別碼做 Tokenization 唔會降低唯一性，反而會破壞數值順序訊號！</p></div>
+
+<h2>3. 資料安全、加密與組織級治理</h2>
+<table>
+<tr><th>機制 / 服務</th><th>解決乜嘢安全與治理需求</th></tr>
+<tr><td><b>IAM（Least Privilege）</b></td><td>用預定義角色（如 <code>roles/aiplatform.user</code>、<code>roles/bigquery.dataViewer</code>）與專屬 <b>Service Account</b> 控制 Notebook、Pipeline、Endpoint 權限，切忌用 Project Owner / Default Compute SA</td></tr>
+<tr><td><b>VPC Service Controls（VPC-SC）</b></td><td>喺 GCP 受管服務（Vertex AI、BigQuery、GCS、Artifact Registry）周圍建立<b>服務邊界（Service Perimeter）</b>，徹底阻斷<b>資料外洩（Data Exfiltration）</b>，就算有人偷咗認證都唔可以將資料 copy 去外部 GCP project</td></tr>
+<tr><td><b>CMEK（Customer-Managed Encryption Keys）</b></td><td>用 <b>Cloud KMS</b>（或 Cloud HSM / EKM）自己掌控加密金鑰嘅輪換與撤銷權；Vertex AI Datasets、Models、Endpoints、Workbench、BigQuery 全部原生支援 CMEK</td></tr>
+<tr><td><b>BigQuery Column-level Security &amp; Data Masking</b></td><td>透過 <b>Policy Tags</b> 標記敏感欄位（如 SSN、薪金），對未獲 <code>Fine-Grained Reader</code> 權限嘅資料科學家自動套用動態遮罩（如回傳 Hash / Null / Default value）</td></tr>
+<tr><td><b>Dataplex</b></td><td>統一資料網格（Data Fabric）管理：跨 GCS 與 BigQuery 自動化資料目錄（Catalog）、資料品質規則（Auto Data Quality）、資料血統（Data Lineage）與集中治理政策</td></tr>
+<tr><td><b>Cloud Audit Logs</b></td><td>記錄邊個身份喺幾時存取咗邊張表、執行咗邊個訓練／部署操作，滿足金融／醫療合規稽核（HIPAA、SOC 2、PCI-DSS）</td></tr>
+</table>
+
+<div class="box link"><span class="label">🔗 跨章連結</span><p>關於將 Sensitive Data Protection 結合 <b>Model Armor</b> 保護 LLM 免受 Prompt 洩漏，見 <a href="s14.html">Section 14</a>；關於 Private Service Connect 保護推論端點，見 <a href="s11.html">Section 11</a>。</p></div>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 三個唔同產品團隊都要用「顧客過去 90 天退貨率」同「最近一次購買天數」做即時線上推論，各自維護唔同 SQL 搞到特徵值唔一致。最佳架構係乜？</summary><p>使用 <b>Vertex AI Feature Store</b>：喺 BigQuery 統一維護特徵表並註冊為 Feature Group，建立 Feature View 定期同步至 Feature Online Store，令三個團隊共用單一特徵定義並獲得 &lt;10 ms 線上低延遲查詢。</p></details>
+<details class="q"><summary>Q2. 資料表移除咗姓名同電郵，但保留咗出生日期、郵遞區號同職業。安全團隊指出呢三個欄位組合可以鎖定特定個人（re-identification risk）。想既保留 ML 預測力又滿足隱私要求，應該用咩 DLP 技術？</summary><p>對呢啲 <b>Quasi-identifiers</b> 使用 <b>Generalization / Bucketing</b>（例如將出生日期改為年齡區間、郵遞區號只留頭三位），並用 Cloud DLP 嘅 <b>k-anonymity</b> 風險分析驗證。</p></details>
+<details class="q"><summary>Q3. 銀行想將交易紀錄嘅信用卡號去識別化後交俾外部顧問團隊訓練模型，要求：(1) 保持同原格式相似嘅 16 位數字；(2) 同一張卡跨月紀錄要對應同一個替代值方便做特徵聚合；(3) 銀行內部有權還原真實卡號。應該用邊種 DLP 轉換？</summary><p>使用 <b>Crypto-based Tokenization（Format-Preserving Encryption, FPE / Deterministic Encryption）</b>配合 Cloud KMS 金鑰。只有加密型 Tokenization 同時滿足「保留格式＋確定性可 Join＋持金鑰可還原」。</p></details>
+<details class="q"><summary>Q4. 醫院要分析病人每次覆診間隔天數對再入院率嘅影響，但 HIPAA 合規規定唔可以暴露真實就診日期。應該用邊種去識別化技術？</summary><p><b>Date Shifting（日期偏移）</b>，按病人 ID 綁定一致嘅隨機偏移天數（context-based shift），既隱藏真實日期又完整保留該病人歷次就診嘅相對時間間隔。</p></details>
+<details class="q"><summary>Q5. 保安架構師擔心資料科學家喺 Vertex AI Workbench 內將機密 BigQuery 客戶表匯出到自己私人嘅 GCP 專案 Cloud Storage bucket。應該啟用邊項 GCP 控制？</summary><p><b>VPC Service Controls（VPC-SC）</b>。透過將專案嘅 BigQuery、GCS 同 Vertex AI 納入同一個 Service Perimeter，即使該用戶對私人專案有寫入權限，亦無法將受保護邊界內嘅資料跨邊界外洩。</p></details>
+<details class="q"><summary>Q6. 點解用歷史事件表拼訓練集時，直接做普通 SQL <code>LEFT JOIN</code> 連接最新嘅用戶特徵表會引發嚴重問題？Feature Store 點解決？</summary><p>普通 Join 會將「今日最新」嘅特徵值（包含事件發生之後嘅資訊）配對到「三個月前」嘅歷史標籤上，構成 <b>Time-travel Data Leakage</b>。Vertex AI Feature Store 提供 <b>Point-in-time Lookups</b>，按每筆訓練樣本嘅時間戳只撈取該時刻或之前最新嘅歷史特徵。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li><b>Vertex AI Feature Store</b>：BigQuery-backed（Feature Group → Feature View → Online Store），解決<b>跨團隊特徵共用、低延遲線上查詢、Point-in-time 防洩漏、防 Training-Serving Skew</b></li>
+<li><b>DLP 速配</b>：直接 PII 要可 Join＋可還原 = <b>Crypto Tokenization（FPE / Deterministic）</b>；準識別碼（年齡／郵編）防重識別 = <b>Bucketing / Generalization + k-anonymity</b>；保留時間間隔 = <b>Date Shifting</b></li>
+<li><b>防資料外洩（Exfiltration）</b>：<b>VPC Service Controls</b></li>
+<li><b>自管金鑰合規</b>：<b>CMEK（Cloud KMS）</b></li>
+<li><b>BigQuery 欄位動態遮罩</b>：<b>Policy Tags</b></li>
+</ul></div>
+</main>
+</body>
+</html>

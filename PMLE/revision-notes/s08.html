@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>PMLE · Section 8 · Custom Training, Containers &amp; Accelerators</title></head>
+<body>
+<span class="crumb">3.0 Training › Section 8</span>
+<main>
+<p class="meta">Google Cloud PMLE · Section 8 · Topics 3.2, 3.3 · Vertex AI Custom Training, Prebuilt vs Custom Containers, CPU/GPU/TPU &amp; Spot VMs</p>
+<h1>Vertex AI Custom Training、容器、加速器（CPU/GPU/TPU）與成本優化</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>掌握 <b>Vertex AI Custom Training</b> 嘅兩種打包方式：<b>Pre-built Containers（Python package）</b> vs <b>Custom Containers（Docker in Artifact Registry）</b></li>
+    <li>精準判斷 <b>CPU、GPU（T4/L4/V100/A100/H100）與 Cloud TPU（v4/v5e/v5p）</b>嘅選型與限制（特別係 <b>幾時唔可以用 TPU</b>！）</li>
+    <li>利用 <b>Mixed Precision（<code>bfloat16</code> / <code>float16</code>）</b>、<b>Spot VMs＋Checkpointing</b> 同 <b>Cloud Storage FUSE（<code>/gcs/</code>）</b>壓低訓練時間與成本</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li><b>幾時必用 Custom Container？</b>(a) 使用預建容器冇嘅框架／版本（R、Julia、JAX 新版、C++ 套件）；(b) <b>將大量依賴預先裝入 Docker 映像以加快每次訓練 job 啟動速度</b>（免每次執行 <code>pip install</code>）</li>
+    <li><b>幾時絕對唔好用 Cloud TPU？（高頻必考！Q63 / Q120 / Q323）</b>(a) 主訓練迴圈包含<b>自訂 C++ ops</b>；(b) 模型太細或 batch size 太細；(c) <b>I/O-bound / 網絡頻寬受限</b>（如讀 6 PB 散檔）；(d) 大量動態分支／不定形狀張量（TPU 要靜態 XLA 編譯圖）</li>
+    <li><b>GPU VRAM 容量陷阱（Q63）</b>：V100 得 <b>16 GB</b>（裝唔落 20 GB 模型！）；<b>A100 有 40 GB / 80 GB</b>，而且 Ampere Tensor Cores 原生大幅加速 <b><code>bfloat16</code></b>（比 <code>float32</code> 快數倍且唔易數值溢出）</li>
+    <li><b>用 Spot / Preemptible VMs 節省高達 60–90% 訓練成本</b>：必須配合<b>定期 Checkpointing 到 Cloud Storage</b>（例如 Keras <code>BackupAndRestore</code> callback），被搶佔重啟時由最新 checkpoint 續訓</li>
+    <li><b>Vertex AI Custom Training 自動掛載 GCS</b>：可直接喺訓練碼讀寫 <b><code>/gcs/&lt;bucket&gt;/...</code></b>（Cloud Storage FUSE），唔使改寫本機檔案路徑，但海量細檔案仍建議先打包 TFRecord</li>
+  </ol>
+</div>
+
+<h2>1. Vertex AI Custom Training：Pre-built vs Custom Container</h2>
+<table>
+<tr><th>方式</th><th>運作方式</th><th>優點</th><th>何時揀佢</th></tr>
+<tr><td><b>Pre-built Container ＋ Python Package</b></td><td>用 Google 預建嘅 TF / PyTorch / XGBoost / scikit-learn Docker 映像，只上傳自己嘅 Python source distribution（<code>.tar.gz</code>）或 script</td><td>唔使自己寫 Dockerfile、維護底層 CUDA / cuDNN 驅動</td><td>標準框架與版本、依賴簡單、追求最少維護量</td></tr>
+<tr><td><b>Custom Container</b></td><td>自己建 Docker Image 推上 <b>Artifact Registry</b>，由 Vertex AI 啟動容器執行 <code>ENTRYPOINT</code></td><td>完全控制 OS、系統庫、任意語言／框架（R、Rust、自訂 C++ ops）、<b>預裝全部套件大幅縮短啟動時間（Q370）</b></td><td>非預建框架／版本、需要預裝龐大依賴加快啟動、跟 CI/CD 統一容器標準</td></tr>
+</table>
+
+<div class="box tip"><span class="label">💡 環境變數與資料掛載</span><p>Vertex AI Custom Training 會自動注入關鍵環境變數：<b><code>AIP_MODEL_DIR</code></b>（訓練完將模型存到呢個 GCS 路徑，Vertex AI 會自動註冊入 Model Registry）、<b><code>AIP_CHECKPOINT_DIR</code></b>、<b><code>AIP_TENSORBOARD_LOG_DIR</code></b> 同 <b><code>CLUSTER_SPEC</code></b>（多機分散式配置）。直接透過 <code>/gcs/&lt;bucket&gt;/path</code> 即可用 Cloud Storage FUSE 存取 GCS。</p></div>
+
+<h2>2. 運算加速器選型：CPU vs GPU vs Cloud TPU</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：CPU / GPU / TPU 硬體決策矩陣</span>
+<table>
+<tr><th>加速器</th><th>代表規格</th><th>最擅長工作負載</th><th>唔適合／注意事項</th></tr>
+<tr><td><b>CPU</b></td><td><code>n2-standard</code>、<code>n2-highmem</code>、<code>c2-standard</code></td><td>中小型資料、<b>scikit-learn</b>、小型樹模型、文字／表格前處理、重度自訂 C++ 邏輯</td><td>大型深度學習（慢幾個數量級）</td></tr>
+<tr><td><b>GPU（中階推論／輕訓練）</b></td><td>NVIDIA <b>T4</b>（16 GB）、<b>L4</b>（24 GB）</td><td>低成本推論、中小型模型訓練、LLM 輕量化推論</td><td>超大模型多機訓練吞吐不及 A100/H100</td></tr>
+<tr><td><b>GPU（高階訓練）</b></td><td>NVIDIA <b>V100</b>（16 GB）、<b>A100</b>（40/80 GB）、<b>H100</b>（80 GB）</td><td>大型深度學習（PyTorch / TF / JAX）、<b>含自訂 ops 或動態圖</b>、大模型需大 VRAM（A100/H100）、<b>Ampere/Hopper Tensor Cores 加速 <code>bfloat16</code></b></td><td>留意單卡 VRAM 上限：20 GB 模型裝唔落 16 GB V100！</td></tr>
+<tr><td><b>Cloud TPU</b></td><td><b>TPU v4 / v5e / v5p</b>（Pod slices：v3-32 等）</td><td><b>超大規模矩陣乘法（Transformer / 大 CNN / LLM 預訓練）</b>、超大 Batch Size、長期（數日／數週）連續訓練、原生 <b><code>bfloat16</code></b> 高性價比</td><td><b>四不適用</b>：① 主訓練迴圈有自訂 C++ ops；② 小模型／小 batch；③ I/O-bound 瓶頸；④ 頻繁動態控制流／不固定 tensor shape。使用多核 TPU <b>必須配合 <code>TPUStrategy</code></b>！</td></tr>
+</table>
+</div>
+
+<h2>3. 精度優化（Mixed Precision：FP32 vs FP16 vs BF16）</h2>
+<table>
+<tr><th>精度格式</th><th>指數位 / 尾數位</th><th>動態範圍</th><th>考試重點</th></tr>
+<tr><td><b>FP32（<code>float32</code>）</b></td><td>8 / 23</td><td>大</td><td>預設精度，佔 VRAM 最多、運算最慢</td></tr>
+<tr><td><b>FP16（<code>float16</code>）</b></td><td>5 / 10</td><td><b>細</b>（容易 gradient underflow / overflow）</td><td>V100/T4 支援；通常需要配合 <b>Dynamic Loss Scaling</b> 防 <code>NaN</code></td></tr>
+<tr><td><b>BF16（<code>bfloat16</code>）</b></td><td><b>8 / 7</b></td><td><b>與 FP32 相同！</b></td><td><b>A100 / H100 / Cloud TPU 原生黃金標準（Q183）</b>：記憶體減半、速度飆升數倍，且因為指數範圍同 FP32 一樣，幾乎唔會 overflow／唔使複雜 Loss Scaling！</td></tr>
+</table>
+
+<pre><code>import tensorflow as tf
+
+# Enable bfloat16 mixed precision on A100 / H100 / Cloud TPU
+tf.keras.mixed_precision.set_global_policy("mixed_bfloat16")
+
+# Resilient checkpointing for Spot VMs (automatically resumes after preemption)
+backup_cb = tf.keras.callbacks.BackupAndRestore(
+    backup_dir="/gcs/my-bucket/checkpoints/job-01"
+)
+model.fit(train_ds, epochs=50, callbacks=[backup_cb])</code></pre>
+
+<h2>4. 訓練成本最佳化策略清單</h2>
+<ul>
+  <li><b>Spot VMs / Preemptible VMs（Vertex AI 設 <code>scheduling.strategy = SPOT</code>）</b>：最高慳 <b>60–91%</b> 運算費。<b>鐵律</b>：一定結合 <b>定期 Checkpointing 到 GCS</b>（唔好寫喺 VM 本地臨時磁碟，一被回收就冇晒！）；適合容錯嘅非緊急訓練或超參數搜索。</li>
+  <li><b>用細資料集先做 Smoke Test</b>：喺平價 CPU / 單張 T4 上跑 1 個 epoch 確認 pipeline 冇 bug，先上昂貴嘅多卡 A100 / TPU Pod。</li>
+  <li><b>Early Stopping + 自動釋放資源</b>：Vertex AI CustomJob 跑完會自動銷毀 VM 停止計費；唔好喺長期開住唔關機嘅 Workbench GPU VM 上跑大型正式訓練（用 <b>Vertex AI Training Job</b> 取代！）。</li>
+  <li><b>減少容器啟動耗時</b>：頻繁執行短訓練 job 時，將大型 Python 依賴預裝入 Custom Container 存喺同區 Artifact Registry，避免每次重裝浪費 GPU 計費時間。</li>
+</ul>
+
+<div class="box link"><span class="label">🔗 跨章連結</span><p>揀好單機或多機硬件後，點寫 <code>tf.distribute</code> 分散式策略、調優 <code>tf.data</code> 消除 I/O 樽頸、解 OOM 同跑 Vizier 超參數調優，全部喺下一頁 <a href="s09.html">Section 9</a>。</p></div>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 你有一個 20 GB 嘅 TensorFlow 模型，訓練迴圈內包含自訂 C++ operations，想用最少改動加速訓練。候選硬體有 V100（16 GB）、A100（40 GB）、Cloud TPU v4。應該揀邊個？</summary><p>揀 <b>NVIDIA A100（40 GB）＋ <code>bfloat16</code> 混合精度</b>。自訂 C++ ops 令 Cloud TPU 唔適用；20 GB 模型裝唔落 16 GB 嘅 V100；只有 A100 同時裝得落又兼容自訂 ops，且 Tensor Cores 大幅加速 <code>bfloat16</code>。</p></details>
+<details class="q"><summary>Q2. 團隊想用 A100 GPU 進一步加快訓練速度而唔影響模型收斂品質，同時唔想處理 FP16 常見嘅梯度下溢（underflow）問題，應該開邊種精度策略？</summary><p>開啟 <b><code>mixed_bfloat16</code>（Brain Floating Point 16）</b>。A100 Ampere Tensor Cores 原生高速支援 <code>bfloat16</code>，且其指數範圍同 <code>float32</code> 一樣大，唔易出現 FP16 嘅 underflow/overflow。</p></details>
+<details class="q"><summary>Q3. 團隊每日要跑 20 次 Vertex AI Custom Training jobs，每個 job 實際訓練只需 4 分鐘，但啟動時 <code>pip install</code> 大堆科學套件就花咗 8 分鐘。點樣解決？</summary><p>改用 <b>Custom Container</b>，將全部依賴預先安裝並構建好 Docker Image 放喺同區 <b>Artifact Registry</b>，大幅縮短每次訓練啟動時間並節省 GPU 費用。</p></details>
+<details class="q"><summary>Q4. 為咗將每週模型重訓嘅 GPU 費用減半，架構師決定喺 Vertex AI Custom Training 啟用 Spot VMs。一定要配套加入邊項設計先唔會白做？</summary><p>喺訓練程式加入<b>定期 Checkpointing（如 Keras <code>BackupAndRestore</code>）將權重同訓練狀態寫入 Cloud Storage</b>（而唔係本地磁碟），當 Spot VM 被系統回收並自動重啟時可以無縫由上次進度繼續。</p></details>
+<details class="q"><summary>Q5. 團隊有一個物件偵測模型（含動態 NMS 框數同 300 萬張每張 2 GB 嘅高清影像），現用單張 P100 訓好慢。直接把單卡換成一個 TPU v3-32 Pod slice 會唔會自動變快？</summary><p><b>唔會！</b>原因有三：(1) TPU v3-32 係 16-chip Pod slice，唔寫 <code>TPUStrategy</code> 根本用唔到多核；(2) 總資料量達 6 PB，屬於嚴重 <b>I/O-bound</b>（TPU 忌 I/O 樽頸）；(3) 物件偵測頭含動態框數與非標準 ops（NMS/ROI-align）唔適合 TPU 靜態圖。應改用多 GPU ＋ <code>tf.distribute</code> 分散式策略與優化 I/O。</p></details>
+<details class="q"><summary>Q6. 點解唔建議喺 Vertex AI Workbench 筆記本 VM 上直接跑幾十個鐘嘅正式多卡訓練，而係提交去 Vertex AI Custom Training Job？</summary><p>Workbench VM 係持續運行嘅互動開發環境，容易忘記關機導致昂貴 GPU 閒置計費、難重現、無自動 ML Metadata 追蹤；Vertex AI Custom Training Job 按需啟動、跑完即自動釋放運算資源並原生整合 Experiment / Model Registry。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li><b>Pre-built vs Custom Container</b>：標準框架小依賴 = Pre-built；非預建框架／C++ 套件／<b>加快啟動時間免 runtime <code>pip install</code></b> = Custom Container（Artifact Registry）</li>
+<li><b>硬件口訣</b>：scikit-learn = CPU；大模型＋自訂 ops＋大 VRAM（40/80GB） = <b>A100/H100 + <code>bfloat16</code></b>；超大矩陣運算＋靜態圖＋大 batch＋無自訂 C++ ops = <b>Cloud TPU + <code>TPUStrategy</code></b></li>
+<li><b>省錢鐵律</b>：<b>Spot VMs ＋ 定期 Checkpointing 到 GCS</b>（<code>BackupAndRestore</code>）</li>
+<li><b>環境變數</b>：<code>AIP_MODEL_DIR</code>、<code>AIP_CHECKPOINT_DIR</code>、<code>AIP_TENSORBOARD_LOG_DIR</code>；GCS FUSE 掛載點 <code>/gcs/&lt;bucket&gt;</code></li>
+</ul></div>
+</main>
+</body>
+</html>

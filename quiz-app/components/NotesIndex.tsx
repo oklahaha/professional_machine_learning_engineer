@@ -41,7 +41,7 @@ export default function NotesIndex({ source, children }: { source: NoteSource; c
         <div className="mt-2 max-w-2xl space-y-2 font-sans text-base sm:text-lg leading-relaxed text-paperdim">{children}</div>
       </header>
 
-      <NotesIndexGrid base={source.base} unit={source.unit} groups={groups} />
+      <NotesIndexGrid base={source.base} unit={source.unit} guideBlurb={source.guideBlurb} groups={groups} />
     </main>
   );
 }

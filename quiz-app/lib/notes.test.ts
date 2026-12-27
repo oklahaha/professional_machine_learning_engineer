@@ -29,9 +29,9 @@ test("a formula that spans a tag is not guessed at", () => {
   assert.equal(renderMath(html, fake), html);
 });
 
-// Both banks: the DSAI lectures and the CCNA sections.
+// All three banks: the DSAI lectures, CCNA sections, and PMLE sections.
 test("every formula in the banks typesets without a KaTeX error", () => {
-  const notes: { slug: string; html: string }[] = ["notes.json", "ccna-notes.json"].flatMap((name) =>
+  const notes: { slug: string; html: string }[] = ["notes.json", "ccna-notes.json", "pmle-notes.json"].flatMap((name) =>
     JSON.parse(readFileSync(new URL(`../data/${name}`, import.meta.url), "utf8")),
   );
   let count = 0;

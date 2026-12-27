@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>PMLE · Section 6 · Notebooks, Experiments &amp; Evaluation Metrics</title></head>
+<body>
+<span class="crumb">2.0 Data &amp; Collab › Section 6</span>
+<main>
+<p class="meta">Google Cloud PMLE · Section 6 · Topics 2.2, 2.3 · Colab Enterprise vs Workbench, Experiments, TensorBoard, ML Metadata &amp; Evaluation Metrics</p>
+<h1>協作開發環境、實驗追蹤與評估指標選擇</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>準確區分 <b>Colab Enterprise</b> 與 <b>Vertex AI Workbench Instances</b> 嘅適用情境</li>
+    <li>區分三大追蹤工具：<b>Vertex AI Experiments、Vertex AI TensorBoard 同 Vertex AI ML Metadata</b></li>
+    <li>根據業務成本（FP vs FN、類別不平衡、離群值敏感度）揀啱分類、回歸、排序與 <b>GenAI（AutoSxS / Gen AI Evaluation）</b>評估指標</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li><b>強調團隊協作分享 Notebook ＋ 唔想管理 VM 基礎設施 ＋ 企業 IAM / VPC-SC 安全</b> → 揀 <b>Colab Enterprise</b>；需要單人獨享自訂 VM、裝特殊系統依賴／自訂容器／手動管理開關 → 揀 <b>Vertex AI Workbench Instances</b></li>
+    <li><b>對比唔同實驗／Pipeline 執行嘅超參數與最終指標</b> → <b>Vertex AI Experiments</b>；<b>視覺化每步（Step）時間序列訓練曲線（Loss/Accuracy）與 Profiler</b> → <b>Vertex AI TensorBoard</b>；<b>追蹤 Artifact / Dataset / Model 完整血統（Lineage）</b> → <b>Vertex AI ML Metadata</b></li>
+    <li><b>嚴重類別不平衡（如 0.1% 欺詐、罕見疾病）</b>：<b>唔好用 Accuracy</b>，指標優先 <b>PR-AUC（AuPRC）</b> 或 <b>F1 / Recall</b>（視乎 FN 定 FP 貴）；ROC-AUC 喺極度不平衡時容易過度樂觀！</li>
+    <li><b>回歸指標</b>：要重罰大誤差（離群預測好危險）→ <b>RMSE</b>；資料有雜訊離群值、想穩健對待每個誤差 → <b>MAE</b></li>
+    <li><b>比較兩個 LLM / 兩個 Prompt 嘅生成品質（自動化成對評測）</b> → <b>AutoSxS</b>（Vertex AI Pipelines 元件，LLM-as-a-judge）或 <b>Vertex AI Gen AI Evaluation Service</b></li>
+  </ol>
+</div>
+
+<h2>1. Notebook 協作環境選型（高頻考點！）</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：Colab Enterprise vs Vertex AI Workbench Instances</span>
+<table>
+<tr><th>比較維度</th><th>Colab Enterprise</th><th>Vertex AI Workbench Instances</th></tr>
+<tr><td><b>基礎設施管理</b></td><td><b>全受管無伺服器執行階段（Runtime templates）</b>，免維運 VM</td><td>單用戶受管 <b>Compute Engine VM</b>（可自選 GPU、磁碟、自訂容器）</td></tr>
+<tr><td><b>協作與分享</b></td><td><b>極強</b>（類 Google Docs 風格即時共享連結＋IAM 權限控管）</td><td>偏向單一開發者使用，靠 Git 協作</td></tr>
+<tr><td><b>企業安全</b></td><td>整合 IAM、VPC-SC、CMEK、BigQuery Studio</td><td>支援 Private IP、VPC-SC、CMEK、Idle shutdown（自動閒置關機慳錢）</td></tr>
+<tr><td><b>典型考題關鍵字</b></td><td><i>collaborate across teams, avoid infrastructure management, share notebooks easily, serverless runtime</i></td><td><i>custom container environment, dedicated VM control, root/OS-level packages, idle shutdown</i></td></tr>
+</table>
+</div>
+<div class="box tip"><span class="label">💡 實戰貼士：BigQuery 整合與慳錢</span><p>喺 Workbench / Colab Enterprise 內可以直接用 <code>%%bigquery</code> magic 指令查 BigQuery，再將少量聚合結果拉入 Pandas 畫圖；若只需要長期業務儀表板或大表時間趨勢圖，直接用 <b>Looker Studio</b> 連 BigQuery，唔好開部大 RAM Notebook 載入整張表！Workbench 記得開啟 <b>Idle Shutdown</b> 並設定 <b>Git 版本控制</b>。</p></div>
+
+<h2>2. 實驗追蹤、視覺化與血統管理（三巨頭分清！）</h2>
+<table>
+<tr><th>工具</th><th>儲存／顯示乜嘢</th><th>考試常見情境（Q236 / Q284）</th></tr>
+<tr><td><b>Vertex AI Experiments</b></td><td>結構化記錄每次執行嘅 <b>Parameters（超參數）、Summary Metrics（如最終 F1/RMSE）與 Artifacts</b></td><td>「比較唔同模型版本或多次 Pipeline 執行嘅最終指標，揀出冠軍模型」</td></tr>
+<tr><td><b>Vertex AI TensorBoard</b></td><td><b>時間序列（Time-series）訓練指標</b>（每個 step/epoch 嘅 train/val loss）、權重直方圖、Embedding 投影、<b>TensorFlow Profiler</b></td><td>「即時監察每個 epoch 嘅收斂曲線、診斷過擬合或 GPU/I/O 效能樽頸」；需透過 <code>log_time_series_metrics</code> 配合 backing TensorBoard 實例</td></tr>
+<tr><td><b>Vertex AI ML Metadata</b></td><td>記錄 ML 系統嘅 <b>Artifacts（Dataset、Model）、Executions（訓練步驟）同 Contexts（Experiment/Pipeline Run）</b>構成嘅 DAG 血統圖</td><td>「審計合規追溯：生產線上 v3 模型究竟係由邊份資料集、邊個 Git commit 同邊次 Pipeline 產生？」</td></tr>
+</table>
+
+<pre><code>from google.cloud import aiplatform
+
+aiplatform.init(project="my-proj", location="us-central1", experiment="fraud-exp-v1")
+
+with aiplatform.start_run("xgb-depth6-lr01") as run:
+    aiplatform.log_params({"max_depth": 6, "learning_rate": 0.1})
+    # ... train &amp; evaluate ...
+    aiplatform.log_metrics({"pr_auc": 0.914, "f1": 0.842})
+    aiplatform.log_time_series_metrics({"val_loss": 0.231}, step=10)</code></pre>
+
+<h2>3. 分類評估指標深入解析</h2>
+<p>先記實混淆矩陣四格：<b>TP</b>（真陽性）、<b>FP</b>（偽陽性／誤報）、<b>FN</b>（偽陰性／漏報）、<b>TN</b>（真陰性）：</p>
+<div class="formula">$$ \text{Precision} = \frac{TP}{TP + FP}, \qquad \text{Recall (TPR)} = \frac{TP}{TP + FN}, \qquad F_1 = \frac{2 \cdot \text{Precision} \cdot \text{Recall}}{\text{Precision} + \text{Recall}} $$</div>
+<div class="formula">$$ F_\beta = (1 + \beta^2) \cdot \frac{\text{Precision} \cdot \text{Recall}}{\beta^2 \cdot \text{Precision} + \text{Recall}} $$</div>
+
+<div class="box exam"><span class="label">⭐ 考試重點：業務情境對照揀指標</span>
+<table>
+<tr><th>業務情境</th><th>邊個錯誤代價最高？</th><th>優先指標</th></tr>
+<tr><td><b>癌症篩查、信用卡嚴重欺詐、設備致命故障預警</b></td><td><b>FN（漏報）</b>代價極高</td><td><b>Recall</b>（或 \( F_2 \) 偏重 Recall），同時設定最低 Precision 底線避免警報疲勞</td></tr>
+<tr><td><b>垃圾電郵攔截（防誤殺重要郵件）、兒童內容白名單、自動封號</b></td><td><b>FP（誤報）</b>代價極高</td><td><b>Precision</b>（或 \( F_{0.5} \) 偏重 Precision）</td></tr>
+<tr><td><b>嚴重類別不平衡（正例 &lt;1%–5%）嘅整體排序品質</b></td><td>需平衡 Precision 與 Recall</td><td><b>PR-AUC（AuPRC）</b>（焦點放喺少數正類，唔會受龐大 TN 稀釋）與 <b>F1</b></td></tr>
+<tr><td><b>類別大致平衡、評估所有閾值下嘅區分能力</b></td><td>正負同樣重要</td><td><b>ROC-AUC</b>（TPR vs FPR 曲線下面積；對閾值與尺度不敏感）</td></tr>
+<tr><td><b>需要輸出準確嘅校準機率（如保險定價、廣告點擊率預估 CTR）</b></td><td>機率誤差直接影響出價</td><td><b>Log Loss（Binary Cross-Entropy）</b>＋ Calibration curve</td></tr>
+</table>
+</div>
+
+<div class="box warn"><span class="label">⚠️ 常見陷阱：Precision 單獨指標同 Accuracy 陷阱</span>
+<ul>
+  <li>喺 99% 負例、1% 正例嘅資料上，一個永遠預測「負」嘅廢模型 <b>Accuracy 已經有 99%</b>！</li>
+  <li>淨係追高 <b>Precision</b> 極易作弊（模型只預測最有把握嘅 1 宗為正，Precision 100%，但 Recall 接近 0%），所以監控不平衡模型通常要睇 <b>F1 或 PR-AUC</b>，或一對（Precision + Recall）。</li>
+  <li><b>ROC-AUC 喺極度不平衡時點解會誤導？</b>因為 \( \text{FPR} = \frac{FP}{FP + TN} \)，當 TN 有 100 萬個時，就算誤報（FP）暴增 1,000 宗，FPR 都只係升 0.001，ROC 曲線睇落仲係好靚，但 Precision 已經崩潰！此時必看 <b>PR-AUC</b>。</li>
+</ul>
+</div>
+
+<h2>4. 回歸、排序與 GenAI 評估指標</h2>
+<table>
+<tr><th>任務</th><th>指標</th><th>公式／特性與選用時機</th></tr>
+<tr><td><b>回歸</b></td><td><b>RMSE</b></td><td>\( \sqrt{\frac{1}{n}\sum (y_i - \hat{y}_i)^2} \)：誤差先平方，對<b>大離群誤差懲罰極重</b>；單位同原目標一致</td></tr>
+<tr><td><b>回歸</b></td><td><b>MAE</b></td><td>\( \frac{1}{n}\sum |y_i - \hat{y}_i| \)：所有誤差線性計權，對<b>離群值穩健（robust）</b></td></tr>
+<tr><td><b>回歸</b></td><td><b>Huber Loss</b></td><td>細誤差像 MSE（平滑可微）、大誤差像 MAE（防離群值拉偏）</td></tr>
+<tr><td><b>回歸</b></td><td><b>MAPE / WAPE</b></td><td>相對百分比誤差（注意真實值 \( y_i = 0 \) 時 MAPE 會除以零爆掉，此時改用 WAPE / sMAPE）</td></tr>
+<tr><td><b>排序／推薦</b></td><td><b>NDCG@K / MAP@K / Recall@K</b></td><td><b>NDCG@K</b> 同時考慮相關度等級同<b>排名先後位置</b>（排第 1 比排第 10 重要得多）</td></tr>
+<tr><td><b>GenAI 傳統</b></td><td><b>BLEU / ROUGE</b></td><td>BLEU（精確度導向，機器翻譯）；ROUGE（召回率導向，摘要）。<b>缺點</b>：只計字面 n-gram 重疊，唔識同義改寫與事實幻覺</td></tr>
+<tr><td><b>GenAI 現代（必考！）</b></td><td><b>AutoSxS / Gen AI Evaluation Service</b></td><td><b>LLM-as-a-judge（自動評審）</b>：<b>AutoSxS</b> 係內建於 Vertex AI Pipelines 嘅成對比較（Pairwise side-by-side）元件，直接讀 GCS JSONL 預先生成嘅兩個模型答案並產出勝負評斷；<b>Gen AI Evaluation Service</b> 支援自訂 Rubric（Groundedness、Coherence、Fluency、Safety、Tool-use accuracy）做 Pointwise 與 Pairwise 評估！</td></tr>
+</table>
+
+<div class="box link"><span class="label">🔗 跨章連結</span><p>關於點樣喺 Pipeline 內用 <b>TFMA</b> 做分群切片評估（Sliced Evaluation）確保每個客群都過關，見 <a href="s12.html">Section 12</a>；關於公平性指標（Equal Opportunity / Demographic Parity），見 <a href="s14.html">Section 14</a>。</p></div>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 資料科學團隊有 15 人，想一齊喺雲端輕鬆分享同共同編輯探索性 Notebook、安全連去 BigQuery、唔想有人花時間管理底層 VM 同軟件更新。應該揀 Colab Enterprise 定 Workbench Instances？</summary><p>揀 <b>Colab Enterprise</b>。佢提供受管無伺服器 Runtime、即時連結分享與企業級 IAM/VPC-SC 整合，最切合「協作＋免管基建」需求。</p></details>
+<details class="q"><summary>Q2. 團隊要記錄三個項目：(a) 前處理後嘅訓練資料集位置、(b) 每次訓練迴圈每個 epoch 嘅 validation loss 曲線、(c) 對比唔同 Pipeline 執行嘅最終 F1 分數。各應該用邊個工具／方法？</summary><p>(a) 用 <b>Vertex AI ML Metadata / Artifact</b>（如 <code>assign_input_artifact</code>）記錄資料集血統；(b) 用 <b>Vertex AI TensorBoard</b>（<code>log_time_series_metrics</code>）記錄時間序列 loss；(c) 用 <b>Vertex AI Experiments</b> 比較各次執行嘅超參數同最終指標。</p></details>
+<details class="q"><summary>Q3. 信用卡即時盜刷偵測（盜刷佔 0.05%），團隊想衡量模型整體排序效能並比較兩個候選模型，應該用 Accuracy、ROC-AUC 定 PR-AUC？</summary><p>揀 <b>PR-AUC（AuPRC）</b>。喺 0.05% 極度不平衡下，大量 TN 會令 Accuracy 與 ROC-AUC 顯得虛高，PR-AUC 先能準確反映少數正類嘅精確率與召回率權衡。</p></details>
+<details class="q"><summary>Q4. 預測電商外賣送達時間（分鐘），歷史資料入面間中有因為餐廳漏單造成嘅極端 3 小時離群值。團隊希望評估指標唔會俾少數極端離群值過度主導，應該用 RMSE 定 MAE？</summary><p>揀 <b>MAE（Mean Absolute Error）</b>。RMSE 會將大誤差平方，令少數極端離群值主導整體損失與評估分數；MAE 對離群值穩健得多。</p></details>
+<details class="q"><summary>Q5. 你已經用兩個唔同嘅 Prompt 對 1,000 條客服查詢預先生成咗回覆並存成 JSONL 喺 GCS，想喺 Vertex AI Pipelines 內自動化比較邊個 Prompt 嘅回覆更好並產出統計報告，應該用邊個內建工具？</summary><p>使用 <b>AutoSxS（Automatic Side-by-Side）</b>Vertex AI Pipelines 元件（或 Vertex AI Gen AI Evaluation Service Pairwise）。佢直接讀取 GCS JSONL 預生成結果，透過 LLM autorater 產出逐題評判同整體勝率，比 ROUGE/BLEU 更貼近人類判斷。</p></details>
+<details class="q"><summary>Q6. 一間串流影音公司設計首頁推薦清單（顯示前 10 部戲），希望排喺第 1–3 位嘅命中率權重明顯高過第 8–10 位，應該用邊個評估指標？</summary><p><b>NDCG@10（Normalized Discounted Cumulative Gain at 10）</b>。佢透過對數折扣（\( 1/\log_2(i+1) \)）俾排喺最前面嘅相關推薦更高權重。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li><b>Notebook</b>：協作＋免管 VM = <b>Colab Enterprise</b>；自訂單人 VM＋自訂容器＋Idle Shutdown = <b>Vertex AI Workbench</b></li>
+<li><b>追蹤三巨頭</b>：對比超參數／最終指標 = <b>Experiments</b>；每步時間序列曲線／Profiler = <b>TensorBoard</b>；Artifact 血統合規追溯 = <b>ML Metadata</b></li>
+<li><b>分類指標</b>：漏報貴 = <b>Recall</b>；誤報貴 = <b>Precision</b>；極度不平衡 = <b>PR-AUC / F1</b>（忌 Accuracy）；要校準機率 = <b>Log Loss</b></li>
+<li><b>回歸指標</b>：重罰大錯 = <b>RMSE</b>；抗離群值 = <b>MAE</b>；折衷 = <b>Huber</b></li>
+<li><b>排序與 GenAI</b>：推薦排名 = <b>NDCG@K</b>；LLM 成對自動評測 = <b>AutoSxS / Gen AI Evaluation Service</b></li>
+</ul></div>
+</main>
+</body>
+</html>

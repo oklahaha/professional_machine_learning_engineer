@@ -10,12 +10,12 @@ import StyleToggle from "./StyleToggle";
 import QuestionCard from "./QuestionCard";
 import { parsePractice, type Answers, type Persisted } from "@/lib/practice-store";
 
-/** One exam bank. CCNA also has other study modes and locally extracted exhibits. */
+/** One exam bank. PMLE and CCNA also have other study modes; CCNA has locally extracted exhibits. */
 export type Bank = {
   questions: Question[];
   domains: Domain[];
   storageKey: string;
-  source?: "ccna";
+  source?: "pmle" | "ccna";
   unavailable?: Set<number>;
   name: string; // short code in the title: "PMLE"
   subtitle: string; // the exam's full name
@@ -359,7 +359,7 @@ export default function PracticeApp({ bank }: { bank: Bank }) {
         </div>
         <div className="col-span-2 min-w-0 sm:col-span-1 sm:col-start-1 sm:row-start-2">
           <div className="mt-1.5 flex items-center gap-2.5">
-            <span aria-hidden className="neon-glyph text-lg">{bank.source ? "❖" : "◇"}</span>
+            <span aria-hidden className="neon-glyph text-lg">{bank.source === "ccna" ? "❖" : "◇"}</span>
             <h1 className="neon-title text-balance font-display text-2xl font-semibold tracking-tight sm:text-3xl">
               <span translate="no">{bank.name}</span> {bank.source ? "Quiz" : "Eval Console"}
             </h1>
@@ -390,6 +390,7 @@ export default function PracticeApp({ bank }: { bank: Bank }) {
             <QuestionCard
               question={view.question}
               domain={DOMAINS.find((d) => d.id === q.domain)}
+              notesHref={bank.source === "pmle" ? `/pmle/notes?filter=${q.domain}.0` : undefined}
               index={pos + 1}
               total={order.length}
               selected={selectedDisplay}

@@ -15,6 +15,7 @@
     "mcq": "node scripts/build-mcq.mjs",
     "notes": "node scripts/build-notes.mjs",
     "notes:ccna": "node scripts/build-notes.mjs ccna",
+    "notes:pmle": "node scripts/build-notes.mjs pmle",
     "test": "node --test --disable-warning=ExperimentalWarning lib/*.test.ts",
     "dev": "next dev",
     "build": "next build",

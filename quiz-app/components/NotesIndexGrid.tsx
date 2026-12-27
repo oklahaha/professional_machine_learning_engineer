@@ -26,10 +26,12 @@ const topicBadge = (meta: string) => meta.match(/Topics?\s+[\d., ]+/)?.[0]?.trim
 export default function NotesIndexGrid({
   base,
   unit,
+  guideBlurb,
   groups,
 }: {
   base: string;
   unit: string;
+  guideBlurb?: string;
   groups: NoteIndexGroup[];
 }) {
   const [query, setQuery] = useState("");
@@ -141,7 +143,7 @@ export default function NotesIndexGrid({
                       {g.title}
                     </h2>
                     <p className="hud-label mt-1">
-                      Find the revision page for each of the 29 exam objectives.
+                      {guideBlurb ?? "Start with the exam guide to map each objective to its revision page."}
                     </p>
                   </div>
                   <span className="btn-cyber btn-neon shrink-0 px-4 py-2 text-sm">

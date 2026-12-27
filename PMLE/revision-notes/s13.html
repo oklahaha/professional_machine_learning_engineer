@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>PMLE · Section 13 · MLOps Maturity, CI/CD/CT &amp; Automated Retraining</title></head>
+<body>
+<span class="crumb">5.0 Pipelines › Section 13</span>
+<main>
+<p class="meta">Google Cloud PMLE · Section 13 · Topic 5.2 · MLOps Maturity Levels 0/1/2, Cloud Build, Artifact Registry, Retraining Triggers &amp; Lineage</p>
+<h1>MLOps 成熟度、CI/CD/CT 自動化與持續重訓架構</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>掌握 Google Cloud 定義嘅 <b>MLOps 成熟度三級制（Level 0 / Level 1 / Level 2）</b>與演進重點</li>
+    <li>設計完整嘅 <b>CI/CD/CT（Continuous Integration / Delivery / Training）</b>GCP 參考架構（Git → Cloud Build → Artifact Registry → Vertex AI Pipelines）</li>
+    <li>為唔同業務節奏揀啱<b>自動重訓觸發機制</b>：定時排程、新資料到達事件、以及 Model Monitoring 漂移警報</li>
+    <li>運用 <b>Artifact Registry</b> 同 <b>Vertex AI ML Metadata</b> 實現端到端可重現性（Reproducibility）與合規稽核</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li><b>MLOps Level 1 = 持續訓練（CT）</b>：自動化流水線自動重訓並部署<b>新模型</b>；<b>MLOps Level 2 = CI/CD + CT</b>：自動測試、建置並部署<b>流水線程式碼本身</b>（先 CI 跑單元測試＋建容器，再 CD 部署流水線模板，再 CT 訓練模型）</li>
+    <li><b>Cloud Build</b> 係 GCP 原生無伺服器 CI/CD 引擎：自動跑 <code>pytest</code>、建 Docker Image、編譯 KFP YAML 並推送至 <b>Artifact Registry</b>（支援 Docker、Python 套件同 <b>KFP Pipeline Templates</b>！）</li>
+    <li><b>三種自動重訓觸發器</b>：定時＝<b>Cloud Scheduler</b>；新檔案落地 GCS／表更新＝<b>Eventarc / GCS Notification → Pub/Sub → Cloud Run / Functions</b>；線上資料漂移＝<b>Model Monitoring Alert → Cloud Monitoring → Pub/Sub → Cloud Functions → Vertex AI Pipelines</b></li>
+    <li><b>版本鎖定（Reproducibility）四要素</b>：Git Code Commit SHA ＋ 不可變 Container Digest（Artifact Registry）＋ 固定資料快照／BigQuery Time Travel ＋ Vertex AI ML Metadata 血統紀錄</li>
+    <li><b>唔好為咗每次細微資料更新就亂觸發昂貴重訓</b>：加入 <b>資料品質驗證（TFDV）</b>、<b>模型評估關卡（Blessing Gate）</b>與 <b>冷卻期／最小新樣本門檻</b>防止浪費 GPU 與無限重訓循環！</li>
+  </ol>
+</div>
+
+<h2>1. Google Cloud MLOps 成熟度三級模型</h2>
+<table>
+<tr><th>級別</th><th>名稱</th><th>特徵與痛點</th><th>發佈對象</th></tr>
+<tr><td><b>Level 0</b></td><td>Manual Process（全人手）</td><td>Notebook 開發 → 數據科學家手動匯出模型檔交俾工程師部署；無 CI/CD、無自動重訓、無主動監控，極易發生 Training-Serving Skew</td><td>人手交接單一模型檔</td></tr>
+<tr><td><b>Level 1</b></td><td><b>ML Pipeline Automation（CT）</b></td><td>實驗腳本模組化成自動化 ML Pipeline（Vertex AI Pipelines），包含資料驗證、訓練、模型驗證、自動部署與 Model Monitoring 觸發重訓</td><td>自動持續發佈<b>新模型（Trained Models）</b></td></tr>
+<tr><td><b>Level 2</b></td><td><b>CI/CD Pipeline Automation（CI/CD/CT）</b></td><td>加入完整軟體工程 CI/CD（Cloud Build）：改動特徵或模型程式碼 Push 上 Git → 自動跑 Unit Test / Integration Test → 建容器推 Artifact Registry → 部署新 Pipeline 定義 → 觸發 CT 訓練與 Canary 上線</td><td>自動持續發佈<b>新流水線（Pipelines）與新模型</b></td></tr>
+</table>
+
+<h2>2. 企業級 CI/CD/CT 參考架構（必背流程圖！）</h2>
+<pre class="plain"><code>  [1. CI: Code Change]
+  Git Push / PR ──&gt; Cloud Build
+                     ├── Run unit tests (pytest) &amp; linting
+                     ├── Build Docker images ──&gt; Artifact Registry (Docker)
+                     └── Compile KFP YAML    ──&gt; Artifact Registry (KFP repo)
+                                                        │
+  [2. CD: Pipeline Deploy &amp; Smoke Test]                 ▼
+                     └── Run integration test on sample data in Staging
+
+  [3. CT: Automated Retraining Triggers]
+  ┌─ Cloud Scheduler (cron: weekly/monthly) ──────────────┐
+  ├─ Eventarc / GCS Notification (new training data) ─────┼──&gt; Pub/Sub / Cloud Run
+  └─ Model Monitoring Drift Alert (Cloud Monitoring) ─────┘          │
+                                                                     ▼
+                                                           Vertex AI Pipelines
+                                                           (Validate -&gt; Train -&gt;
+                                                            Bless -&gt; Canary Deploy)</code></pre>
+
+<div class="box exam"><span class="label">⭐ 考試重點：Artifact Registry 嘅三重角色</span>
+<p>喺現代 GCP MLOps（Container Registry 已退役），<b>Artifact Registry</b> 唔止放 Docker 映像，仲原生支援：</p>
+<ul>
+  <li><b>Docker Repositories</b>：自訂訓練與推論容器（建議用 immutable digest <code>@sha256:...</code> 鎖版本，唔好用可變 <code>:latest</code> tag！）＋ 內建漏洞掃描（Vulnerability Scanning）</li>
+  <li><b>KFP Repositories</b>：直接以版本號儲存已編譯嘅 Kubeflow Pipelines YAML 模板，透過 <code>https://&lt;region&gt;-kfp.pkg.dev/...</code> 調用</li>
+  <li><b>Python Repositories</b>：存放公司內部共用特徵工程或模型工具套件</li>
+</ul>
+</div>
+
+<h2>3. 三大自動重訓策略（Retraining Policies）比較</h2>
+<table>
+<tr><th>觸發策略</th><th>GCP 實作元件</th><th>適用場景</th><th>注意事項</th></tr>
+<tr><td><b>排程觸發（Schedule-based）</b></td><td><b>Vertex AI Pipeline Schedules</b> 或 <b>Cloud Scheduler</b> → Cloud Run / Functions</td><td>資料穩定累積、有固定業務週期（例如每週一重訓零售銷量模型）</td><td>最簡單可控；但若期間發生突發漂移會反應太慢，若資料無變化又會浪費運算費</td></tr>
+<tr><td><b>事件觸發（Data-arrival / Event-driven）</b></td><td><b>GCS Object Finalize / BigQuery Audit Log</b> → <b>Eventarc</b>（或 Pub/Sub）→ Cloud Run / Workflows → Vertex AI Pipelines</td><td>外部供應商不定時傳送新一季完整標註資料集，一到即要重訓</td><td>避免每上傳一個細檔案就觸發一次（用 manifest / <code>_SUCCESS</code> 標記檔觸發）</td></tr>
+<tr><td><b>效能／漂移觸發（Drift / Performance-driven）</b></td><td><b>Vertex AI Model Monitoring</b> → <b>Cloud Monitoring Alerting Policy</b> → <b>Pub/Sub Notification Channel</b> → Cloud Functions / Run → Vertex AI Pipelines</td><td>線上分佈突然改變（Feature Drift / Skew）或真實標籤回饋顯示精度跌破門檻</td><td><b>必設冷卻時間（Cooldown）與人工／TFMA 驗證關卡</b>，防止短暫異常流量引起連續重訓或用受污染資料越訓越差</td></tr>
+</table>
+
+<div class="box tip"><span class="label">💡 CI/CD 工具選擇：GitHub Actions vs Cloud Build（Q274）</span><p>如果公司已經全面使用 GitHub Actions（或 GitLab CI / Jenkins），可以透過 <b>Workload Identity Federation（免靜態 JSON 金鑰！）</b>從 GitHub Actions 安全認證 GCP，直接觸發 <b>Cloud Build</b> 建容器同推去 Artifact Registry，或者直接提交 Vertex AI Pipeline。考試時記住：<b>Workload Identity Federation</b> 永遠勝過下載長期 Service Account JSON Key！</p></div>
+
+<h2>4. 測試金字塔與稽核可重現性</h2>
+<ul>
+  <li><b>Unit Tests（CI 階段）</b>：測特徵轉換函數邊界值、輸入 schema 解析、Tensor shape 正確性、loss 計算唔出 <code>NaN</code>（快、純 CPU、秒級完成）。</li>
+  <li><b>Integration / Smoke Tests（Staging CD 階段）</b>：用極少量合成或抽樣資料（例如 100 筆、跑 1 個 step）端到端跑一次成條 Pipeline，確保元件銜接、IAM 權限、模型儲存同載入都冇錯。</li>
+  <li><b>Data &amp; Model Validation Tests（CT 階段）</b>：用 TFDV 驗新資料異常、用 TFMA 驗證新模型喺所有子群體勝過現任 Champion（Blessing）。</li>
+  <li><b>端到端可重現性（Reproducibility &amp; Audit）</b>：如果金融監管機構要求追查「6 個月前 v4 模型點解作出某個預測」，需要透過 <b>Vertex AI ML Metadata</b> 串起：確切嘅訓練資料快照（BigQuery snapshot / GCS object generation）＋ Git commit SHA ＋ 容器 SHA256 digest ＋ 超參數 ＋ 評估報告！</li>
+</ul>
+
+<div class="box link"><span class="label">🔗 跨章連結</span><p>自動重訓最重要嘅觸發來源——<b>Vertex AI Model Monitoring（Skew / Drift）</b>同線上風險管控，就喺下一章 <a href="s14.html">Section 14</a> 同 <a href="s15.html">Section 15</a>！</p></div>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 一間公司已經有 Vertex AI Pipelines 每週自動重訓並部署模型，但每次資料科學家修改特徵工程 Python 程式碼都要人手 build Docker image、人手跑測試同人手上傳新 YAML。而家屬於 MLOps 第幾級？要升去下一級要加乜？</summary><p>而家屬於 <b>MLOps Level 1（已有 CT）</b>。要升去 <b>Level 2（CI/CD/CT）</b>，需要引入 <b>Cloud Build</b> 連接 Git，喺 PR / Push 時自動執行單元測試、構建並推送容器同 KFP YAML 到 <b>Artifact Registry</b>，再於 Staging 跑整合測試後自動發佈新 Pipeline。</p></details>
+<details class="q"><summary>Q2. 團隊想喺 Vertex AI Model Monitoring 偵測到線上 Feature Drift 超標時，完全自動觸發 Vertex AI Pipelines 重訓模型。標準嘅無伺服器事件鏈係點接駁？</summary><p><b>Vertex AI Model Monitoring → Cloud Monitoring Alerting Policy → Pub/Sub Notification Channel → Cloud Run / Cloud Functions → 提交 Vertex AI Pipeline Run</b>（並喺 Pipeline 內加 TFDV + TFMA Blessing Gate）。</p></details>
+<details class="q"><summary>Q3. 外部 CI 工具（GitHub Actions）需要向 Artifact Registry 推送映像並提交 Vertex AI Pipeline，安全團隊禁止建立同存放長期 Service Account JSON 密鑰檔。應該點樣認證？</summary><p>使用 <b>Workload Identity Federation（WIF）</b>，透過 OIDC 短期權杖交換認證 GCP Service Account，徹底消除靜態 JSON 金鑰外洩風險。</p></details>
+<details class="q"><summary>Q4. 團隊每次重訓容器都寫 <code>us-central1-docker.pkg.dev/proj/repo/trainer:latest</code>，兩個月後監管審計要求完全重現當時嘅模型卻發現結果唔一樣。邊度出錯？</summary><p>使用可變標籤 <b><code>:latest</code></b> 會被後續 build 覆寫！應該使用不可變嘅 <b>Image Digest（<code>@sha256:...</code>）或綁定 Git Commit SHA 嘅版本標籤</b>，配合固定資料快照同 <b>Vertex AI ML Metadata</b> 紀錄。</p></details>
+<details class="q"><summary>Q5. 每晚 100 個供應商會陸續將 CSV 檔上傳到同一個 GCS bucket，團隊喺該 bucket 上設咗 Eventarc 監聽 <code>object.finalized</code> 即刻觸發模型重訓，結果一晚重複重訓咗 100 次燒晒預算。點樣修正？</summary><p>改為喺全部檔案上傳完成後才寫入一個單一觸發檔（例如 <code>_SUCCESS</code> manifest）由 Eventarc 過濾觸發，或者改用 <b>Cloud Scheduler / Vertex AI Pipeline Schedule</b> 於每日所有資料到達後嘅固定時間統一觸發一次。</p></details>
+<details class="q"><summary>Q6. 團隊想用最少成本喺 PR 合併前自動檢查新改動嘅 KFP Pipeline 會唔會因為 IAM 權限不足或欄位名拼錯而炒車，應該點設計 CI/CD 測試？</summary><p>喺 Cloud Build 分兩層：(1) <b>Unit Tests</b> 驗證個別 Python 函數與編譯 KFP YAML 成功；(2) 於 Staging 環境用<b>極小抽樣資料（例如幾十筆、1 個 epoch）執行一次端到端 Smoke / Integration Test</b>，快速且平價地驗證整體管線接駁與權限。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li><b>MLOps 三級</b>：Level 0＝全人手；Level 1＝<b>CT</b>（自動訓新模型）；Level 2＝<b>CI/CD + CT</b>（自動測、建、發佈新流水線碼＋自動訓模型）</li>
+<li><b>GCP 原生 CI/CD</b>：Git → <b>Cloud Build</b>（pytest＋build Docker＋compile KFP）→ <b>Artifact Registry</b>（Docker + KFP YAML + Python，用不可變 <code>@sha256</code> digest！）</li>
+<li><b>無金鑰跨雲認證</b>：<b>Workload Identity Federation（WIF）</b>（忌 SA JSON Key）</li>
+<li><b>三大重訓觸發</b>：定時 = <b>Cloud Scheduler / Pipeline Schedule</b>；新資料 = <b>Eventarc / GCS → Pub/Sub → Cloud Run/Functions</b>；漂移 = <b>Model Monitoring → Cloud Monitoring → Pub/Sub → Cloud Functions → Pipeline</b></li>
+<li><b>稽核追溯</b>：<b>Vertex AI ML Metadata</b>＋固定資料快照＋Git SHA＋Container Digest</li>
+</ul></div>
+</main>
+</body>
+</html>

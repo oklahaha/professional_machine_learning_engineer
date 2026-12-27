@@ -2,6 +2,7 @@ import aifRaw from "@/data/aif-questions.json";
 import ccnaRaw from "@/data/ccna-cards.json";
 import cardsRaw from "@/data/cards.json";
 import mcqRaw from "@/data/dsai-questions.json";
+import pmleNotesRaw from "@/data/pmle-notes.json";
 import pmleRaw from "@/data/questions.json";
 import HomeProgress from "@/components/HomeProgress";
 import StyleToggle from "@/components/StyleToggle";
@@ -11,6 +12,7 @@ import { questionCount as ccnaQuestions } from "@/lib/ccna-quiz";
 // A server component: the bank sizes are read at build time, and none of the banks is
 // shipped to the browser from this page — each source loads its own data on its own route.
 const pmleCount = pmleRaw.length;
+const pmleNoteCount = pmleNotesRaw.length;
 const aifCount = aifRaw.length;
 const cardCount = cardsRaw.length;
 const mcqCount = mcqRaw.length;
@@ -34,12 +36,13 @@ export default function Home() {
           glyph="◇"
           title="Professional ML Engineer"
           subtitle="Google Cloud · PMLE"
-          blurb="Practise multiple choice and track your score by exam section."
+          blurb="Practise multiple choice and study revision notes by exam section."
           stats={[
             { label: "questions", value: pmleCount },
+            { label: "notes", value: pmleNoteCount },
             { label: "exam sections", value: 6 },
           ]}
-          action="Open quiz"
+          action="Study PMLE"
           badge={<HomeProgress storageKey="pmle-practice-v3" mode="quiz" />}
         />
         <Tile

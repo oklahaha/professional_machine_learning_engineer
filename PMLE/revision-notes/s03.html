@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>PMLE · Section 3 · Generative AI, Model Garden, RAG &amp; Fine-Tuning</title></head>
+<body>
+<span class="crumb">1.0 Low-code AI › Section 3</span>
+<main>
+<p class="meta">Google Cloud PMLE · Section 3 · Topics 1.2, 1.3 · Model Garden, Gemini, RAG, Vector Search, SFT, LoRA, RLHF &amp; Agent Builder</p>
+<h1>Generative AI、Model Garden、RAG 與微調策略</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>分清 <b>Model Garden</b> 內 First-party（Gemini）、Third-party 同 Open-weights（Llama/Gemma/Mistral）嘅託管與部署限制</li>
+    <li>掌握 LLM 客製化階梯：<b>Prompt Engineering → Grounding / RAG → Supervised Fine-Tuning（SFT / LoRA）→ RLHF / Distillation</b></li>
+    <li>區分 <b>Vertex AI Search（受管 RAG）</b> 與 <b>Vertex AI Vector Search（原始向量資料庫 / ScaNN）</b>嘅選型時機</li>
+    <li>掌握解碼參數（Temperature、Top-P、Top-K）、Context Caching、Batch GenAI 同 Function Calling / Agent Builder</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li><b>Gemini 係全受管 API 模型，唔可以自託管喺自訂 VM 或 GKE</b>！題目要求「自訂 VM / 完整基礎設施控制 / 私有託管權重」→ 必揀 <b>Model Garden 開源權重模型（Llama / Gemma / Mistral）</b>部署喺 GKE 或 Vertex AI Endpoint</li>
+    <li><b>需要最新／私有企業事實知識、減少幻覺（Hallucination）、可追溯出處</b> → 揀 <b>RAG / Grounding</b>，<b>唔好靠 Fine-tuning 塞新事實</b>！</li>
+    <li><b>已經收集咗幾千條 Q&amp;A / 範例，想改變輸出格式、語氣、簡潔度並減少維護龐大 prompt</b> → 揀 <b>Supervised Fine-Tuning（SFT / Adapter / LoRA）</b></li>
+    <li><b>Vertex AI Search</b>（開箱即用受管 RAG，內置分塊、索引、權限、引用） vs <b>Vertex AI Vector Search</b>（極致客製化、高吞吐超低延遲 ScaNN 近似最近鄰搜尋，需自己寫 embedding＋分塊 pipeline）</li>
+    <li><b>降低重複長文件 Prompt 嘅延遲與成本</b> → 用 <b>Context Caching</b>；非即時大量文字生成任務 → 用 <b>Batch Prediction for Gemini</b>（約半價且無 QPM 壓力）</li>
+  </ol>
+</div>
+
+<h2>1. Model Garden 與基礎模型選型</h2>
+<p><b>Vertex AI Model Garden</b> 係 Google Cloud 嘅統一模型目錄，提供超過 150+ 模型，分為三類：</p>
+<table>
+<tr><th>類別</th><th>代表模型</th><th>託管方式</th><th>適合場景</th></tr>
+<tr><td><b>First-party（Google 受管）</b></td><td>Gemini Pro（複雜推理／長脈絡）、Gemini Flash（低延遲低成本高吞吐）、Imagen（圖片）、Veo（影片）、Text / Multimodal Embeddings</td><td>受管 API（MaaS），按 token / 字元計費（支援 Provisioned Throughput 保障吞吐）</td><td>快速開發、多模態輸入（文字＋圖＋音＋影＋PDF）、百萬 token context window</td></tr>
+<tr><td><b>Third-party（合作夥伴受管）</b></td><td>Anthropic Claude、Mistral Large</td><td>Vertex AI MaaS API（資料留喺 GCP 區域、享有企業隱私承諾）</td><td>特定供應商能力偏好、合規統一帳單與 IAM</td></tr>
+<tr><td><b>Open-weights（開源權重）</b></td><td>Gemma、Llama、Mistral、Qwen、Stable Diffusion</td><td><b>可自部署</b>至 Vertex AI Endpoint 或 <b>GKE（配 vLLM / TGI / JetStream）</b></td><td>需要<b>完全控制基礎設施</b>、自訂 VM、特殊量化、全權重微調、資料極度敏感需自管運算節點</td></tr>
+</table>
+
+<div class="box warn"><span class="label">⚠️ 經典考題陷阱（Q373）</span><p>如果題目要求「將模型託管喺自訂 VM 或者要求對運算基礎設施有完全控制權」，即使選項寫住 Gemini Flash 速度好快都<b>必須排除</b>——因為 Gemini 係受管 API-only 模型，無法下載權重自託管。必須揀 Model Garden 嘅開源模型（例如 Llama / Gemma）部署喺 Vertex AI / GKE。</p></div>
+
+<h2>2. LLM 客製化階梯：Prompting vs RAG vs Fine-Tuning</h2>
+<pre class="plain"><code>Start Here (Lowest Cost &amp; Effort)
+  1. Prompt Engineering (Zero-shot / Few-shot / System Instructions / JSON Schema)
+        │  Still lacks private or fresh facts?
+        ▼
+  2. Grounding &amp; RAG (Vertex AI Search / Vector Search / Google Search Grounding)
+        │  Still wrong tone, format, domain style, or prompt too huge (1000s examples)?
+        ▼
+  3. Parameter-Efficient Fine-Tuning (SFT with LoRA / Adapter Tuning)
+        │  Need human preference alignment (helpfulness / safety / ranking)?
+        ▼
+  4. RLHF / Preference Tuning &amp; Model Distillation (Big teacher -&gt; Small fast student)</code></pre>
+
+<table>
+<tr><th>技術</th><th>核心原理</th><th>幾時用？</th><th>幾時<b>唔應該</b>用？</th></tr>
+<tr><td><b>Prompt Engineering</b></td><td>零樣本（Zero-shot）、少樣本（Few-shot）、Chain-of-Thought（CoT）、System Instruction、Controlled Generation（強制 JSON Schema）</td><td>永遠係第一步！任務定義清晰、少數範例就能教會模型</td><td>需要動態檢索幾百萬份文件；或者規則太多導致 prompt 過長難以維護</td></tr>
+<tr><td><b>RAG / Grounding</b></td><td>推論時先檢索相關文件片段（Chunks）放入 context，要求模型基於事實作答並附引用（Citations）</td><td><b>企業私有知識庫、每日變動嘅最新資料、要減少幻覺同提供資料來源</b></td><td>模型已經知道事實，但輸出風格／格式／專有分類準確率不足</td></tr>
+<tr><td><b>Supervised Fine-Tuning（SFT / LoRA）</b></td><td>凍結原模型大部分權重，只訓練輕量低秩矩陣（<b>LoRA / Adapter</b>），用幾百至幾千條 <code>(input, ideal_output)</code> 調整模型行為</td><td>固定輸出結構、企業口吻／簡潔度、特定領域分類或摘要、已經有幾千條標註回饋、想壓低每次推論嘅 prompt token 成本</td><td>用來記住會過期嘅動態事實（如股價、最新政策）——應該用 RAG</td></tr>
+<tr><td><b>RLHF / Distillation</b></td><td>RLHF 用人類偏好排序訓練 Reward Model 對齊輸出；Distillation 用大模型（如 Pro）產生標註訓練細模型（如 Flash / Gemma）</td><td>RLHF：複雜主觀品質對齊；Distillation：保留高品質同時大幅降低延遲與成本</td><td>資料量極少或任務簡單</td></tr>
+</table>
+
+<h2>3. RAG 架構選型：Vertex AI Search vs Vector Search</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：兩大檢索方案點分？</span>
+<table>
+<tr><th>維度</th><th>Vertex AI Search（Agent Builder）</th><th>Vertex AI Vector Search（原 Matching Engine）</th></tr>
+<tr><td><b>定位</b></td><td><b>全受管端到端企業搜尋／RAG 引擎</b>（開箱即用）</td><td><b>超大規模低延遲向量資料庫</b>（ScaNN 演算法，原始積木）</td></tr>
+<tr><td><b>需自己做</b></td><td>指個 GCS / BigQuery / 網站連結就自動完成解析、分塊（Chunking）、嵌入（Embedding）、混合搜尋、重排（Reranking）同摘要引用</td><td>要自己寫文件分塊、呼叫 Embedding API、建立／更新 Index、部署 Index Endpoint、再自己拼 prompt 叫 LLM</td></tr>
+<tr><td><b>適用考題關鍵字</b></td><td><i>minimal effort、turnkey RAG、document grounding、out-of-the-box citations、enterprise search</i></td><td><i>billions of embeddings、custom retrieval pipeline、sub-10ms ANN latency、multimodal similarity / recommendation、hybrid dense+sparse vector control</i></td></tr>
+</table>
+</div>
+<p><b>RAG 進階調優技巧</b>：如果 RAG 檢索漏答或答非所問，常見改善手段包括：調整 <b>Chunk size 與 Chunk overlap</b>、改用 <b>Hybrid Search（Dense semantic vector + Sparse BM25 keyword）</b>（解決專有名詞／型號編號檢索不準）、加入 <b>Reranker API</b> 對 Top-K 候選重新排序，以及使用 <b>Vertex AI RAG Engine</b>。</p>
+
+<h2>4. 解碼參數、成本控制與 Agentic AI</h2>
+<h3>推理參數（Sampling Parameters）</h3>
+<table>
+<tr><th>參數</th><th>作用</th><th>考試設定建議</th></tr>
+<tr><td><code>temperature</code>（0–2）</td><td>控制機率分佈平滑度（隨機性）</td><td>事實問答、程式碼、JSON 抽取、SQL 生成 → <b>低（0.0–0.2）</b>；創意寫作、腦力激盪 → <b>高（0.7–1.0）</b></td></tr>
+<tr><td><code>top_p</code>（Nucleus sampling）</td><td>只從累積機率達 \( p \) 嘅最小詞彙集合中抽樣</td><td>配合 <code>temperature</code> 控制多樣性，預設約 0.9–0.95</td></tr>
+<tr><td><code>top_k</code></td><td>每步只考慮機率最高嘅前 \( k \) 個 token</td><td><code>top_k=1</code> 等同貪婪解碼（Greedy decoding，最確定性）</td></tr>
+<tr><td><code>max_output_tokens</code></td><td>限制單次回覆最大長度</td><td>控制延遲與費用，防止無限生成</td></tr>
+</table>
+
+<h3>企業級 GenAI 成本與延遲優化</h3>
+<ul>
+  <li><b>Context Caching</b>：如果每次請求都要重複傳送同一份龐大背景資料（例如 100 頁手冊、完整 codebase 或長影片），將佢快取喺 Vertex AI，大幅降低 input token 費用與首字延遲（TTFT）</li>
+  <li><b>Batch Prediction（Gemini）</b>：對大量非即時任務（例如幫 50 萬件商品寫描述、批次審核文件），直接將 JSONL 放喺 GCS／BigQuery 跑 Batch Prediction，成本約減半且唔會撞到線上 QPM 限額</li>
+  <li><b>Provisioned Throughput</b>：生產系統有穩定高流量且唔接受 429 Quota 限流時，預購固定吞吐量</li>
+  <li><b>Function Calling / Vertex AI Agent Builder</b>：當 LLM 需要執行外部動作或查詢即時系統（查訂單狀態、查天氣 API、寫入資料庫）時，定義 <b>Tools / Function declarations</b>，由模型輸出結構化參數交由應用程式執行並回傳結果，構成多步推理 Agent！</li>
+</ul>
+
+<pre><code>from vertexai.generative_models import GenerativeModel, GenerationConfig, Tool, grounding
+
+model = GenerativeModel(
+    "gemini-2.5-flash",
+    system_instruction=["Answer strictly using provided enterprise docs. Cite sources."],
+)
+
+# Grounding with Vertex AI Search datastore
+tool = Tool.from_retrieval(
+    grounding.Retrieval(
+        grounding.VertexAISearch(datastore="my-datastore-id", project="my-proj", location="global")
+    )
+)
+
+response = model.generate_content(
+    "What is our refund window for enterprise licenses?",
+    tools=[tool],
+    generation_config=GenerationConfig(temperature=0.0, max_output_tokens=512),
+)</code></pre>
+
+<div class="box link"><span class="label">🔗 跨章連結</span><p>關於點樣評估 LLM 輸出品質（<b>AutoSxS / Gen AI Evaluation Service</b>），見 <a href="s06.html">Section 6</a>；關於防範 Prompt Injection、幻覺與 <b>Model Armor</b>，見 <a href="s14.html">Section 14</a>。</p></div>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 公司已經有 5,000 條客服人員標註好嘅標準問答範例，現時將大量格式同語氣規則塞入 system prompt 搞到維護極困難、每次 token 費又貴。最合適嘅改進係乜？</summary><p>使用該 5,000 條高品質 Q&amp;A 做 <b>Supervised Fine-Tuning（SFT / LoRA Adapter Tuning）</b>。呢個情況係調整模型嘅「行為、格式、語氣」，唔係注入動態事實，SFT 可大幅縮短 prompt 並減少維護負擔。</p></details>
+<details class="q"><summary>Q2. 法律團隊每日都會更新合規文件，想建立內部問答助手並強制每個答案列出所引用嘅文件段落，盡量減少幻覺與工程維護。應該用 Fine-tuning 定 RAG？揀咩 GCP 服務？</summary><p>應該用 <b>RAG（Grounding）</b>，並首選 <b>Vertex AI Search（Agent Builder）</b>。佢原生處理文件更新索引、自動分塊同回傳 citations，避免日日重新微調模型。</p></details>
+<details class="q"><summary>Q3. 安全合規要求將一個 8B 參數嘅 LLM 部署喺公司自管嘅 GPU VM／GKE 叢集內，唔可以呼叫多租戶受管外部 API。點樣透過 Vertex AI 最快達成？</summary><p>由 <b>Vertex AI Model Garden</b> 選擇開源權重模型（例如 Llama 或 Gemma），一鍵或透過 vLLM 容器部署至 <b>GKE</b> 或獨立自訂運算節點。唔可以用 Gemini（受管 API-only 無法自託管）。</p></details>
+<details class="q"><summary>Q4. 團隊要幫 200 萬件產品評論做情緒摘要，無即時延遲要求，預算有限。點樣呼叫 Gemini 最平最穩陣？</summary><p>將 200 萬條請求寫成 JSONL 放喺 GCS（或 BigQuery 表），用 <b>Vertex AI Batch Prediction</b> 執行非同步批次推論，既可享受約 50% 折扣又唔會觸發線上 QPM 限額（429）。</p></details>
+<details class="q"><summary>Q5. 用戶問 RAG 系統「零件編號 XJ-9042-B 嘅扭力規格係幾多？」，純語意向量搜尋（Dense Embedding）成日搵錯其他型號。最有效嘅檢索改進係乜？</summary><p>改用 <b>Hybrid Search（Dense 語意向量 ＋ Sparse 關鍵字 BM25 / 詞法搜尋）</b>，並可配合 <b>Reranker</b>。精確產品型號、代碼同專有名詞對純語意向量係弱項，加上關鍵字匹配可以大幅提升召回率。</p></details>
+<details class="q"><summary>Q6. 你設計一個將非結構化支援電郵轉成固定 JSON Schema 嘅 Gemini 管道，應該將 <code>temperature</code> 設高定設低？</summary><p>設到極低（<b><code>temperature = 0.0</code></b>），並配合 <b>Controlled Generation（<code>response_mime_type="application/json"</code> ＋ <code>response_schema</code>）</b>確保輸出確定性同嚴格符合 JSON 格式。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li><b>Model Garden 三分法</b>：Gemini（受管 API 唔可自託管）、3P（Claude/Mistral MaaS）、Open-weights（Llama/Gemma 可自部署 GKE / Endpoint）</li>
+<li><b>客製化階梯</b>：Prompting → <b>RAG / Grounding</b>（最新／私有事實、減幻覺、附引用）→ <b>SFT / LoRA</b>（風格／格式／數千範例）→ RLHF / Distillation</li>
+<li><b>RAG 服務選型</b>：<b>Vertex AI Search</b>（開箱即用受管 RAG）vs <b>Vector Search</b>（ScaNN 超大規模低延遲自訂向量庫）</li>
+<li><b>成本與延遲</b>：重複長上下文 = <b>Context Caching</b>；大量非即時任務 = <b>Batch Prediction</b>；穩定高流量防 429 = <b>Provisioned Throughput</b></li>
+<li><b>確定性輸出</b>：低 <code>temperature</code>（0.0）＋ Controlled Generation（JSON Schema）</li>
+<li><b>呼叫外部系統</b>：<b>Function Calling / Vertex AI Agent Builder</b></li>
+</ul></div>
+</main>
+</body>
+</html>

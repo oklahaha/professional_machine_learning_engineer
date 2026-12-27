@@ -7,8 +7,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 `quiz-app/` (Next.js App Router + TypeScript + Tailwind) serves **four study sources** that
 share a build, a theme and a Docker image. `/` is a home page that picks one:
 
-- **PMLE** — `/pmle`: a responsive multiple-choice quiz for the **Google Professional Machine Learning
-  Engineer** exam. The PDFs in `PMLE/` are its source exam dumps — reference material, not code.
+- **PMLE** — `/pmle` (a hub) with two modes for the **Google Professional Machine Learning Engineer**
+  exam: `/pmle/quiz` — a responsive multiple-choice quiz (old `/pmle?q=&s=` bookmarks redirect here);
+  and `/pmle/notes` — **revision notes** (16 pages: exam guide + 15 study sections covering all 6 exam
+  sections / 15 official objectives), built from `PMLE/revision-notes/*.html`. The PDFs in `PMLE/` are
+  its source exam dumps — reference material, not code.
 - **AIF-C01** — `/aif`: the same quiz for the **AWS Certified AI Practitioner** exam, from
   `AIF-C01/AIF-C01-dump.pdf`. It is the PMLE app with a different bank — see "AIF-C01" below.
 - **DSAI** — `/dsai` (a hub) with three modes over the MSc in Data Science and AI material in `DSAI/`:
@@ -41,6 +44,7 @@ npm run notes      # rebuild data/notes.json from DSAI/revision-notes/*.html (sa
 npm run cards:ccna # rebuild data/ccna-cards.json and public/ccna-cards/ from the Anki .apkg and v2-cards.json (safe to re-run)
 npm run exhibits:ccna # restore public/ccna-quiz/ from the local PDF (needs pdftohtml)
 npm run notes:ccna # rebuild data/ccna-notes.json from Cisco-CCNA-200-301/revision-notes/*.html (same builder)
+npm run notes:pmle # rebuild data/pmle-notes.json from PMLE/revision-notes/*.html (same builder)
 npm run validate:cards  # structural integrity check of data/cards.json
 npx tsc --noEmit   # type-check the app and Node tests
 npm test           # unit tests (node:test; Node strips the TS, no test deps)
@@ -182,8 +186,10 @@ not authored by hand:
   next to the question-number field in the fixed bottom bar on phones.
 - `components/QuestionCard.tsx` is presentational: renders the stem/options, handles select →
   check/reveal → correct-highlight + explanation.
-- `app/pmle/page.tsx` just renders `<PmleApp />` (which hands the PMLE bank to `PracticeApp`). `app/page.tsx` is the source picker (a server
-  component — it reads the banks' sizes at build time and ships none of them to the browser).
+- `app/pmle/page.tsx` is the PMLE hub linking to `/pmle/quiz` (`<PmleApp />`, which hands the PMLE bank to
+  `PracticeApp`) and `/pmle/notes` (`NotesIndex` / `NotePage` with `PMLE_NOTES`). `PmleLegacyRedirect`
+  keeps old `/pmle?q=&s=` deep links forwarding to `/pmle/quiz`. `app/page.tsx` is the source picker (a
+  server component — it reads the banks' sizes at build time and ships none of them to the browser).
 
 ## AIF-C01 (`/aif`)
 

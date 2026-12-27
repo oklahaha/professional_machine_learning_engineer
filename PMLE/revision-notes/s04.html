@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>PMLE · Section 4 · Data Exploration, Preprocessing &amp; Pipelines</title></head>
+<body>
+<span class="crumb">2.0 Data &amp; Collab › Section 4</span>
+<main>
+<p class="meta">Google Cloud PMLE · Section 4 · Topic 2.1 · Storage, BigQuery, Dataflow, Dataproc, Dataprep, TFRecord, Leakage &amp; Class Imbalance</p>
+<h1>大規模資料探索、前處理工具選擇與 Data Pipeline</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>為唔同 ML 資料形態同存取模式揀啱 Google Cloud 儲存服務（GCS、BigQuery、Bigtable、Spanner、Pub/Sub）</li>
+    <li>區分 <b>BigQuery SQL、Dataflow（Apache Beam）、Dataproc（Spark）、Dataprep 同 Data Fusion</b> 嘅精準分工</li>
+    <li>掌握高效能訓練檔案格式（<b>TFRecord + Sharding</b>、Parquet）與區域同置（Colocation）原則</li>
+    <li>杜絕 <b>Data Leakage</b>、揀啱切分策略，並正確處理缺失值、離群值與嚴重類別不平衡（Class Imbalance）</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li><b>Dataflow（Apache Beam）冇內建串流輸入源</b>！即時串流事件一定要先由 <b>Pub/Sub</b> 接入，再交俾 Dataflow 處理或直接用 Pub/Sub BigQuery Subscription 寫入 BigQuery</li>
+    <li><b>現有 Hadoop / Spark / PySpark 程式碼搬上雲</b> → 揀 <b>Dataproc</b>（或 Dataproc Serverless）；<b>全新統一 Batch＋Streaming 無伺服器前處理（包括 <code>tf.Transform</code>）</b> → 揀 <b>Dataflow</b></li>
+    <li><b>非結構化大資料集（圖片／音訊／影片）餵入 TensorFlow 訓練</b>：轉成 <b>sharded TFRecord（每個 shard 約 100–200 MB）</b>放喺<b>同訓練運算相同區域（Same Region）嘅 Cloud Storage</b></li>
+    <li><b>任何涉及全體統計嘅前處理（Scaler、Imputer、PCA、SMOTE）必須喺切分 Train/Test 之後，只用 Training Set <code>fit()</code></b>，再 <code>transform()</code> 驗證與測試集——否則就係 <b>Data Leakage</b></li>
+    <li><b>嚴重不平衡資料降採樣（Downsampling）後必須做機率校準（Calibration）</b>，否則預測機率會系統性偏高！</li>
+  </ol>
+</div>
+
+<h2>1. ML 資料儲存與接入選型</h2>
+<table>
+<tr><th>GCP 服務</th><th>資料形態</th><th>ML 典型角色</th><th>考題關鍵字</th></tr>
+<tr><td><b>Cloud Storage（GCS）</b></td><td>物件儲存（圖片、音訊、影片、TFRecord、Parquet、模型權重）</td><td>訓練資料湖、Checkpoint、SavedModel 存放點</td><td>unstructured data, petabytes, TFRecord, same region as TPU/GPU</td></tr>
+<tr><td><b>BigQuery</b></td><td>PB 級無伺服器結構化資料倉儲</td><td>SQL 探索、特徵聚合、Offline Feature Store 底層、BQML</td><td>structured/tabular analytics, SQL, petabyte-scale batch</td></tr>
+<tr><td><b>Cloud Bigtable</b></td><td>NoSQL Wide-column 鍵值庫（單鍵查詢 &lt;10 ms）</td><td>超低延遲線上特徵檢索、IoT／時間序列高吞吐寫入</td><td>single-digit ms latency, high write throughput, IoT/time-series, online feature serving</td></tr>
+<tr><td><b>Cloud Spanner / Cloud SQL</b></td><td>關聯式交易資料庫（ACID）</td><td>線上交易系統來源（Spanner 全球強一致；Cloud SQL 區域級）</td><td>transactional OLTP, global strong consistency</td></tr>
+<tr><td><b>Pub/Sub</b></td><td>全受管非同步訊息匯流排（At-least-once）</td><td>串流資料入口（IoT、點擊流）；支援 <b>BigQuery Subscription</b> 免寫 Dataflow 直接落表</td><td>real-time ingestion, streaming source, decouple producers/consumers</td></tr>
+</table>
+
+<div class="box warn"><span class="label">⚠️ 經典考題陷阱（Q102）：Pub/Sub vs Dataflow</span><p>如果題目要「即時接入用戶點擊事件並寫入 BigQuery，之後先喺 BigQuery 內做轉換」，<b>唔需要加 Dataflow</b>——應該用 <b>Pub/Sub 接入＋Pub/Sub BigQuery Subscription</b> 直接寫入 BigQuery！只有需要<b>飛行中（in-flight）複雜轉換、Windowing 聚合、去重或即時呼叫模型推論</b>時，先用 <b>Pub/Sub → Dataflow</b>。</p></div>
+
+<h2>2. 大規模前處理引擎決策矩陣</h2>
+<table>
+<tr><th>工具</th><th>底層引擎</th><th>適合場景</th><th>幾時<b>唔好</b>揀</th></tr>
+<tr><td><b>BigQuery SQL</b></td><td>無伺服器分散式 SQL</td><td>結構化表格清洗、Join、Window function 聚合特徵、資料已喺 BQ</td><td>複雜非結構化資料（圖片／音訊解碼）或自訂 Python ML 庫</td></tr>
+<tr><td><b>Cloud Dataflow</b></td><td>Apache Beam（Python/Java/Go）</td><td><b>統一 Batch＋Streaming</b>、全無伺服器自動擴展、複雜非結構化轉換、<b>執行 <code>tf.Transform</code>（TFT）</b>、高吞吐串流 <code>RunInference</code></td><td>團隊已有大量現成 Spark / Hive 腳本唔想重寫</td></tr>
+<tr><td><b>Cloud Dataproc / Serverless Spark</b></td><td>Apache Spark / Hadoop</td><td><b>搬遷現有 Spark / PySpark / Spark MLlib 任務</b>（lift-and-shift）；Dataproc Serverless 免管叢集，亦可用 ephemeral cluster 配 Preemptible worker 省錢</td><td>由零開始寫統一 Batch＋Streaming 管道（通常 Dataflow 更省運維）</td></tr>
+<tr><td><b>Cloud Dataprep</b></td><td>Trifacta（視覺化編譯成 Dataflow）</td><td><b>非技術分析師／最少寫碼</b>做互動式視覺化資料探索、品質 profiling 與清洗規則</td><td>需要高度客製化程式碼、版本控制嚴格嘅工程級 CI/CD 管道</td></tr>
+<tr><td><b>Cloud Data Fusion</b></td><td>CDAP（無碼 GUI ETL）</td><td>跨多源企業資料庫（SAP、Oracle、SQL Server）嘅視覺化 ETL 整合</td><td>深度客製 ML 特徵工程與非結構化資料處理</td></tr>
+<tr><td><b>Looker Studio / Looker</b></td><td>BI 視覺化</td><td>探索性時間序列圖表、業務 KPI 儀表板（直接 query BigQuery，唔使喺 Notebook 載入大表慳運算成本）</td><td>假設檢定、統計建模、自訂互動式樣本診斷</td></tr>
+</table>
+
+<h2>3. 高吞吐檔案格式與存儲佈局</h2>
+<ul>
+  <li><b>TFRecord（TensorFlow / Keras 首選）</b>：基於 Protocol Buffers 嘅二進制序列化格式，順序讀取速度極快，避免讀取幾百萬張零散 JPEG 造成嘅高 metadata I/O 開銷。</li>
+  <li><b>Sharding（分片）黃金大小</b>：將大型資料集切成 <b>每個 shard 100–200 MB</b>，檔案數量至少係訓練 worker 數量嘅 10 倍，配合 <code>tf.data.Dataset.interleave()</code> 平行讀取。</li>
+  <li><b>Parquet / Avro</b>：列式儲存（Parquet）壓縮率高、適合表格資料與 Spark/BigQuery 互通；行式儲存（Avro）適合串流寫入與 Schema 演進。</li>
+  <li><b>Same-region Colocation</b>：GCS bucket 必須同 Vertex AI Training（GPU/TPU）設於<b>同一個 Region</b>（且用 Regional bucket 而非 Multi-region），避免跨區 egress 費用同網絡頻寬樽頸。</li>
+</ul>
+
+<h2>4. 資料切分、Data Leakage 與特徵工程陷阱</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：三大防洩漏原則</span>
+<ol>
+  <li><b>先切分，後統計（Split BEFORE Fit）</b>：計算 mean/std、填補缺失值中位數、建 vocabulary、做 PCA 或 SMOTE，全部只能用 <b>Training Set</b> 統計，再套用到 Validation / Test Set。</li>
+  <li><b>正確選擇切分鍵</b>：
+    <ul>
+      <li><b>時間序列／行為演化資料</b> → 按時間順序切分（<b>Chronological / Time-based split</b>），杜絕用將來資料預測過去</li>
+      <li><b>實體群組資料（病人、分店、裝置、同一影片嘅多幀畫面）</b> → 按實體群組切分（<b>Group split</b>），避免同一個病人或同一影片嘅畫面同時出現在 Train 同 Test</li>
+      <li><b>分類不平衡資料</b> → <b>Stratified split</b>，保持各 split 嘅正負樣本比例一致</li>
+    </ul>
+  </li>
+  <li><b>消除目標洩漏特徵（Target Leakage）</b>：剔除「推論當時根本未發生／未知道」嘅欄位（例如用「是否發送催繳通知」去預測會否違約，或用「出院診斷碼」預測入院風險）。</li>
+</ol>
+</div>
+
+<h3>常見特徵工程技巧速查</h3>
+<table>
+<tr><th>問題</th><th>標準解法</th><th>備註</th></tr>
+<tr><td>數值特徵尺度差異大（如年齡 vs 年薪）</td><td>Z-score 標準化（近常態分佈）、Min-Max 縮放（有界範圍）、Log 轉換（長尾／偏態分佈，如金額、點擊數）</td><td>樹模型（XGBoost/RF）對單調縮放唔敏感，但 DNN / 線性模型 / KNN / K-Means <b>高度敏感</b></td></tr>
+<tr><td>高基數類別特徵（High-cardinality，如 100 萬個 user_id / URL）</td><td><b>Embedding Layer</b> 或 <b>Feature Hashing（Hashing Trick）</b></td><td>切忌直接 One-Hot Encoding（維度爆炸＋記憶體爆表）</td></tr>
+<tr><td>非線性交互關係（如經度 × 緯度、用戶地區 × 方案）</td><td><b>Feature Cross（特徵交叉）</b>（配線性模型／Wide &amp; Deep）</td><td>令線性模型亦能捕捉非線性組合；BQML 提供 <code>ML.FEATURE_CROSS</code></td></tr>
+<tr><td>週期性特徵（時間小時 0–23、星期幾、月份）</td><td><b>Sin / Cos 週期編碼</b>：\( \sin(2\pi t / T),\ \cos(2\pi t / T) \)</td><td>保留 23:00 與 00:00 相鄰嘅距離關係</td></tr>
+<tr><td>缺失值（Missing Values）</td><td>數值用中位數／平均數填補＋加一個 <code>is_missing</code> 指示欄位（若缺失本身帶有訊號，即 MNAR/MAR）</td><td>切忌盲目刪掉含缺失值嘅列（可能造成 Selection Bias）</td></tr>
+</table>
+
+<h2>5. 處理嚴重類別不平衡（Class Imbalance）</h2>
+<p>例如欺詐交易只佔 0.1%、工廠次品只佔 0.5%：</p>
+<ol>
+  <li><b>首選：Class Weighting（類別加權）或 Focal Loss</b>——唔改動資料分佈，只提高少數類誤判嘅 Loss 權重（BQML：<code>AUTO_CLASS_WEIGHTS=TRUE</code>；Keras：<code>class_weight</code>）。</li>
+  <li><b>閾值調整（Threshold Tuning）</b>——唔好死守 0.5，透過 PR 曲線根據 Precision/Recall 業務成本揀最佳 threshold。</li>
+  <li><b>過採樣（Oversampling / SMOTE）</b>——只可對 <b>Training Set</b> 做！對 Validation/Test 做 SMOTE 會令評估指標虛高。</li>
+  <li><b>降採樣多數類（Downsampling）＋ 機率校準（Calibration）</b>——當資料太大（幾十億列）需要降採樣加速訓練時，訓練後必須用公式還原真實先驗機率：
+    <div class="formula">$$ \text{odds}_{\text{calibrated}} = \text{odds}_{\text{downsampled}} \times w_{\text{downsample}} $$</div>
+    （例如多數類降採樣至 10%，即 \( w = 0.1 \)，還原後預測值先可以當作真實發生機率使用）。</li>
+</ol>
+
+<div class="box link"><span class="label">🔗 跨章連結</span><p>關於點樣用 <b>Vertex AI Feature Store</b> 共用特徵同用 <b>Cloud DLP</b> 處理 PII，見 <a href="s05.html">Section 5</a>；關於不平衡資料點揀 <b>PR-AUC / F1</b>，見 <a href="s06.html">Section 6</a>。</p></div>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 數據工程團隊現有一套運行喺 on-prem Hadoop 嘅 PySpark 特徵工程腳本，想最快搬上 Google Cloud 執行而唔重寫程式碼，應該揀 Dataflow 定 Dataproc？</summary><p>揀 <b>Cloud Dataproc（或 Dataproc Serverless for Spark）</b>。佢原生執行 PySpark/Hadoop 任務，無需將現有程式碼重寫為 Apache Beam。</p></details>
+<details class="q"><summary>Q2. IoT 裝置每秒發送 10 萬筆感測器讀數，需要即時計算 5 分鐘滑動視窗平均特徵並送去線上推論，應該點組合 GCP 服務？</summary><p><b>Pub/Sub（串流接入）→ Cloud Dataflow（Apache Beam 滑動視窗計算＋<code>RunInference</code> 或寫入 Feature Store / Bigtable）</b>。記住 Dataflow 冇內建串流入口，必須先經 Pub/Sub。</p></details>
+<details class="q"><summary>Q3. 醫療團隊收集咗 500 位病人每人 20 張 X 光片（共 10,000 張）訓練肺炎偵測模型。如果直接做隨機 80/20 split，會出現咩嚴重問題？</summary><p><b>Data Leakage（群組洩漏）</b>。同一個病人嘅影像會同時出現喺訓練集同測試集，模型可能記住咗病人嘅骨骼體型特徵而非肺炎病灶，導致測試集分數虛高但對新病人泛化極差。應該按 <b><code>patient_id</code> 做 Group split</b>。</p></details>
+<details class="q"><summary>Q4. 欺詐偵測資料集正負比例係 1:1000。團隊對成個資料集做完 SMOTE 之後先切分 80/20 Train/Test，結果測試集 F1 高達 0.98，點解上線後表現崩潰？</summary><p>因為喺切分前做 SMOTE，人工合成嘅少數類樣本同佢哋嘅近鄰樣本會橫跨 Train 同 Test，造成嚴重 Data Leakage，且 Test Set 亦唔再反映真實世界 1:1000 嘅分佈。<b>SMOTE 只能喺切分後僅對 Training Set 執行</b>，Validation/Test 必須保留原始真實分佈。</p></details>
+<details class="q"><summary>Q5. 一個有 5,000 萬張獨立細小 JPEG 圖片嘅訓練集存喺 GCS，訓練時 GPU 使用率只有 15%，大部分時間卡喺讀取檔案。最有效嘅儲存格式優化係乜？</summary><p>將細小圖片打包成 <b>Sharded TFRecord 檔案（每個約 100–200 MB）</b>並確保 GCS bucket 與 GPU VM 位於<b>同一 Region</b>，再配合 <code>tf.data</code> <code>interleave</code> 同 <code>prefetch</code>。</p></details>
+<details class="q"><summary>Q6. 團隊為咗加快 CTR 廣告點擊率模型訓練，將負樣本（未點擊）降採樣為原本嘅 10%，訓練完直接將輸出分數當作真實點擊機率乘以競價金額，結果公司大蝕本。漏咗邊一步？</summary><p>漏咗 <b>Post-training Probability Calibration（對數勝算比回校正 / Log-odds recalibration）</b>。降採樣會系統性高估正類機率，必須將預測勝算比乘以採樣倍率（或透過校準層調整截距）還原真實機率。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li><b>儲存</b>：非結構化＝GCS（同 Region、100–200 MB sharded TFRecord）；結構化分析＝BigQuery；&lt;10ms 低延遲鍵值／IoT＝Bigtable；串流入口＝<b>Pub/Sub</b></li>
+<li><b>前處理選型</b>：BQ 內表＝BigQuery SQL；統一 Batch＋Streaming／TFT＝<b>Dataflow</b>；現有 Spark/PySpark＝<b>Dataproc</b>；無碼視覺清洗＝Dataprep</li>
+<li><b>防 Data Leakage</b>：先 Split 後 Fit（Scaler/Imputer/SMOTE 只 fit 喺 Train）；時間資料用 Chronological split；多樣本實體用 Group split</li>
+<li><b>高基數類別</b>：用 <b>Embedding</b> 或 <b>Feature Hashing</b>（忌 One-Hot）</li>
+<li><b>類別不平衡</b>：優先 Class Weights / Focal Loss / Threshold Tuning；降採樣後<b>必須校準機率</b></li>
+</ul></div>
+</main>
+</body>
+</html>

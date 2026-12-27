@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>PMLE · Section 9 · Distributed Training, tf.data &amp; Hyperparameter Tuning</title></head>
+<body>
+<span class="crumb">3.0 Training › Section 9</span>
+<main>
+<p class="meta">Google Cloud PMLE · Section 9 · Topics 3.2, 3.3 · Data vs Model Parallelism, tf.distribute.Strategy, tf.data, OOM &amp; Vertex AI Vizier</p>
+<h1>分散式訓練（Distributed Training）、tf.data 效能調優與超參數微調</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>分清 <b>Data Parallelism（資料並行）</b> 同 <b>Model Parallelism（模型並行）</b> 嘅觸發條件</li>
+    <li>熟記全部四種 <b><code>tf.distribute.Strategy</code></b>（以及 PyTorch DDP / FSDP / Vertex AI Ray）嘅適用架構與踩坑位</li>
+    <li>用 <b>TensorFlow Profiler</b> 診斷 I/O 樽頸，正確排序 <b><code>tf.data</code></b> 最佳化管線並精準解決 <b>GPU OOM</b></li>
+    <li>掌握 <b>Vertex AI Hyperparameter Tuning（Vizier）</b>嘅演算法選型與平行度（<code>max_parallel_trial_count</code>）權衡</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li><b>單一 GPU VRAM 裝得落成個模型，但資料量太大訓得慢</b> → <b>Data Parallelism</b>；<b>單一 GPU VRAM 連一個模型嘅權重都裝唔落</b>（如 70B LLM）→ <b>Model Parallelism</b>（FSDP / DeepSpeed / Megatron / Mesh-TF）</li>
+    <li><b><code>MirroredStrategy</code></b>（單機多 GPU，同步） vs <b><code>MultiWorkerMirroredStrategy</code></b>（<b>多機多 GPU</b>，同步——<b>切忌用喺單機！</b>） vs <b><code>ParameterServerStrategy</code></b>（多機非同步，超大稀疏 Embedding／抗 Spot 搶佔） vs <b><code>TPUStrategy</code></b>（多核 TPU / Pod）</li>
+    <li><b>Input-bound（GPU 使用率低、卡喺讀檔）必殺技（Q126）</b>：<code>interleave(num_parallel_calls=AUTOTUNE)</code> 平行讀多個 TFRecord shard ＋ <code>map(..., num_parallel_calls=AUTOTUNE)</code> ＋ 結尾 <b><code>prefetch(AUTOTUNE)</code></b> 重疊 CPU 前處理與 GPU 計算！</li>
+    <li><b>解決 GPU OOM（Out of Memory，Q12 / Q156）</b>：<b>減細 Batch Size</b>、開 <b>Mixed Precision（<code>bfloat16/float16</code>）</b>、Gradient Checkpointing、Model Parallelism。<b>換 Optimizer（例如 Adam 轉 SGD 只省少少狀態，喺考題中通常唔係優先／足夠解法，且改 Learning Rate 唔會降 VRAM！）</b></li>
+    <li><b>Vertex AI Vizier（Bayesian Optimization）</b>：如果<b>時間唔緊迫但想搵到最優解</b>，<b>唔好將 <code>max_parallel_trial_count</code> 設得太大（Q234）</b>——因為貝葉斯優化靠「前面 trial 嘅結果」指導下一個 trial，同時並行太多會令搜索退化似隨機搜尋！</li>
+  </ol>
+</div>
+
+<h2>1. Data Parallelism vs Model Parallelism</h2>
+<pre class="plain"><code>  Data Parallelism (Model fits in 1 GPU; split DATA)
+  ┌──────────────┐   ┌──────────────┐   ┌──────────────┐
+  │ GPU 0: Model │   │ GPU 1: Model │   │ GPU 2: Model │
+  │  Batch [0:N] │   │ Batch [N:2N] │   │ Batch[2N:3N] │
+  └──────┬───────┘   └──────┬───────┘   └──────┬───────┘
+         └────────── All-Reduce Gradients ─────┘
+
+  Model Parallelism (Model TOO BIG for 1 GPU; split LAYERS/TENSORS)
+  Batch ──&gt; [GPU 0: Layers 1-8] ──&gt; [GPU 1: Layers 9-16] ──&gt; Output</code></pre>
+
+<ul>
+  <li><b>Synchronous（同步 All-Reduce）</b>：所有 worker 跑完各自 mini-batch 後同步匯聚梯度再更新權重。收斂穩定、精度最高，但會受最慢那部機器（straggler）拖慢；最常用於高頻寬互連嘅 GPU/TPU 叢集。</li>
+  <li><b>Asynchronous（非同步 Parameter Server）</b>：每個 worker 獨立計算梯度即刻推送去 Parameter Server 更新。吞吐高、容忍個別 Spot VM 搶佔掉線，但可能出現 <b>Stale Gradients（過期梯度）</b>令收斂略有波動。</li>
+</ul>
+
+<h2>2. 分散式訓練策略速查表（必背！）</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：TensorFlow <code>tf.distribute.Strategy</code> 與 PyTorch 對應</span>
+<table>
+<tr><th>TensorFlow Strategy</th><th>同步 / 非同步</th><th>機器拓撲</th><th>典型適用場景與 PyTorch 對應</th></tr>
+<tr><td><b><code>MirroredStrategy</code></b></td><td>同步（NCCL All-Reduce）</td><td><b>單機（1 VM）多 GPU</b></td><td>最簡單、零網路延遲；PyTorch 對應：單機 <code>DistributedDataParallel (DDP)</code></td></tr>
+<tr><td><b><code>MultiWorkerMirroredStrategy</code></b></td><td>同步（Collective All-Reduce）</td><td><b>多機（Multi-VM）多 GPU</b></td><td>單機 8 卡仲唔夠快時橫向擴展；需配置 <code>TF_CONFIG</code>（Vertex AI 自動注入）；PyTorch 對應：多機 <code>DDP</code></td></tr>
+<tr><td><b><code>ParameterServerStrategy</code></b></td><td><b>非同步</b>（Coordinator + PS + Workers）</td><td>多機（專職 PS 存權重）</td><td>超大稀疏嵌入表（如推薦系統）、大量廉價 CPU/Spot Worker</td></tr>
+<tr><td><b><code>TPUStrategy</code></b></td><td>同步</td><td>Cloud TPU（單機或 TPU Pod Slice）</td><td>所有 Cloud TPU 分散式訓練必用；PyTorch 對應：<code>PyTorch/XLA</code></td></tr>
+<tr><td><b><code>CentralStorageStrategy</code></b></td><td>同步</td><td>單機多 GPU（變數放 CPU）</td><td>少考；變數集中於 CPU，運算分派給多張 GPU</td></tr>
+</table>
+</div>
+
+<div class="box warn"><span class="label">⚠️ 經典考題陷阱（Q180）</span><p>如果題目話你喺<b>單一部 4×GPU 機器（Single VM, 4 GPUs）</b>做訓練，千祈唔好揀 <code>MultiWorkerMirroredStrategy</code>！單機多 GPU 應該用 <b><code>MirroredStrategy</code></b>（避免多機協調開銷）。同樣地，Vertex AI 亦提供 <b>Ray on Vertex AI</b>，專為需要喺分散式 Python 叢集上做大規模 PyTorch / LLM 訓練（FSDP / DeepSpeed）與 Ray Tune 嘅團隊設計。</p></div>
+
+<h3>Worker Pool 角色配置（Vertex AI Custom Training）</h3>
+<p>喺 Vertex AI 提交分散式訓練時，最多可定義四個 <code>worker_pool_specs</code>：<b>Pool 0 = Chief（主節點，負責寫 checkpoint、TensorBoard 與協調）</b>、<b>Pool 1 = Workers</b>、<b>Pool 2 = Parameter Servers</b>（僅 PS 策略）、<b>Pool 3 = Evaluator</b>。</p>
+
+<h2>3. <code>tf.data</code> 輸入管線效能調優與 Profiler</h2>
+<p>用 <b>TensorFlow Profiler（喺 Vertex AI TensorBoard 內）</b>睇 GPU 使用率同 Step Time Breakdown：如果 <b>Input Pipeline（讀檔／解碼）佔比極高、GPU 長期等待</b>，就係 <b>Input-bound</b>！</p>
+
+<pre><code>import tensorflow as tf
+
+AUTO = tf.data.AUTOTUNE
+
+files = tf.data.Dataset.list_files("gs://my-bucket/train-*.tfrecord", shuffle=True)
+
+ds = (
+    files
+    # 1. Parallel read across multiple TFRecord shards (overlapping GCS I/O)
+    .interleave(
+        lambda path: tf.data.TFRecordDataset(path),
+        cycle_length=AUTO,
+        num_parallel_calls=AUTO,
+        deterministic=False,
+    )
+    # 2. Cache AFTER cheap I/O (only if dataset fits in RAM/local SSD!)
+    # .cache()
+    # 3. Shuffle buffer
+    .shuffle(buffer_size=10_000)
+    # 4. Batch BEFORE vectorized map when possible (or parallel map then batch)
+    .map(parse_and_augment, num_parallel_calls=AUTO)
+    .batch(256, drop_remainder=True)
+    # 5. Prefetch overlaps CPU preprocessing of batch N+1 with GPU training of batch N
+    .prefetch(AUTO)
+)</code></pre>
+
+<div class="box exam"><span class="label">⭐ 考試重點：tf.data 調優四連招與順序陷阱</span>
+<ul>
+  <li><b><code>interleave(num_parallel_calls=AUTOTUNE)</code></b>：同時打開多個 TFRecord shard 平行串流讀取，消除 GCS 單流 I/O 樽頸</li>
+  <li><b><code>map(..., num_parallel_calls=AUTOTUNE)</code></b>：多核 CPU 平行解析 protobuf 同解碼圖片；可向量化嘅 map 放喺 <code>batch()</code> <b>之後</b>更快</li>
+  <li><b><code>cache()</code></b>：第 1 個 epoch 後將資料常駐記憶體（或本地 SSD），但<b>切忌喺 <code>cache()</code> 之前放隨機 Data Augmentation</b>（否則每個 epoch 都會見到一模一樣嘅固定增強圖片！）</li>
+  <li><b><code>prefetch(AUTOTUNE)</code></b>：放喺管線<b>最後一步</b>，令 CPU 預先準備下一批資料，同 GPU 訓練當前批次完全重疊</li>
+</ul>
+</div>
+
+<h3>OOM（Out of Memory）與超參數縮放速查</h3>
+<table>
+<tr><th>問題</th><th>正確解法</th><th>常見干擾（錯誤選項）</th></tr>
+<tr><td><b>GPU Out of Memory（OOM）</b></td><td>① <b>減細 Batch Size</b>（配 Gradient Accumulation 保持等效 batch size）；② 開啟 <b>Mixed Precision（<code>bfloat16</code>）</b>；③ 啟用 <b>Activation / Gradient Checkpointing</b>；④ 換更大 VRAM GPU（A100 80GB）或改用 <b>Model Parallelism / FSDP</b></td><td>調低 Learning Rate（唔影響記憶體！）；增加 CPU 核心數；調高 epochs</td></tr>
+<tr><td><b>加大 Global Batch Size（多卡分散式訓練）後準確度變差</b></td><td>按 <b>Linear Scaling Rule</b> 相應<b>提高 Learning Rate</b>（例如總 batch size 放大 4 倍，LR 放大至約 4 倍）並加上 <b>Learning Rate Warmup</b></td><td>大幅減少 epochs 或降低 Learning Rate</td></tr>
+</table>
+
+<h2>4. 超參數微調：Vertex AI Hyperparameter Tuning（Vizier）</h2>
+<p>Vertex AI Hyperparameter Tuning 底層由 <b>Vertex AI Vizier</b> 驅動，支援三種搜尋演算法：</p>
+<table>
+<tr><th>演算法</th><th>特點</th><th>適用情況</th></tr>
+<tr><td><b>Bayesian Optimization（<code>ALGORITHM_UNSPECIFIED</code>，預設）</b></td><td>高斯過程建模，根據<b>過去已完成 trial 嘅結果</b>智慧揀選下一組最有潛力嘅超參數</td><td><b>首選！</b>大多數連續／離散混合超參數搜索，用最少 trial 數搵到最優解</td></tr>
+<tr><td><b>Grid Search（<code>GRID_SEARCH</code>）</b></td><td>窮舉所有離散組合</td><td>只有 1–2 個離散參數且組合數極少（維度一多會指數爆炸）</td></tr>
+<tr><td><b>Random Search（<code>RANDOM_SEARCH</code>）</b></td><td>完全獨立隨機抽樣</td><td>需要極高並行度、或者做初步大範圍探索</td></tr>
+</table>
+
+<div class="box warn"><span class="label">⚠️ 經典考題陷阱（Q234）：Bayesian Tuning 嘅 <code>max_parallel_trial_count</code></span><p>喺 Bayesian Optimization 下，調高 <code>max_parallel_trial_count</code> 雖然能縮短總牆鐘時間（wall-clock time），但會<b>降低搜尋效率與最終模型品質</b>——因為同時開跑嘅 trials 睇唔到彼此嘅結果！所以當題目講「時間唔急、希望用有限 trial 預算搵到最佳超參數」，應該<b>保持低並行度（循序或少量並行）</b>，並開啟 <b>Early Stopping</b>（提早終止明顯表現差嘅 trial 慳錢）。</p></div>
+
+<div class="box link"><span class="label">🔗 跨章連結</span><p>訓練出最佳模型後，下一章 <a href="s10.html">Section 10</a> 會講點樣註冊去 Model Registry，以及揀 Online、Batch、Streaming 定 Edge 部署。</p></div>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 團隊有一個 1,000 萬張圖片嘅 TensorFlow 模型，模型本體只有 400 MB，但喺單張 V100 訓練要 6 日。而家準備改用 4 部各有 4 張 V100 嘅機器（共 16 張 GPU）同步訓練，應該用邊種策略？</summary><p>使用 <b>Data Parallelism</b> 配 <b><code>tf.distribute.MultiWorkerMirroredStrategy</code></b>。模型細過單卡 VRAM（唔需要 Model Parallelism），跨多機多 GPU 同步訓練正係 <code>MultiWorkerMirroredStrategy</code> 嘅標準用法。</p></details>
+<details class="q"><summary>Q2. 如果改為只用「單一部 8×A100 機器」做同步多 GPU 訓練，應該用邊種 TensorFlow 策略？</summary><p><b><code>tf.distribute.MirroredStrategy</code></b>（單機多 GPU 同步 All-Reduce，唔好用 MultiWorkerMirroredStrategy）。</p></details>
+<details class="q"><summary>Q3. TensorFlow Profiler 顯示訓練步驟有 75% 時間花喺等待輸入資料，GPU 使用率長期只有 20%。要揀兩個最有效嘅 <code>tf.data</code> 改動係乜？</summary><p>(1) 用 <b><code>Dataset.interleave(..., num_parallel_calls=tf.data.AUTOTUNE)</code></b> 平行讀取多個 TFRecord shard；(2) 喺管線末端加上 <b><code>.prefetch(tf.data.AUTOTUNE)</code></b> 令 CPU 前處理同 GPU 訓練重疊執行（並對 <code>map</code> 加上 <code>num_parallel_calls=AUTOTUNE</code>）。</p></details>
+<details class="q"><summary>Q4. 訓練大型 Transformer 模型時喺單張 16 GB GPU 出現 CUDA Out of Memory（OOM）錯誤，同時唔想換更貴嘅機器，邊兩個改動最直接有效？</summary><p>(1) <b>減細 Batch Size</b>（可配 Gradient Accumulation 維持等效 batch size）；(2) 開啟 <b>Mixed Precision（<code>float16</code>/<code>bfloat16</code>）</b>或 Gradient Checkpointing。切忌誤以為改 Learning Rate 可以解決 OOM。</p></details>
+<details class="q"><summary>Q5. 團隊將 <code>.cache()</code> 放喺隨機翻轉同裁剪（Data Augmentation）之後，結果模型好快過擬合。點解？應該放邊？</summary><p>因為放喺 Augmentation 之後會將第 1 個 epoch 產生嘅隨機變換結果永久快取，之後所有 epoch 都重複睇同一批變換後嘅圖！應該將 <b><code>.cache()</code> 放喺讀取／解碼之後、隨機 Data Augmentation 之前</b>。</p></details>
+<details class="q"><summary>Q6. 用 Vertex AI Hyperparameter Tuning（預設 Bayesian Optimization）跑 40 個 trials，時間充裕，團隊為咗盡快搵到最高準確率，應唔應該將 <code>max_parallel_trial_count</code> 由 2 調高到 20？</summary><p><b>唔應該！</b>Bayesian Optimization 需要參考已完成嘅 trial 結果來決定下一組參數；同時跑 20 個會令大部分 trial 喺缺乏歷史資訊下盲目探索，反而降低 40 個 trials 預算下搵到全域最優解嘅機會。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li><b>Data vs Model Parallelism</b>：裝得落單卡但資料多 = <b>Data Parallelism</b>；裝唔落單卡 VRAM = <b>Model Parallelism（FSDP/DeepSpeed）</b></li>
+<li><b><code>tf.distribute</code> 四大金剛</b>：1 VM 多 GPU = <b><code>MirroredStrategy</code></b>；多 VM 多 GPU = <b><code>MultiWorkerMirroredStrategy</code></b>；超大稀疏非同步 = <b><code>ParameterServerStrategy</code></b>；TPU / Pod = <b><code>TPUStrategy</code></b></li>
+<li><b><code>tf.data</code> 黃金管線</b>：sharded TFRecord → <code>interleave(AUTOTUNE)</code> → <code>cache()</code>（喺隨機增強之前！）→ <code>shuffle()</code> → <code>map(AUTOTUNE)</code> → <code>batch()</code> → <code>prefetch(AUTOTUNE)</code></li>
+<li><b>GPU OOM 解法</b>：減 Batch Size（+ Gradient Accumulation）、Mixed Precision、Gradient Checkpointing、Model Parallelism</li>
+<li><b>Vizier 超參數調優</b>：預設 Bayesian Optimization；重品質唔趕時間時<b>唔好設過高並行數</b>；開 Early Stopping 慳錢</li>
+</ul></div>
+</main>
+</body>
+</html>

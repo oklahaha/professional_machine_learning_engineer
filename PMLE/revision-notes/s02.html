@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>PMLE · Section 2 · AutoML &amp; Pre-trained AI APIs</title></head>
+<body>
+<span class="crumb">1.0 Low-code AI › Section 2</span>
+<main>
+<p class="meta">Google Cloud PMLE · Section 2 · Topics 1.1, 1.2 · Vertex AI AutoML, Pre-trained AI APIs, Document AI, Retail &amp; Contact Center AI</p>
+<h1>Vertex AI AutoML、預訓練 AI API 與業界方案</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>建立 Google Cloud「<b>由低碼到自訂</b>」嘅四級決策階梯，快速排除過度設計嘅干擾選項</li>
+    <li>掌握 <b>Vertex AI AutoML</b>（Tabular、Forecasting、Image、Text、Video）嘅資料門檻、切分策略與限制</li>
+    <li>熟記每個 <b>Pre-trained AI API</b> 同垂直業界解決方案（Document AI、Vertex AI Search for Retail、CCAI）嘅精準分工</li>
+    <li>分清幾時要從 Pre-trained API 升級去 AutoML（例如公司專有標籤／領域術語）</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li><b>通用任務零訓練資料</b>（標準物體識別、情緒分析、多語言翻譯、語音轉文字、發票解析）→ <b>Pre-trained API / Document AI</b></li>
+    <li><b>公司專屬標籤但唔想寫訓練碼</b>（識別自家工廠零件瑕疵、內部客服工單分類）→ <b>Vertex AI AutoML</b></li>
+    <li><b>AutoML Tabular / Forecasting 最低門檻：1,000 列</b>（少過 1,000 列會失敗，要改用 BQML 或 scikit-learn）；支援 <b>Manual / Group split</b> 確保測試集覆蓋未見過嘅群組（例如新分店）</li>
+    <li><b>Cloud Translation 選型</b>：只需固定專有名詞翻譯用 <b>Glossary</b>（唔使訓練）；需要跟企業特定語氣／風格且有雙語句對先用 <b>AutoML Translation</b> 或 Adaptive Translation</li>
+    <li><b>文件解析（發票、合約、表單、身份證）</b>用 <b>Document AI</b>，唔好用普通 Vision OCR 再自己寫 Regex！</li>
+  </ol>
+</div>
+
+<h2>1. 四級方案決策階梯（Effort vs Customization）</h2>
+<table>
+<tr><th>層級</th><th>服務</th><th>需要自己提供訓練資料？</th><th>需要寫模型程式碼？</th><th>幾時揀佢</th></tr>
+<tr><td><b>Level 1</b></td><td>Pre-trained APIs / Gemini / Document AI</td><td>唔需要</td><td>唔需要（淨係叫 REST/SDK）</td><td>通用能力（OCR、情緒、翻譯、語音、摘要、發票解析），追求最快上線</td></tr>
+<tr><td><b>Level 2</b></td><td>BigQuery ML</td><td>需要（喺 BQ）</td><td>SQL 即可</td><td>結構化資料已喺 BQ、SQL 團隊、快速 baseline 或原地批次推論</td></tr>
+<tr><td><b>Level 3</b></td><td>Vertex AI AutoML</td><td>需要（已標註）</td><td>幾乎唔需要</td><td>企業自訂類別／高準確度表格或視覺模型、支援匯出 Edge（TFLite/TF.js/Coral）</td></tr>
+<tr><td><b>Level 4</b></td><td>Vertex AI Custom Training</td><td>需要</td><td>Python（TF/PyTorch/sklearn）</td><td>自訂架構／Loss、特製 C++ ops、極大規模分散式訓練、細緻控制硬體</td></tr>
+</table>
+
+<h2>2. Vertex AI AutoML 深度考點</h2>
+<h3>四大模態與限制</h3>
+<table>
+<tr><th>模態</th><th>支援任務</th><th>關鍵限制與考點</th></tr>
+<tr><td><b>AutoML Tabular</b></td><td>分類、回歸</td><td><b>最少 1,000 列</b>、上限 100 GB／1,000 欄；自動處理缺失值、類別編碼、特徵工程與 Ensemble（Neural Architecture Search + GBDT）；可選優化目標（Log Loss、AUC-PR、AUC-ROC、RMSE、MAE）</td></tr>
+<tr><td><b>AutoML Forecasting</b></td><td>多變量時間序列預測</td><td><b>最少 1,000 列</b>；區分 <b>Static</b>（如分店城市）、<b>Known in advance</b>（如假期、排定促銷）同 <b>Observed only in past</b>（如過去客流量）三種協變量；設定 <b>Context window</b> 與 <b>Forecast horizon</b></td></tr>
+<tr><td><b>AutoML Image</b></td><td>分類（單／多標籤）、Object Detection、Segmentation</td><td>支援匯出 <b>Edge 模型</b>（TFLite / CoreML / Coral Edge TPU / Container）做離線低延遲推論</td></tr>
+<tr><td><b>AutoML Text &amp; Video</b></td><td>文本分類、實體抽取、情緒；影片動作與物件追蹤</td><td>注意：好多傳統 NLP 任務（摘要、分類、抽取）而家喺考題亦可能由 <b>Gemini（Prompting / SFT）</b> 取代，視乎題目有冇要求固定低延遲分類器或 Edge 部署</td></tr>
+</table>
+
+<div class="box exam"><span class="label">⭐ 考試重點：AutoML Tabular 資料切分（Data Split）</span>
+<ul>
+  <li><b>Random split（預設 80/10/10）</b>：資料獨立同分佈（i.i.d.）時使用</li>
+  <li><b>Chronological split（按時間欄位切分）</b>：資料隨時間變化（例如購買行為），避免用未來資料訓練預測過去</li>
+  <li><b>Manual split（指定 <code>TRAIN / VALIDATE / TEST</code> 欄位）</b>：<b>高頻考題！</b>如果題目話「模型將來要對<b>從未喺訓練集出現過嘅新分店／新病人／新用戶</b>做預測」，必須用 Manual split <b>按群組（store_id / patient_id）隔離</b>，確保同一間分店唔會同時出現喺訓練集同測試集！</li>
+</ul>
+</div>
+
+<div class="box warn"><span class="label">⚠️ 常見陷阱：AutoML Tabular 唔等於「最平最快」</span><p>AutoML Tabular 訓練需要設定最低 node-hour budget，跑一次往往要<b>數小時</b>而且費用較高。如果題目強調「<b>快速迭代、低成本、高可解釋性</b>」嘅原型階段，BigQuery ML 線性模型或者喺 Workbench 跑 scikit-learn 會比 AutoML 更合適。</p></div>
+
+<h2>3. Google Cloud 預訓練 AI API 速查表</h2>
+<table>
+<tr><th>API / 服務</th><th>核心功能</th><th>常見考題陷阱與升級路線</th></tr>
+<tr><td><b>Cloud Vision AI</b></td><td>圖片標籤（Label detection）、人臉／地標／Logo 偵測、SafeSearch（成人／暴力內容過濾）、通用 OCR（<code>DOCUMENT_TEXT_DETECTION</code>）</td><td>識別公司自家產品 SKU → 唔夠用，要改 <b>AutoML Image</b> 或 <b>Vision Product Search</b>；結構化表單／發票 → 用 <b>Document AI</b></td></tr>
+<tr><td><b>Video Intelligence AI</b></td><td>影片標籤、鏡頭切換（Shot change）、SafeSearch、語音轉錄、物件追蹤、文字偵測</td><td>預設支援 GCS 上嘅影片非同步批次分析；即時串流可配 Streaming API</td></tr>
+<tr><td><b>Cloud Natural Language AI</b></td><td>情緒分析（Sentiment score &amp; magnitude）、實體識別（Entity）、句法分析（Syntax）、內容分類（Content classification）、文字審核（Moderation）</td><td>需要抽取企業專有領域實體（如醫療病歷代碼）→ <b>AutoML Entity Extraction</b> 或 <b>Gemini Structured Output</b></td></tr>
+<tr><td><b>Cloud Translation</b></td><td>即時多語言翻譯、語言偵測、批次翻譯（支援 PDF/DOCX 文件格式保留）</td><td>只需統一專有名詞／品牌名譯法 → <b>Glossary（詞彙表）</b>（唔使重訓！）；要學習特定行業翻譯風格 → <b>AutoML Translation</b> 或 Translation LLM + Adaptive Translation</td></tr>
+<tr><td><b>Speech-to-Text / Text-to-Speech</b></td><td>語音轉文字（Chirp 模型、多講者區分 Diarization、即時串流、電話音質優化）與自然語音合成</td><td>專有名詞辨識率低 → 用 <b>Speech Adaptation（Phrase Hints / Boost）</b>，唔使自己從零訓練語音模型！</td></tr>
+</table>
+
+<h2>4. 垂直業界 AI 方案（Specialized Solutions）</h2>
+<ul>
+  <li><b>Document AI</b>：將非結構化文件（PDF、掃描發票、W-2 稅表、合約、護照）轉成結構化 JSON Key-Value Pairs。提供三層處理器：
+    <ol>
+      <li><b>General Processors</b>：Enterprise Document OCR、Form Parser（通用鍵值對與表格）</li>
+      <li><b>Specialized Processors</b>：Invoice Parser、Receipt Parser、Identity / Lending / Procurement 專用預訓練模型</li>
+      <li><b>Custom Processors（Workbench）</b>：Custom Extractor / Classifier / Splitter，配 <b>Human-in-the-Loop（HITL）</b>將低信心度文件自動轉交人工複核！</li>
+    </ol>
+  </li>
+  <li><b>Vertex AI Search for Commerce（原 Recommendations AI / Retail API）</b>：專為電商設計嘅個人化推薦（首頁「猜你喜歡」、結帳「經常一起購買」、相似商品）與電商搜尋；自動處理冷啟動（cold-start）、即時點擊回流與轉化率／營收優化，<b>唔使自己寫 Matrix Factorization 或 Two-Tower 模型</b>！</li>
+  <li><b>Contact Center AI（CCAI）＋ Dialogflow CX</b>：客服中心端到端方案：<b>Dialogflow CX</b>（虛擬語音／文字客服，支援複雜狀態機 Flow）、<b>Agent Assist</b>（即時向真人客服推薦知識庫文章與回覆）、<b>CCAI Insights</b>（分析通話錄音情緒、熱門客訴主題）。</li>
+  <li><b>Healthcare Natural Language AI / Medical Imaging Suite</b>：針對醫療領域（HL7 / FHIR / DICOM）嘅合規專用 AI 服務。</li>
+</ul>
+
+<div class="box tip"><span class="label">💡 考試快速辨認口訣</span><p>見到 <b>發票／表單／合約／掃描 PDF + 人工覆核</b> → <b>Document AI + HITL</b>；見到 <b>電商網站推薦／提升 CTR 與營收／最少工程量</b> → <b>Vertex AI Search for Commerce (Recommendations AI)</b>；見到 <b>客服中心即時輔助真人座席</b> → <b>CCAI Agent Assist</b>。</p></div>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 一間電商公司有數千種商品，想喺商品頁加入「相似商品推薦」同喺結帳頁加入「加購推薦」，要求最快上線並最大化購買轉化率，團隊人手有限。應該揀邊個方案？</summary><p><b>Vertex AI Search for Commerce（Recommendations AI）</b>。佢係全受管電商推薦服務，原生支援商品目錄與用戶事件串流，自動處理冷啟動並直接針對轉化率／營收優化，比自建 BQML Matrix Factorization 或 Two-Tower 模型快得多。</p></details>
+<details class="q"><summary>Q2. 一間跨國企業用 Cloud Translation 翻譯技術支援文章，發現產品代號同公司術語成日被錯譯，想以最少成本同時間修正，點做？</summary><p>喺 Cloud Translation 建立 <b>Glossary（詞彙表）</b>指定專有名詞嘅對應譯法。唔需要收集大量句對去訓練 AutoML Translation。</p></details>
+<details class="q"><summary>Q3. 連鎖餐廳想用 AutoML Tabular 預測「新開幕分店」嘅首月營業額，訓練資料包含現有 200 間分店嘅歷史紀錄。應該點設定資料切分？</summary><p>使用 <b>Manual split</b>，將資料<b>按分店 ID（<code>store_id</code>）分組切分</b>，確保測試集同驗證集入面嘅分店完全冇出現過喺訓練集，從而真實反映模型對未見過新分店嘅泛化能力。</p></details>
+<details class="q"><summary>Q4. 會計部每月收到幾萬份唔同供應商格式嘅 PDF 發票，要自動抽出供應商名、總金額同明細表，信心度低過 90% 要彈俾人手核對。應該用咩服務？</summary><p><b>Document AI（Invoice Parser）＋ Human-in-the-Loop（HITL）</b>。唔好揀 Vision AI OCR 加自寫 Regex（格式一變就壞）。</p></details>
+<details class="q"><summary>Q5. 工場質檢鏡頭要喺無網絡連線嘅邊緣裝置上即時（&lt;20 ms）辨識自家產品 5 種外觀瑕疵，團隊唔熟 TensorFlow 程式碼，應該用咩？</summary><p>用 <b>Vertex AI AutoML Image（Edge 選項）</b>訓練分類或物件偵測模型，然後匯出成 <b>TensorFlow Lite / Coral Edge TPU</b> 模型部署喺邊緣裝置離線推論。</p></details>
+<details class="q"><summary>Q6. 客服通話語音轉文字成日將公司新產品名稱同內部縮寫認錯，點樣最簡單提升 Speech-to-Text 準確率？</summary><p>使用 Speech-to-Text 嘅 <b>Speech Adaptation（Phrase Hints / Boost）</b>，將專有名詞清單同加權值傳入 API，唔需要自己重新訓練語音識別模型。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li><b>四級優先順序</b>：Pre-trained API / Document AI → BigQuery ML → AutoML → Custom Training</li>
+<li><b>AutoML Tabular / Forecasting</b>：最少 <b>1,000 列</b>；預測未見群組用 <b>Manual group split</b>；時間序列用 <b>Chronological split</b></li>
+<li><b>AutoML Image Edge</b>：可匯出 TFLite / CoreML / Coral Edge TPU 做離線低延遲推論</li>
+<li><b>Translation</b>：專有名詞固定譯法 = <b>Glossary</b>；風格領域適配 = <b>AutoML / Adaptive Translation</b></li>
+<li><b>Speech-to-Text</b>：專有名詞加權 = <b>Speech Adaptation（Phrase Hints）</b></li>
+<li><b>業界方案</b>：發票表單 = <b>Document AI (+ HITL)</b>；電商推薦 = <b>Recommendations AI / Vertex AI Search for Commerce</b>；客服中心 = <b>CCAI + Dialogflow CX</b></li>
+</ul></div>
+</main>
+</body>
+</html>

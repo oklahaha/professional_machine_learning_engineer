@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>PMLE · Section 12 · Vertex AI Pipelines (KFP vs TFX) &amp; Consistency</title></head>
+<body>
+<span class="crumb">5.0 Pipelines › Section 12</span>
+<main>
+<p class="meta">Google Cloud PMLE · Section 12 · Topic 5.1 · Vertex AI Pipelines, KFP v2 vs TFX vs Cloud Composer, GCPC, TFDV, TFMA &amp; tf.Transform</p>
+<h1>Vertex AI Pipelines（KFP vs TFX）、Cloud Composer 與訓練推論一致性</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>精準區分三大編排工具：<b>Vertex AI Pipelines（KFP SDK v2）</b>、<b>TFX（TensorFlow Extended）</b>與 <b>Cloud Composer（Managed Apache Airflow）</b></li>
+    <li>掌握 <b>Google Cloud Pipeline Components（GCPC）</b>、Step Caching 同自動寫入 ML Metadata</li>
+    <li>用 <b>TFDV（資料驗證）</b>與 <b>TFMA（分群模型驗證）</b>建立自動化品質關卡，確保新模型喺每個關鍵客群都過關先推上線</li>
+    <li>徹底掌握用 <b><code>tf.Transform</code>（TFT）</b>、Keras Preprocessing Layers、BQML <code>TRANSFORM</code> 與 Feature Store 消除 <b>Training-Serving Skew</b></li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li><b>Vertex AI Pipelines（KFP SDK v2）係 GCP ML 流水線嘅預設首選</b>：全無伺服器（按次執行計費、零閒置叢集費）、支援所有框架（TF/PyTorch/XGBoost/sklearn/BQML）、原生整合 ML Metadata 同 Artifact Caching</li>
+    <li><b>幾時先揀 TFX（Q252）？</b>Google 官方指引非常明確：<b>只有當你用 TensorFlow 並且處理 TB 級結構化或文字資料</b>時先揀 TFX！用 PyTorch、scikit-learn 或純影像視覺流程，一律用 <b>Kubeflow Pipelines（KFP）SDK</b>！</li>
+    <li><b>Cloud Composer（Apache Airflow）</b>：長開 GKE 叢集（有固定基礎費用），適合<b>複雜企業數據工程 ETL（跨 BigQuery/Dataproc/Dataflow/外部系統）</b>或已有 Airflow 團隊，唔係純 ML 實驗／模型流水線嘅最平無伺服器選擇</li>
+    <li><b><code>tf.Transform</code>（TFT）係防止 Training-Serving Skew 嘅王牌</b>：喺 <b>Dataflow</b> 上做全資料集統計（計算 mean、std、vocabulary），再將計算出嚟嘅常數同轉換邏輯<b>固化成 TensorFlow Graph 嵌入 SavedModel</b>，推論時完全零偏差！</li>
+    <li><b>TFMA（TensorFlow Model Analysis）</b>做 <b>Sliced Evaluation（分群切片評估）</b>＋ <b>Blessing Gate</b>：新模型必須喺整體同各個關鍵子群體（例如所有地區、年齡層）都勝過現有冠軍模型先放行給 Pusher 部署！</li>
+  </ol>
+</div>
+
+<h2>1. 流水線編排器選型矩陣（高頻必考！）</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：KFP vs TFX vs Cloud Composer</span>
+<table>
+<tr><th>工具</th><th>架構模式</th><th>支援框架</th><th>幾時揀佢</th></tr>
+<tr><td><b>Vertex AI Pipelines（KFP SDK v2）</b></td><td><b>全無伺服器</b>（只為執行中嘅元件計費），編譯為 YAML</td><td><b>全部</b>（TF、PyTorch、XGBoost、sklearn、BQML、AutoML、GenAI）</td><td><b>ML 流水線預設首選！</b>需要 ML Artifact 血統追蹤、快取重跑、跨框架彈性、零叢集運維</td></tr>
+<tr><td><b>TFX（TensorFlow Extended）</b></td><td>可跑於 Vertex AI Pipelines（底層 Dataflow 執行 Beam）</td><td><b>僅限 TensorFlow</b></td><td><b>嚴格條件（Q252）</b>：使用 <b>TensorFlow</b> ＋ 處理 <b>TB 級結構化／文字資料</b>，需要開箱即用嘅 TFDV + TFT + TFMA 企業套件</td></tr>
+<tr><td><b>Cloud Composer（Apache Airflow）</b></td><td>受管 GKE Airflow 叢集（<b>持續計費</b>）</td><td>通用（任何 Bash/Python/GCP Operator）</td><td>主要係複雜 <b>Data Engineering / ETL DAG</b>（多資料源匯流、資料倉儲排程）、團隊已熟 Airflow、或跨雲編排</td></tr>
+</table>
+</div>
+
+<h3>TFX 七大標準元件流水線</h3>
+<pre class="plain"><code>  ExampleGen (ingest &amp; split)
+      │
+      ▼
+  StatisticsGen ──&gt; SchemaGen ──&gt; ExampleValidator (TFDV: detect anomalies/skew!)
+      │
+      ▼
+  Transform (tf.Transform on Dataflow: emit SavedModel transform graph!)
+      │
+      ▼
+  Trainer ──&gt; Evaluator (TFMA: sliced metrics vs blessed baseline!)
+                  │  (only if BLESSED!)
+                  ▼
+               Pusher (deploy to Vertex AI Endpoint / Registry)</code></pre>
+
+<h2>2. KFP v2 元件類型、Caching 與 GCPC</h2>
+<ul>
+  <li><b>Lightweight Python Components（<code>@dsl.component</code>）</b>：最簡單！直接喺 Python 函數加上 decorator，Vertex AI 自動喺輕量容器內執行。</li>
+  <li><b>Containerized Components（<code>@dsl.container_component</code>）</b>：自訂 Docker image，適合需要特殊系統依賴、GPU 訓練或 C++ 庫嘅步驟。</li>
+  <li><b>Google Cloud Pipeline Components（GCPC）</b>：Google 官方預建好嘅 KFP 元件，直接調用 Vertex AI 服務而唔使自己寫 API wrapper——包括 <code>AutoMLTabularTrainingJobRunOp</code>、<code>CustomTrainingJobOp</code>、<code>BigqueryQueryJobOp</code>、<code>ModelUploadOp</code>、<code>EndpointCreateOp</code>、<code>ModelDeployOp</code>、<code>BatchPredictionJobOp</code> 同 <b><code>autosxs_pipeline</code></b>！</li>
+  <li><b>Execution Caching（<code>enable_caching=True</code>，預設開啟）</b>：如果某個 step 嘅程式碼同輸入參數／資料完全冇變，Vertex AI Pipelines 直接重用上次成功嘅輸出 Artifact（省時間同運算費）。<b>注意</b>：若某個步驟要每次都拉取「今日最新」嘅動態 SQL 表，記得對該步驟設 <b><code>.set_caching_options(False)</code></b>！</li>
+</ul>
+
+<pre><code>from kfp import dsl
+from kfp.dsl import Dataset, Input, Metrics, Model, Output
+
+@dsl.component(base_image="python:3.11", packages_to_install=["scikit-learn", "pandas"])
+def evaluate_model(
+    test_data: Input[Dataset],
+    model_artifact: Input[Model],
+    metrics: Output[Metrics],
+) -&gt; bool:
+    # Compute PR-AUC on test slices and log to Vertex AI ML Metadata
+    pr_auc = 0.91
+    metrics.log_metric("pr_auc", pr_auc)
+    return pr_auc &gt;= 0.88  # Blessing gate for downstream deploy step
+
+@dsl.pipeline(name="churn-retrain-pipeline")
+def churn_pipeline(bq_table: str):
+    # Conditionally deploy ONLY if validation gate passes
+    eval_task = evaluate_model(test_data=..., model_artifact=...)
+    with dsl.If(eval_task.output == True):
+        # Call GCPC ModelUploadOp / ModelDeployOp here
+        pass</code></pre>
+
+<h2>3. 確保訓練與推論一致：消除 Training-Serving Skew</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：四大防 Skew 機制總整理</span>
+<table>
+<tr><th>方案</th><th>適用場景</th><th>點解可以杜絕 Skew</th></tr>
+<tr><td><b><code>tf.Transform</code>（TFT）</b></td><td>TensorFlow ＋ 大規模全資料集統計轉換（mean/std/vocab/quantiles）</td><td>喺 Dataflow 計算全量統計後輸出一個 <b>TF Transform Graph 併入 SavedModel</b>，推論自動重放相同數學公式與常數</td></tr>
+<tr><td><b>Keras Preprocessing Layers</b></td><td>TensorFlow/Keras（中小至中大型資料，<code>Normalization</code>、<code>StringLookup</code>、<code>TextVectorization</code>）</td><td><code>adapt()</code> 學習統計量後直接成為模型第一層，隨 SavedModel 一齊儲存同推論</td></tr>
+<tr><td><b>BigQuery ML <code>TRANSFORM</code></b></td><td>BigQuery ML 模型</td><td><code>TRANSFORM(...)</code> 內嘅 <code>ML.STANDARD_SCALER</code> 等規則鎖定統計值並隨模型保存與匯出</td></tr>
+<tr><td><b>Vertex AI Feature Store</b></td><td>線上推論需要複雜歷史聚合特徵（跨團隊、任何框架）</td><td>離線訓練與線上推論全部由同一套 Feature Definition 產出並同步至 Online Store</td></tr>
+</table>
+</div>
+
+<div class="box tip"><span class="label">💡 Instance-level vs Full-pass Transformations</span><p>如果轉換係 <b>Instance-level（逐筆獨立，唔靠其他樣本）</b>，例如將金額取 \( \log(x+1) \) 或由日期抽出「星期幾」，只要訓練同推論共用同一段邏輯即可（例如喺 BigQuery 批次推論直接行同一條 SQL，Q46）。但只要係 <b>Full-pass（依賴整個訓練集統計值，例如 Z-score、TF-IDF、Vocabulary ID）</b>，就<b>必須</b>用 TFT / Keras Preprocessing Layer / BQML <code>TRANSFORM</code> 鎖死訓練期統計參數！</p></div>
+
+<h2>4. 資料驗證（TFDV）與模型驗證關卡（TFMA）</h2>
+<ul>
+  <li><b>TFDV（TensorFlow Data Validation）</b>：自動推斷訓練資料 <b>Schema</b>（欄位型別、缺失比例、類別允許值域），每次重訓前自動核對新資料有冇<b>新增未知類別、數值超出合理範圍、缺失率暴增或 Skew/Drift</b>——資料壞咗就直接中止流水線，避免「垃圾進、垃圾出（Garbage in, Garbage out）」！</li>
+  <li><b>TFMA（TensorFlow Model Analysis）</b>：喺大量資料上計算整體指標同時做 <b>Slicing（按地區、裝置、性別、年齡分組）</b>，防止出現「整體準確率升咗 1%，但少數關鍵地區／群組跌咗 15%」嘅盲點。只有所有切片都通過門檻（<b>Blessed</b>），先允許自動部署！</li>
+</ul>
+
+<div class="box link"><span class="label">🔗 跨章連結</span><p>寫好流水線後，點樣用 <b>Cloud Build＋Artifact Registry＋Eventarc/Scheduler/Model Monitoring</b> 實現完整 MLOps Level 2（CI/CD/CT），請看下一頁 <a href="s13.html">Section 13</a>。</p></div>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 電腦視覺團隊用 PyTorch 訓練衛星影像分割模型，想建立自動化無伺服器 ML 訓練與部署流水線並追蹤每次執行嘅 Artifact 血統。應該揀 TFX、KFP SDK（Vertex AI Pipelines）定 Cloud Composer？</summary><p>揀 <b>Vertex AI Pipelines（KFP SDK v2）</b>。TFX 僅支援 TensorFlow 且專為 TB 級結構化／文字資料設計；Cloud Composer 要長開 GKE 叢集（非無伺服器且無原生 ML Artifact 血統）；KFP SDK 支援任何框架兼全無伺服器。</p></details>
+<details class="q"><summary>Q2. 一個 TensorFlow 模型需要計算 5 TB 歷史交易嘅 Z-score 同商品名稱詞彙表（Vocabulary），並確保將來部署到 Vertex AI Endpoint 做單筆線上推論時計算方式 100% 一致。應該用邊個工具做前處理？</summary><p>使用 <b><code>tf.Transform</code>（TFT，運行於 Dataflow）</b>。佢會對 5 TB 訓練集做全量統計，並將統計常數與轉換圖直接嵌入匯出嘅 TensorFlow SavedModel，徹底杜絕線上推論時嘅 Training-Serving Skew。</p></details>
+<details class="q"><summary>Q3. 團隊嘅 Vertex AI Pipeline 每日定時執行，第一步係讀取 BigQuery 嘅 <code>daily_features</code> 表（表名冇變但每日資料有更新）。點解發現連續三日訓練出嚟嘅模型完全一樣，第一步幾乎 1 秒就跳過？</summary><p>因為 Vertex AI Pipelines 預設開啟 <b>Execution Caching（<code>enable_caching=True</code>）</b>，輸入參數（表名字串）冇變導致系統重用咗舊快取！應該喺該讀取資料元件上明確關閉快取（<code>.set_caching_options(False)</code>）或傳入當日日期作為參數。</p></details>
+<details class="q"><summary>Q4. 團隊新訓練嘅推薦模型整體 AUC 比線上舊模型高 0.5%，但上線後「新註冊用戶」群組嘅轉化率暴跌。喺自動部署前應該加入咩驗證關卡防止再發生？</summary><p>喺流水線加入 <b>Sliced Evaluation（如 TFMA Evaluator 元件）</b>，設定 Blessing 門檻要求新模型唔止整體 AUC 要勝過舊模型，喺每個關鍵子群體（如新用戶 vs 舊用戶、各主要地區）都必須達標先准部署。</p></details>
+<details class="q"><summary>Q5. 資料工程團隊已經有一個大型 Cloud Composer（Airflow）環境，負責每日由 15 個外部 ERP 系統拉資料入 BigQuery 同 Dataproc 做企業數據倉儲 ETL，並想喺所有表更新完後觸發一次 Vertex AI Pipeline 訓練模型。最佳配合方式係乜？</summary><p>保留 <b>Cloud Composer</b> 編排既有嘅跨系統數據 ETL，喺 DAG 最後用 Airflow 嘅 Vertex AI Operator（<code>RunPipelineJobOperator</code>）觸發 <b>Vertex AI Pipelines</b> 執行 ML 訓練、評估與部署——各司其職！</p></details>
+<details class="q"><summary>Q6. 點解喺 Vertex AI Pipelines 內應該優先使用 Google Cloud Pipeline Components（GCPC）而唔係自己寫 Python 呼叫 REST API？</summary><p>GCPC 由 Google 官方維護、開箱即用，會自動記錄標準化嘅 <b>Vertex AI ML Metadata Artifacts</b>（Dataset、Model、Endpoint 血統）、處理長任務輪詢重試與權限，大幅減少樣板程式碼同維護成本。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li><b>編排選型</b>：預設 ML 流水線 = <b>Vertex AI Pipelines（KFP v2）</b>；<b>僅 TF + TB 級表格/文字</b> = <b>TFX</b>；通用跨系統資料 ETL / 既有 Airflow = <b>Cloud Composer</b></li>
+<li><b>防 Skew</b>：全量統計（TF 大資料）= <b><code>tf.Transform</code>（Dataflow）</b>；Keras 內建層 = Preprocessing Layers；BQML = <code>TRANSFORM</code>；跨隊線上特徵 = Feature Store</li>
+<li><b>品質關卡</b>：資料異常／Schema 檢查 = <b>TFDV</b>；分群切片評估＋Blessing = <b>TFMA</b></li>
+<li><b>Caching 陷阱</b>：動態更新但參數名唔變嘅資料步驟，記得關掉 <b><code>enable_caching=False</code></b></li>
+</ul></div>
+</main>
+</body>
+</html>

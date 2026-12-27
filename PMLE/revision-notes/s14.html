@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>PMLE · Section 14 · AI Security, Responsible AI &amp; Fairness</title></head>
+<body>
+<span class="crumb">6.0 Monitoring › Section 14</span>
+<main>
+<p class="meta">Google Cloud PMLE · Section 14 · Topic 6.1 · Model Armor, Prompt Injection, VPC-SC, Responsible AI, Bias Types, Fairness Metrics &amp; WIT/LIT</p>
+<h1>AI 安全、隱私防禦、Responsible AI 與公平性評估</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>識別傳統 ML 與 <b>Generative AI 系統嘅安全威脅</b>（Data Exfiltration、Prompt Injection、Jailbreaking、Data Poisoning、PII Leakage）並揀啱 GCP 防禦服務</li>
+    <li>掌握 <b>Model Armor</b>、<b>Sensitive Data Protection（DLP）</b>、<b>Safety Filters</b> 與 <b>VPC Service Controls</b> 嘅縱深防禦組合</li>
+    <li>辨認常見 <b>數據與人類偏差（Bias Types）</b>、選擇合適嘅<b>公平性指標（Fairness Metrics）</b>並善用 <b>WIT、LIT 與 Model Cards</b></li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li><b>防護 LLM 免受 Prompt Injection、Jailbreak、惡意網址與敏感資料外洩</b> → <b>Google Cloud Model Armor</b>（原生護欄服務，統一掃描輸入 Prompt 與輸出 Response！）＋ <b>Vertex AI Safety Filters</b> ＋ <b>Sensitive Data Protection（DLP）</b></li>
+    <li><b>防止敏感資料從 Vertex AI / BigQuery / GCS 外洩</b> → <b>VPC Service Controls（VPC-SC）</b>＋ <b>Private Service Connect</b> ＋ <b>CMEK</b> ＋ <b>Least Privilege IAM</b></li>
+    <li><b>Data Poisoning（資料投毒）防禦</b>：嚴格驗證訓練資料來源（TFDV 異常檢查）、鎖定資料存取權限（IAM）、監察標註品質、部署前過 <b>TFMA / Golden Eval Set</b> 關卡</li>
+    <li><b>三大公平性指標</b>：<b>Demographic Parity</b>（各組陽性預測率相同）、<b>Equal Opportunity</b>（各組 <b>TPR / Recall</b> 相同，最常用於貸款／招聘等有利結果）、<b>Equalized Odds</b>（各組 TPR <b>同 FPR</b> 都相同）</li>
+    <li><b>互動式偏差與反事實診斷工具</b>：<b>What-If Tool（WIT）</b>（表格／視覺切片、閾值優化、公平性比較）；<b>Learning Interpretability Tool（LIT）</b>（專長 <b>NLP / 文字 / LLM</b> 同表格嘅反事實分析與注意力視覺化）；<b>Model Cards</b>（向利害關係人公開模型用途、限制與各群組表現）</li>
+  </ol>
+</div>
+
+<h2>1. ML 與 GenAI 安全威脅與 GCP 防禦矩陣</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：安全風險 → 標準 GCP 防禦方案</span>
+<table>
+<tr><th>安全風險</th><th>攻擊／風險說明</th><th>GCP 標準防禦方案</th></tr>
+<tr><td><b>Prompt Injection（直接／間接）&amp; Jailbreaking</b></td><td>惡意用戶（或 RAG 檢索到嘅受污染外部網頁）注入指令覆蓋 System Prompt，套取機密或繞過安全規則</td><td><b>Model Armor</b>（專責掃描 Prompt Injection 與 Jailbreak）＋ 嚴格角色隔離（System vs User instruction）＋ 工具呼叫最小權限＋人類審批（HITL）高風險動作</td></tr>
+<tr><td><b>PII / 機密資料外洩至 LLM</b></td><td>員工將客戶信用卡、病歷貼入 Prompt，或 LLM 回覆意外輸出他人的敏感資料</td><td>呼叫前後接入 <b>Model Armor（整合 Sensitive Data Protection / DLP）</b>自動遮罩／攔截 PII；切記 Google Cloud Vertex AI <b>唔會用企業客戶嘅 Prompt/資料去訓練基礎模型</b></td></tr>
+<tr><td><b>幻覺（Hallucination）與錯誤事實</b></td><td>LLM 自信地編造不存在嘅條文、數據或引用</td><td><b>Grounding（RAG：Vertex AI Search / Google Search）</b>＋ 強制引用來源（Citations）＋ 降低 <code>temperature</code> ＋ 用 Gen AI Evaluation 監測 Groundedness 分數</td></tr>
+<tr><td><b>有害內容（Toxicity / Hate / Harassment）</b></td><td>生成違法、暴力或仇恨言論</td><td><b>Vertex AI Safety Filters</b>（調整各類別阻擋門檻）＋ <b>Model Armor</b> 內容審核</td></tr>
+<tr><td><b>Data Exfiltration（雲端資料外洩）</b></td><td>被盜帳密或惡意程式碼喺 Workbench / Training Job 內將機密資料傳出公網或外部專案</td><td><b>VPC Service Controls（Service Perimeter）</b>＋ 關閉 Notebook 公開 IP（Private IP）＋ Private Service Connect</td></tr>
+<tr><td><b>Data Poisoning（訓練資料投毒）</b></td><td>攻擊者喺公開回饋／社群資料混入惡意標註，植入後門或破壞模型準確率</td><td>資料血統與存取控管（IAM + ML Metadata）、<b>TFDV</b> 偵測異常分佈變化、離線 Golden Test Set 與 <b>TFMA</b> 驗證關卡</td></tr>
+<tr><td><b>Model Extraction / Inversion</b></td><td>透過大量查詢 API 複製模型或反推訓練集敏感成員</td><td>API Rate Limiting（Apigee / Cloud Armor）、只回傳最終類別而非精確全機率向量（如非必要）、Differential Privacy</td></tr>
+</table>
+</div>
+
+<h2>2. Responsible AI：六大常見偏差（Bias）速查</h2>
+<table>
+<tr><th>偏差類型</th><th>定義與經典例子</th><th>緩解方向</th></tr>
+<tr><td><b>Selection / Sampling Bias（抽樣偏差）</b></td><td>訓練資料未能代表真實目標母體（例如只用手機 App 用戶訓練全體銀行客戶模型，遺漏長者分行客）</td><td>按真實目標分佈分層抽樣、補足代表性不足嘅群體樣本</td></tr>
+<tr><td><b>Reporting Bias（報告偏差）</b></td><td>資料只反映人類傾向記錄嘅極端情況（例如餐廳評論大多係 1 星同 5 星，少有普通 3 星）</td><td>結合隱性行為資料或針對性收集平衡樣本</td></tr>
+<tr><td><b>Automation Bias（自動化偏差）</b></td><td>人類過度盲信自動化系統嘅建議而忽略反證（例如醫生盲從 AI 診斷）</td><td>設計 UI 顯示信心區間與 <b>Explainable AI 依據</b>，培訓人工複核員</td></tr>
+<tr><td><b>Group Attribution Bias（群體歸因偏差）</b></td><td>將個別樣本特徵不當套用到整個群體（包括 In-group bias 與 Out-group homogeneity bias）</td><td>多元化資料標註團隊、分群切片審計</td></tr>
+<tr><td><b>Measurement Bias（量測偏差）</b></td><td>唔同群組用咗唔同準確度嘅感測器、問卷或標註標準（例如某醫院用舊儀器掃描）</td><td>統一資料採集與標註規範、將量測來源納入審計切片</td></tr>
+<tr><td><b>Historical / Implicit Bias（歷史偏差）</b></td><td>真實歷史資料本身蘊含社會既有歧視（例如過去招聘紀錄偏重某一性別），模型原樣學會並放大</td><td><b>注意：單純刪除敏感屬性（如性別／種族）唔足夠！</b>因為郵遞區號、學校等<b>代理特徵（Proxy Features）</b>仍會洩露敏感屬性，必須配合公平性指標評估與調整閾值／重加權！</td></tr>
+</table>
+
+<div class="box warn"><span class="label">⚠️ 常見陷阱：「刪掉性別／種族欄位 = 模型完全公平」？錯！</span><p>呢個叫 <b>Fairness through Unawareness</b>，喺實務同考試中都係錯嘅！因為 <b>Proxy Variables（代理特徵，例如郵遞區號、消費習慣、語言）</b>與敏感屬性高度相關，模型依然會間接歧視。正確做法係保留敏感屬性作<b>離線公平性評估切片（唔一定放作模型輸入）</b>，用公平性指標檢查各群組表現差異並修正！</p></div>
+
+<h2>3. 公平性指標（Fairness Metrics）與診斷工具</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：三大公平性定義</span>
+<ul>
+  <li><b>Demographic Parity（Statistical Parity）</b>：各群體獲得正面預測嘅比例相同：\( P(\hat{Y}=1 \mid A=0) = P(\hat{Y}=1 \mid A=1) \)。適合需要確保資源分配比例一致嘅場景，但當各組真實基準率（Base rate）唔同時會損害準確率。</li>
+  <li><b>Equal Opportunity（機會均等）</b>：<b>各群體嘅 True Positive Rate（Recall）相同</b>：\( P(\hat{Y}=1 \mid Y=1, A=0) = P(\hat{Y}=1 \mid Y=1, A=1) \)。意思係「真正合資格嘅申請人，無論屬於邊個群體，獲批機會都應該一樣」——<b>貸款批核、招聘、獎學金等高頻考點！</b></li>
+  <li><b>Equalized Odds（勝算均等）</b>：更嚴格——各群體嘅 <b>TPR 同 FPR 都要相同</b>（既唔偏袒某組獲批，亦唔偏重誤殺某組）。</li>
+</ul>
+</div>
+
+<h3>評估與透明度工具</h3>
+<table>
+<tr><th>工具</th><th>核心用途</th></tr>
+<tr><td><b>What-If Tool（WIT）</b></td><td>免寫碼互動介面（支援 Vertex AI / TensorBoard / Jupyter）：探索數據切片、做 <b>Counterfactual（反事實）測試</b>（「如果改一個特徵，預測會唔會變？」）、一鍵比較 <b>Group-specific Thresholds</b> 達成 Equal Opportunity / Demographic Parity</td></tr>
+<tr><td><b>Learning Interpretability Tool（LIT）</b></td><td>開源視覺化分析平台，特別擅長 <b>NLP / 文字分類 / LLM</b>（亦支援表格與影像）：支援 Token 顯著性（Salience）、Counterfactual 改字測試、分群錯誤分析</td></tr>
+<tr><td><b>TFMA（Fairness Indicators）</b></td><td>喺大規模資料（TB 級）上自動化計算各敏感群組嘅 FPR、FNR、AUC、PR-AUC，直接嵌入 Vertex AI Pipelines 作部署前公平性關卡</td></tr>
+<tr><td><b>Model Cards</b></td><td>標準化透明文件：清楚列明模型嘅預期用途（Intended use）、唔適用範圍（Out-of-scope）、訓練資料概況、<b>各人口統計群組嘅評估指標</b>同已知倫理限制</td></tr>
+</table>
+
+<div class="box link"><span class="label">🔗 跨章連結</span><p>關於點樣持續監測線上模型有冇 Skew/Drift 同埋用 <b>Explainable AI（Sampled Shapley / IG / XRAI）</b>解釋模型預測，請看最後一頁 <a href="s15.html">Section 15</a>。</p></div>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 公司即將推出對外企業級 Gemini 聊天機械人，安全團隊要求統一防範 Prompt Injection、Jailbreak 攻擊、惡意 URL 以及阻止用戶輸入或模型輸出洩漏客戶 PII。最切合嘅 Google Cloud 服務係乜？</summary><p>使用 <b>Google Cloud Model Armor</b>（可整合 Sensitive Data Protection / DLP 模板），喺請求進入模型前同回覆返回用戶前統一進行 Prompt Injection、Jailbreak、惡意網址與敏感資料篩查。</p></details>
+<details class="q"><summary>Q2. 銀行建立貸款自動批核模型，為咗「防止性別歧視」，工程師只係將「性別」欄位由訓練資料刪除就宣稱模型完全公平。點解咁做唔足夠？應該點驗證？</summary><p>因為其他欄位（如職業、消費類別、郵遞區號等 <b>Proxy Features</b>）可能與性別高度相關，模型仍會產生隱性歧視。正確做法係用 <b>TFMA（Fairness Indicators）或 What-If Tool</b> 按敏感群組切片評估 <b>Equal Opportunity（比較各組 TPR / Recall）</b>，檢查合資格申請人喺各組嘅獲批率是否一致。</p></details>
+<details class="q"><summary>Q3. 招聘篩選 AI 要確保「真正具備勝任能力嘅候選人，無論來自邊個背景，獲得面試邀請嘅機率都應該一致」，呢個對應邊個公平性指標？</summary><p><b>Equal Opportunity</b>（各群組嘅 True Positive Rate / Recall 相等）。</p></details>
+<details class="q"><summary>Q4. 團隊做咗一個英文新聞情緒分類 NLP 模型，想互動式檢查模型會唔會因為句入面嘅人名或地名改變而誤判情緒（反事實測試），並視覺化每個單詞嘅重要性。最合適嘅開源工具係乜？</summary><p><b>Learning Interpretability Tool（LIT）</b>。LIT 專長於 NLP / 文字與 LLM 模型嘅反事實（Counterfactual）改寫測試、Token Salience 視覺化同分群誤差診斷。</p></details>
+<details class="q"><summary>Q5. 一間網上外賣平台只根據「願意填寫課後問卷嘅用戶」資料訓練滿意度預測模型，結果模型對沉默大多數用戶表現極差。呢個屬於邊種偏差？</summary><p><b>Selection / Sampling Bias（抽樣偏差）</b>同 <b>Reporting Bias（報告偏差）</b>——主動填問卷嘅人通常情緒較極端，無法代表整體用戶分佈。</p></details>
+<details class="q"><summary>Q6. 醫療 AI 產品準備交俾醫院合規委員會審查，對方要求一份標準化報告講明模型嘅設計用途、禁止使用場景、訓練資料群體分佈以及喺唔同年齡與族群上嘅評估誤差。應該提供乜嘢？</summary><p>提供 <b>Model Card</b>（結合 TFMA Fairness Indicators 嘅分群切片評估結果）。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li><b>GenAI 安全護欄</b>：<b>Model Armor</b>（防 Prompt Injection / Jailbreak / 惡意 URL / PII 整合 DLP）＋ Vertex AI Safety Filters ＋ Grounding（減幻覺）</li>
+<li><b>基建防外洩</b>：<b>VPC Service Controls</b>＋Private Service Connect＋CMEK＋Least Privilege IAM</li>
+<li><b>公平性唔等於刪欄位</b>：留意 <b>Proxy Features</b>！用 <b>TFMA Fairness Indicators / WIT / LIT</b> 做分群切片審計</li>
+<li><b>三大公平性指標</b>：Demographic Parity（陽性預測率相等）、<b>Equal Opportunity</b>（<b>TPR/Recall 相等</b>，有利結果首選）、Equalized Odds（TPR＋FPR 相等）</li>
+<li><b>工具分工</b>：表格互動反事實與閾值調優 = <b>WIT</b>；NLP / LLM 互動分析 = <b>LIT</b>；大規模流水線驗證 = <b>TFMA</b>；透明度文件 = <b>Model Cards</b></li>
+</ul></div>
+</main>
+</body>
+</html>

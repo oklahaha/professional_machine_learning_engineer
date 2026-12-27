@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>PMLE · Section 7 · Model Architecture, Regularization &amp; Debugging</title></head>
+<body>
+<span class="crumb">3.0 Training › Section 7</span>
+<main>
+<p class="meta">Google Cloud PMLE · Section 7 · Topic 3.1 · Model Selection, Overfitting/Underfitting, Regularization, Parameter Counting &amp; Transfer Learning</p>
+<h1>模型架構選擇、框架與過擬合／欠擬合調優</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>針對唔同資料結構（表格、影像、文字、序列、推薦）揀啱模型家族與框架</li>
+    <li>透過 Train / Validation Loss 曲線精準診斷 <b>Overfitting（高方差）</b>、<b>Underfitting（高偏差）</b>與 <b>爆炸／消失梯度</b>並對症下藥</li>
+    <li>熟記 <b>L1 vs L2 正則化</b>、Dropout、BatchNorm、Early Stopping 與 <b>Transfer Learning</b> 微調策略</li>
+    <li>識計神經網絡層嘅參數量（特別留意 <code>use_bias</code>！）同揀啱輸出激活函數＋損失函數組合</li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li><b>結構化表格資料（中小型至大型）</b>：<b>XGBoost / LightGBM（GBDT）</b>通常表現勝過純 DNN 且更易調參；若需極高可解釋性＋快速 baseline → <b>線性／邏輯回歸（加 Feature Cross）</b></li>
+    <li><b>過擬合（Train loss 極低、Val loss 升高）</b> → 增加資料／Data Augmentation、<b>Dropout</b>、<b>L1/L2 正則化</b>、<b>Early Stopping</b>、減少模型容量（層數／神經元）；<b>欠擬合（Train 同 Val loss 都高）</b> → 加大網絡容量、減少正則化、加有效特徵、訓耐啲或調 Learning Rate</li>
+    <li><b>L1（Lasso）</b>傾向將無用特徵權重壓至<b>精確為 0</b>（自動特徵選擇、稀疏模型）；<b>L2（Ridge）</b>將權重平滑縮細防單一權重過大（處理多重共線性）</li>
+    <li><b>Transfer Learning（遷移學習）</b>：資料少且與原領域相似 → <b>凍結 Backbone</b> 只訓新分類頭；資料多或領域差異較大 → 先訓頭，再<b>以極低 Learning Rate 解凍頂層微調（Fine-tuning）</b></li>
+    <li><b>Dense 層參數量公式（高頻計算題 Q39！）</b>：\( (\text{input\_dim} + \text{bias}) \times \text{units} \)，<code>use_bias=True</code>（預設）時加 1，<code>use_bias=False</code> 時唔加！</li>
+  </ol>
+</div>
+
+<h2>1. 模型架構與框架速選表</h2>
+<table>
+<tr><th>問題與資料類型</th><th>首選模型架構</th><th>為何選擇 / 考試要點</th></tr>
+<tr><td><b>表格資料（需高可解釋性 / 快速 baseline）</b></td><td>Linear / Logistic Regression</td><td>權重直接反映特徵方向與大小；唔識自動捕捉非線性交互（需加 Feature Cross）</td></tr>
+<tr><td><b>表格資料（複雜非線性、高精度）</b></td><td><b>XGBoost / LightGBM / CatBoost</b></td><td>原生處理非線性交互與缺失值、訓練快、特徵重要性清晰；唔需要特徵縮放</td></tr>
+<tr><td><b>高維稀疏類別＋連續特徵（廣告 CTR / 推薦排序）</b></td><td><b>Wide &amp; Deep</b> / DeepFM / Two-Tower</td><td>Wide 部分記憶特定特徵交叉（Memorization）；Deep 部分透過 Embedding 泛化（Generalization）</td></tr>
+<tr><td><b>影像分類／物件偵測／分割</b></td><td><b>CNN</b>（ResNet、EfficientNet）或 <b>Vision Transformer（ViT）</b></td><td>善用 <b>Transfer Learning</b>（由 TF Hub / Keras Applications / Model Garden 載入預訓練權重）</td></tr>
+<tr><td><b>自然語言／多模態／長序列</b></td><td><b>Transformer</b>（BERT / T5 / Gemini / Llama）</td><td>Self-Attention 平行處理長距離依賴，全面取代傳統 RNN/LSTM</td></tr>
+<tr><td><b>時間序列預測</b></td><td><code>ARIMA_PLUS</code>（單變量少資料）、Prophet、Temporal Fusion Transformer（TFT）、TimesFM</td><td>多變量大規模預測用 AutoML Forecasting / TFT；單變量細資料（&lt;1000 列）用 BQML <code>ARIMA_PLUS</code></td></tr>
+<tr><td><b>推薦系統（大規模候選召回）</b></td><td><b>Two-Tower Neural Network</b> ＋ Vector Search（ANN）</td><td>User Tower 同 Item Tower 分別產出 Embedding，線上用內積＋ScaNN（Vector Search）毫秒級召回</td></tr>
+</table>
+
+<div class="box warn"><span class="label">⚠️ 經典考題陷阱（Q258 / Q325）：scikit-learn 唔支援 GPU！</span><p>如果題目話「團隊用 <b>scikit-learn</b> 訓練隨機森林／SVM 太慢，想加速但唔想改寫模型架構」，<b>加 NVIDIA GPU（V100/A100）係完全無效嘅</b>（scikit-learn 預設只跑 CPU）！正確優先步驟係用 <b>Deep Learning VM（DLVM）配最佳化嘅向量化 NumPy/SciPy（Intel MKL / OpenBLAS）＋高核心 CPU（<code>n2-highcpu</code> / <code>c2</code>）＋ <code>n_jobs=-1</code></b>，或者喺真係允許換框架時先改用 XGBoost GPU / RAPIDS cuML。</p></div>
+
+<h2>2. 過擬合（Overfitting）vs 欠擬合（Underfitting）診斷</h2>
+<pre class="plain"><code>  Loss
+   │   \          /  &lt;-- Val loss rises = OVERFITTING (High Variance)
+   │    \    ____/       Fix: More data, Augment, Dropout, L1/L2, Early Stop
+   │     \__/_____   &lt;-- Train loss keeps dropping
+   └──────────────────&gt; Epochs
+
+  Loss
+   │   \____________ &lt;-- Both Train &amp; Val loss stay HIGH = UNDERFITTING (High Bias)
+   │    \___________     Fix: Bigger model, Better features, Reduce reg, Tune LR
+   └──────────────────&gt; Epochs</code></pre>
+
+<h3>正則化技術精確對照</h3>
+<table>
+<tr><th>技術</th><th>原理</th><th>考試關鍵細節</th></tr>
+<tr><td><b>L1 正則化（Lasso）</b></td><td>Loss 加上 \( \lambda \sum |w_i| \)</td><td>產生<b>稀疏權重（部分權重精確變 0）</b>，具<b>特徵選擇</b>效果、縮小模型體積</td></tr>
+<tr><td><b>L2 正則化（Ridge / Weight Decay）</b></td><td>Loss 加上 \( \lambda \sum w_i^2 \)</td><td>懲罰大權重令分佈平滑，改善數值穩定性與多重共線性，但唔會令權重變精確 0</td></tr>
+<tr><td><b>Dropout</b></td><td>訓練時隨機將比例 \( p \) 嘅神經元輸出歸零</td><td><b>只在訓練時啟用</b>（推論時關閉並縮放）；相當於隱式模型集成（Ensemble）</td></tr>
+<tr><td><b>Batch Normalization</b></td><td>對每個 mini-batch 嘅層輸出做標準化（減均除標準差）＋可學習縮放偏移</td><td>穩定內部協變量偏移、允許較大 Learning Rate、具輕微正則化效果；推論時使用訓練期累積嘅 moving mean/variance</td></tr>
+<tr><td><b>Early Stopping</b></td><td>監察 Validation Loss，連續 \( k \) 個 epoch（patience）無改善就停訓並還原最佳權重</td><td>防止過擬合同時節省運算成本</td></tr>
+<tr><td><b>Data Augmentation</b></td><td>對訓練圖片旋轉／翻轉／裁剪／調光，或對音訊加噪</td><td><b>只對 Training Set 做</b>；擴增有效樣本多樣性（注意標籤不變性：辨識數字「6」唔可以上下翻轉變「9」！）</td></tr>
+</table>
+
+<h2>3. 輸出層激活函數、損失函數與參數量計算</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：任務 → 輸出層 → 損失函數黃金配對</span>
+<table>
+<tr><th>任務</th><th>輸出層激活函數</th><th>損失函數（Loss）</th></tr>
+<tr><td>回歸（連續數值）</td><td>Linear（無激活）</td><td>MSE / MAE / Huber</td></tr>
+<tr><td>二元分類（Binary）</td><td><b>Sigmoid</b>（1 個輸出神經元）</td><td><b>Binary Cross-Entropy</b></td></tr>
+<tr><td>單標籤多分類（Multi-class，互斥）</td><td><b>Softmax</b>（\( C \) 個神經元，總和為 1）</td><td><b>Categorical Cross-Entropy</b>（one-hot）或 <b>Sparse Categorical Cross-Entropy</b>（整數標籤）</td></tr>
+<tr><td>多標籤分類（Multi-label，非互斥，例如一張相同時有狗同沙灘）</td><td><b>Sigmoid</b>（\( C \) 個獨立神經元）</td><td><b>Binary Cross-Entropy</b>（每個類別獨立二元判斷！）</td></tr>
+</table>
+</div>
+
+<h3>神經網絡參數量計算（實戰必會，對應 Q39！）</h3>
+<pre><code>import tensorflow as tf
+
+model = tf.keras.Sequential([
+    tf.keras.layers.Input(shape=(500,)),
+    tf.keras.layers.Dense(256, activation="relu", use_bias=True),   # (500 + 1) * 256 = 128,256
+    tf.keras.layers.Dense(128, activation="relu", use_bias=True),   # (256 + 1) * 128 =  32,896
+    tf.keras.layers.Dense(2, activation="softmax", use_bias=False), #  128      *   2 =     256
+])
+# Total trainable parameters = 128,256 + 32,896 + 256 = 161,408</code></pre>
+<p><b>卷積層（Conv2D）參數量</b>：\( (k_h \times k_w \times C_{\text{in}} + \text{bias}) \times C_{\text{out}} \)。例如 \( 3 \times 3 \) kernel、輸入 3 通道（RGB）、輸出 32 個 filter（含 bias）＝ \( (3 \times 3 \times 3 + 1) \times 32 = 896 \)。</p>
+
+<h2>4. Transfer Learning 與訓練不穩定排錯</h2>
+<ul>
+  <li><b>梯度消失（Vanishing Gradients）</b>：深層網絡用 Sigmoid/Tanh 導致早期層梯度趨近 0 學唔動 → 改用 <b>ReLU / GELU</b>、加 <b>Residual Connections（Skip Connections）</b>、<b>BatchNorm / LayerNorm</b>、改用 He/Xavier 初始化。</li>
+  <li><b>梯度爆炸（Exploding Gradients）</b>：Loss 突然變 <b><code>NaN</code></b> 或劇烈震盪 → <b>調低 Learning Rate</b>、啟用 <b>Gradient Clipping</b>（<code>clipnorm</code> / <code>clipvalue</code>）、檢查輸入資料有冇 <code>NaN</code>／未縮放極端數值。</li>
+  <li><b>Transfer Learning 四象限策略</b>：
+    <ul>
+      <li><b>資料少＋任務與預訓練相似</b>：凍結全部預訓練層，只訓練新加嘅輸出頭（防過擬合）。</li>
+      <li><b>資料多＋任務相似</b>：先訓頭，再以<b>極低 Learning Rate</b>（例如 \( 10^{-5} \)）解凍頂層或全網微調。</li>
+      <li><b>資料少＋任務差異大</b>：只凍結最底層（通用邊緣／紋理特徵），微調中上層並加強正則化。</li>
+    </ul>
+  </li>
+</ul>
+
+<div class="box link"><span class="label">🔗 跨章連結</span><p>寫好模型之後點揀 CPU/GPU/TPU 同自訂容器上雲訓練，見 <a href="s08.html">Section 8</a>；遇到 OOM、I/O 樽頸或需要多機分散式訓練，見 <a href="s09.html">Section 9</a>。</p></div>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 一個 Keras 模型輸入維度係 500，接 <code>Dense(256, use_bias=True)</code>、<code>Dense(128, use_bias=True)</code>、<code>Dense(2, use_bias=False)</code>，總共有幾多個可訓練參數？</summary><p><b>161,408</b>。第一層 \((500+1)\times 256 = 128,256\)；第二層 \((256+1)\times 128 = 32,896\)；第三層冇 bias，\(128 \times 2 = 256\)；總和 161,408。</p></details>
+<details class="q"><summary>Q2. 一張商品相可能同時屬於多個標籤（例如「紅色」、「連身裙」、「夏季」），輸出層激活函數同損失函數應該點配？</summary><p>呢個係 <b>Multi-label（多標籤非互斥）分類</b>，應該用 <b>Sigmoid 激活函數 ＋ Binary Cross-Entropy Loss</b>（每個標籤獨立輸出 0–1 機率），切忌用 Softmax（Softmax 強迫所有標籤機率總和為 1）。</p></details>
+<details class="q"><summary>Q3. 訓練神經網絡時，Training Accuracy 99.2% 但 Validation Accuracy 只有 68%，而且 Val Loss 隨 Epoch 持續上升。應該採取邊啲措施？</summary><p>典型 <b>Overfitting（高方差）</b>：增加訓練資料／Data Augmentation、加入 <b>Dropout</b> 或 <b>L1/L2 正則化</b>、啟用 <b>Early Stopping</b>、減少模型參數量。唔應該「加大網絡層數」或「減弱正則化」。</p></details>
+<details class="q"><summary>Q4. 模型有 800 個數值特徵，其中大部分係雜訊，團隊想同時減少過擬合並做自動特徵篩選，壓細模型體積。應該揀 L1 定 L2 正則化？</summary><p>揀 <b>L1（Lasso）正則化</b>，因為 L1 懲罰會將無用特徵嘅權重壓成精確嘅 0，達到稀疏化同自動特徵選擇效果。</p></details>
+<details class="q"><summary>Q5. 團隊用 scikit-learn 訓練大型 Random Forest 花咗 4 個鐘，經理提議加一張 NVIDIA V100 GPU 加速，有冇用？應該點改？</summary><p><b>無用</b>，原生 scikit-learn 唔支援 GPU 運算。應該轉用含向量化 NumPy/SciPy 嘅 <b>DLVM 映像＋高核心 CPU（設 <code>n_jobs=-1</code>）</b>；或者改用支援 GPU 嘅框架（如 XGBoost <code>tree_method='hist'</code> + GPU 或 RAPIDS cuML）。</p></details>
+<details class="q"><summary>Q6. 訓練深度網絡頭幾個 epoch 後 Loss 變成 <code>NaN</code>，最可能嘅三個原因同對應修正係乜？</summary><p>(1) <b>Learning rate 太高</b>引發梯度爆炸 → 降低 LR 並加 <b>Gradient Clipping</b>；(2) <b>輸入特徵未標準化或含 <code>NaN</code>/Inf</b> → 清洗同標準化輸入；(3) 數值溢出（例如 <code>float16</code> underflow/overflow）→ 改用 <b><code>bfloat16</code></b> 或開 Loss Scaling。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li><b>模型首選</b>：表格高精度 = <b>XGBoost/GBDT</b>；高可解釋 = 線性＋Feature Cross；影像 = CNN/ViT（Transfer Learning）；文字 = Transformer；大規模召回 = Two-Tower + Vector Search</li>
+<li><b>scikit-learn 加速</b>：<b>唔支援 GPU</b>！用高核心 CPU + DLVM（向量化 NumPy/SciPy）或改 XGBoost GPU</li>
+<li><b>Overfitting</b>（Train低 Val高）：更多資料、Augmentation、Dropout、L1（稀疏特徵選擇）/ L2（平滑權重）、Early Stopping、減容量</li>
+<li><b>Underfitting</b>（兩者都高）：加容量、加有效特徵、減正則化、調 LR</li>
+<li><b>多標籤（非互斥）</b> = <b>Sigmoid + Binary Cross-Entropy</b>；<b>多分類（互斥）</b> = <b>Softmax + Categorical CE</b></li>
+<li><b>Dense 參數量</b>：\( (\text{in} + \text{bias}) \times \text{out} \)（留意 <code>use_bias</code>）</li>
+</ul></div>
+</main>
+</body>
+</html>

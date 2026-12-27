@@ -72,6 +72,10 @@ export default function NotePage({ source, slug }: Props) {
   const ccnaSection =
     source.id === "ccna" && /^s\d+$/.test(note.slug) ? Number(note.slug.slice(1)) : null;
 
+  // For PMLE section pages (s01..s15), link straight into the Quiz filtered to this exam section.
+  const pmleDomain =
+    source.id === "pmle" && /^s\d+$/.test(note.slug) ? Number.parseInt(note.course, 10) : null;
+
   // On the single-page guide, Next advances to the first real revision section instead of
   // rendering two identical "All Revision Notes" pager cards.
   const prevNote = siblings[at - 1];
@@ -147,7 +151,9 @@ export default function NotePage({ source, slug }: Props) {
               href={`${source.base}/${guideNote.slug}`}
               className="mb-2 flex items-center justify-between rounded-[4px] bg-signal/10 px-2.5 py-1.5 text-[13px] font-medium text-signal transition hover:bg-signal/15"
             >
-              <span>v2.0 Exam Guide (29 topics)</span>
+              <span>
+                {guideNote.course} {guideNote.courseTitle} ({guideNote.unitLabel})
+              </span>
               <span aria-hidden>→</span>
             </Link>
           )}
@@ -169,6 +175,16 @@ export default function NotePage({ source, slug }: Props) {
                   className="inline-flex items-center gap-1.5 rounded-md border border-linestrong bg-panel2 px-3 py-1 font-display text-xs font-medium text-signal transition hover:border-signal hover:bg-signal/10"
                 >
                   Practice Section {ccnaSection} Flashcards
+                  <span aria-hidden>→</span>
+                </Link>
+              )}
+              {pmleDomain !== null && !Number.isNaN(pmleDomain) && (
+                <Link
+                  lang="en"
+                  href={`/pmle/quiz?s=${pmleDomain}`}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-linestrong bg-panel2 px-3 py-1 font-display text-xs font-medium text-signal transition hover:border-signal hover:bg-signal/10"
+                >
+                  Practice §{pmleDomain} Quiz
                   <span aria-hidden>→</span>
                 </Link>
               )}
@@ -199,6 +215,23 @@ export default function NotePage({ source, slug }: Props) {
             </div>
           )}
 
+          {pmleDomain !== null && !Number.isNaN(pmleDomain) && (
+            <div className="holo mt-5 flex flex-wrap items-center justify-between gap-3 rounded-lg px-5 py-4">
+              <div>
+                <p className="font-display text-sm font-medium text-paper">Finished reading {note.unitLabel}?</p>
+                <p className="hud-label mt-0.5">
+                  Test yourself on §{pmleDomain} ({note.courseTitle}) multiple-choice questions.
+                </p>
+              </div>
+              <Link
+                href={`/pmle/quiz?s=${pmleDomain}`}
+                className="btn-cyber btn-neon shrink-0 px-4 py-2 text-sm"
+              >
+                Drill §{pmleDomain} Quiz →
+              </Link>
+            </div>
+          )}
+
           <nav aria-label={units} className="mt-5 grid gap-3 sm:grid-cols-2">
             <PagerLink base={source.base} note={prevNote} dir="prev" />
             <PagerLink base={source.base} note={nextNote} dir="next" />
@@ -220,8 +253,10 @@ export default function NotePage({ source, slug }: Props) {
               href={`${source.base}/${guideNote.slug}`}
               className="holo lift flex items-center justify-between rounded-lg px-4 py-3 text-sm font-medium text-signal"
             >
-              <span>v2.0 Exam Guide</span>
-              <span className="hud-label">29 topics →</span>
+              <span>
+                {guideNote.course} {guideNote.courseTitle}
+              </span>
+              <span className="hud-label">{guideNote.unitLabel} →</span>
             </Link>
           )}
           <nav aria-label={`${note.course} ${source.unit}s`} className="holo rounded-lg p-4">

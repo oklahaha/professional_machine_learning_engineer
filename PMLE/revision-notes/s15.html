@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>PMLE · Section 15 · Model Monitoring, Drift/Skew &amp; Explainable AI</title></head>
+<body>
+<span class="crumb">6.0 Monitoring › Section 15</span>
+<main>
+<p class="meta">Google Cloud PMLE · Section 15 · Topic 6.2 · Vertex AI Model Monitoring, Training-Serving Skew, Data/Concept/Attribution Drift &amp; Explainable AI</p>
+<h1>Vertex AI Model Monitoring、Drift／Skew 偵測與 Explainable AI</h1>
+
+<div class="overview">
+  <h3>🎯 本節重點 (Learning outcomes)</h3>
+  <ul>
+    <li>精準分辨線上模型退化嘅四大模式：<b>Training-Serving Skew、Feature/Data Drift、Concept Drift 同 Feature Attribution Drift</b></li>
+    <li>掌握 <b>Vertex AI Model Monitoring</b> 嘅運作條件、距離指標（<b>Jensen-Shannon Divergence</b> vs <b>\( L_\infty \)</b>）與警報重訓整合</li>
+    <li>徹底背熟 <b>Vertex AI Explainable AI</b> 四大方法：<b>Sampled Shapley、Integrated Gradients、XRAI 同 Example-based Explanations</b></li>
+  </ul>
+  <h3>⭐ 考試必溫 Top-5</h3>
+  <ol>
+    <li><b>Training-Serving Skew Detection 必須提供原始訓練資料集（喺雲端）作基準（Q225）</b>！如果訓練資料因法規留喺 on-prem 唔可以上雲，<b>唔可以開 Skew Detection</b>，改開 <b>Feature Drift Detection</b>（比較前後時段嘅線上推論分佈變化）！</li>
+    <li><b>Concept Drift</b> 係 \( P(Y \mid X) \) 變咗（相同特徵 X 而家對應唔同結果 Y，例如疫情改變消費習慣、騙徒轉手法）——淨睇特徵分佈未必發現到，<b>需要收集真實標籤（Ground Truth）評估模型指標</b>先偵測得到！</li>
+    <li><b>Model Monitoring 統計距離</b>：數值特徵（Numerical）用 <b>Jensen-Shannon Divergence（JSD）</b>；類別特徵（Categorical）用 <b>\( L_\infty \)（Chebyshev / L-infinity）distance</b></li>
+    <li><b>Vertex AI Explainable AI 三大歸因演算法（必考！）</b>：
+      <ul>
+        <li><b>Sampled Shapley</b>：模型無關（Model-agnostic），專用於 <b>非可微模型／表格模型（XGBoost、Random Forest、AutoML Tabular、Ensemble）</b></li>
+        <li><b>Integrated Gradients（IG）</b>：梯度為本，專用於 <b>可微深度神經網絡（TF/PyTorch DNN、文字、表格 NN、影像）</b>，需設定有意義嘅 <b>Baseline</b></li>
+        <li><b>XRAI</b>：基於 IG 嘅區域分割歸因，專用於 <b>影像模型（Image models）</b>——高亮清晰嘅「物體區域（Superpixels）」而非雜訊點！</li>
+      </ul>
+    </li>
+    <li><b>Feature Attribution Skew / Drift</b>：監察 Explainable AI 特徵重要性分數係咪隨時間偏移——往往可以比整體精準度大跌<b>更早預警</b>模型壞咗！</li>
+  </ol>
+</div>
+
+<h2>1. 四大生產退化模式精確對照（高頻必考！）</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：Skew vs Feature Drift vs Concept Drift vs Attribution Drift</span>
+<table>
+<tr><th>退化類型</th><th>比較乜嘢？</th><th>需要雲端訓練集？</th><th>需要線上真實標籤？</th><th>典型成因與解法</th></tr>
+<tr><td><b>Training-Serving Skew</b></td><td><b>訓練資料分佈</b> vs <b>即時線上推論資料分佈</b></td><td><b>必須！</b></td><td>唔需要</td><td>訓練同線上前處理唔一致（bug）、單位搞錯（公分 vs 英吋）、抽樣唔代表生產環境 → 用 <b>TFT / Feature Store / BQML TRANSFORM</b> 修正</td></tr>
+<tr><td><b>Feature / Data Drift（Covariate Shift）</b></td><td><b>過去一段時間嘅線上資料</b> vs <b>最近嘅線上資料</b>（\( P(X) \) 變化）</td><td><b>唔需要！</b></td><td>唔需要</td><td>季節性變化、新市場客群湧入、上游感測器偏移 → 觸發自動重訓（CT）納入最新資料</td></tr>
+<tr><td><b>Concept Drift</b></td><td><b>輸入特徵與目標標籤嘅映射關係</b>變化（\( P(Y \mid X) \) 變化）</td><td>唔需要</td><td><b>必須！</b></td><td>欺詐手法升級、經濟突變、流行趨勢轉變 → 記錄預測至 BigQuery、join 真實 Ground Truth 監控 F1/RMSE 並重訓</td></tr>
+<tr><td><b>Feature Attribution Skew / Drift</b></td><td><b>訓練／基準期嘅特徵歸因分數</b> vs <b>線上特徵歸因分數</b></td><td>Skew 要／Drift 唔要</td><td>唔需要</td><td>某個高權重特徵突然失效（如上游變全 0 或改格式），令模型轉為依賴無關特徵 → 提早報警排查上游資料管道！</td></tr>
+</table>
+</div>
+
+<h2>2. Vertex AI Model Monitoring 技術細節</h2>
+<p>Vertex AI Model Monitoring（v2 同時支援 <b>Online Endpoint</b> 同 <b>Batch Prediction</b>！）會持續抽樣推論輸入（Log 寫入 BigQuery），計算分佈距離並在超過閾值時經 <b>Cloud Monitoring</b> 發送警報（Email / Pub/Sub → 觸發自動重訓）：</p>
+
+<table>
+<tr><th>特徵型別</th><th>距離指標</th><th>特性與解讀</th></tr>
+<tr><td><b>數值特徵（Numerical）</b></td><td><b>Jensen-Shannon Divergence（JSD）</b></td><td>對稱、有界於 \( [0, 1] \)（0 = 完全相同，1 = 完全唔同）；將數值切分直方圖桶後計算，比 KL Divergence 更穩健唔會爆去無窮大</td></tr>
+<tr><td><b>類別特徵（Categorical）</b></td><td><b>\( L_\infty \)（Chebyshev）Distance</b></td><td>計算所有類別入面「機率差異最大嗰個類別」嘅絕對差值：\( \max_c |p(c) - q(c)| \)，介乎 \( [0, 1] \)</td></tr>
+</table>
+
+<ul>
+  <li><b>Sampling Rate（抽樣率）</b>：高 QPS 端點唔使記錄 100% 請求（太貴），可設例如 <code>sampling_rate = 0.1</code>（抽樣 10%）降低日誌與分析成本，同時保持統計代表性。</li>
+  <li><b>Monitoring Frequency（監控間隔）</b>：按流量大小設定（例如每小時或每日跑一次監控批次）；流量太細時窗口要拉長先夠樣本數避免誤報。</li>
+  <li><b>Custom Business &amp; Ground Truth Monitoring</b>：Model Monitoring 亦支援計算線上預測輸出分佈漂移（<b>Prediction Drift</b>）；當業務系統稍後收到真實結果（例如 7 日後知道有冇欺詐或點擊），將 Ground Truth 寫入 BigQuery join 預測日誌，計真實 F1 / PR-AUC / RMSE 偵測 <b>Concept Drift</b>！</li>
+</ul>
+
+<div class="box warn"><span class="label">⚠️ 經典考題陷阱（Q225 &amp; Q282）</span>
+<ul>
+  <li><b>陷阱 1（Q225）</b>：題目明言「法規禁止將原始訓練資料上傳到雲端」→ <b>絕對唔可以揀 Training-Serving Skew Detection</b>（因為 Skew 必須比對雲端訓練集）！必須揀 <b>Data / Feature Drift Detection</b>。</li>
+  <li><b>陷阱 2（Q282）</b>：欺詐系統只會派人工覆核「模型標記為欺詐（Predicted Positive）」嘅交易——咁樣只計得到 <b>Precision</b>，<b>絕對計唔到真實 Recall</b>（因為你冇抽查 Predicted Negative，唔知漏放咗幾多宗 False Negatives！）。要估算 Recall 必須亦對模型放行嘅負預測做隨機人工抽檢！</li>
+</ul>
+</div>
+
+<h2>3. Vertex AI Explainable AI 決策指南（必考！）</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：四大 Explainable AI 方法速選表</span>
+<table>
+<tr><th>方法</th><th>適用模型</th><th>適用資料型態</th><th>運作原理與考試關鍵字</th></tr>
+<tr><td><b>Sampled Shapley</b></td><td><b>任何模型（Model-agnostic）</b>，特別係 <b>非可微模型</b>（XGBoost、Random Forest、AutoML Tabular、Ensembles）</td><td><b>Tabular（表格）</b></td><td>源自賽局理論 Shapley Value 嘅蒙地卡羅抽樣近似；<b>唔需要梯度</b>；<code>path_count</code> 愈高越準確但推論延遲愈高</td></tr>
+<tr><td><b>Integrated Gradients（IG）</b></td><td><b>可微模型（Differentiable）</b>（TensorFlow / PyTorch 深度神經網絡）</td><td><b>Tabular NN、Text、Image</b></td><td>沿著由 <b>Baseline（基準輸入）</b> 到實際輸入嘅直線路徑積分輸出對輸入嘅梯度；快過 Sampled Shapley（高維輸入可擴展）；需調 <code>step_count</code>（過低近似誤差高）</td></tr>
+<tr><td><b>XRAI</b></td><td><b>可微影像模型（CNN / ViT）</b></td><td><b>Image（影像）專用</b></td><td>建基於 Integrated Gradients ＋ 過分割（Felzenszwalb superpixels），將像素歸因聚合為<b>連貫語意區域（Regions）</b>，比點狀 IG 雜訊圖易讀得多！</td></tr>
+<tr><td><b>Example-based Explanations</b></td><td>任何可抽出 Embedding 嘅深度模型（支援 <b>Nearest Neighbor search</b>）</td><td>Image、Text、Tabular NN</td><td><b>唔係回傳特徵分數</b>，而係從訓練集搵出喺 Embedding 空間入面<b>最相似嘅 K 個訓練樣本</b>——最適合「用真實案例向業務人員解釋預測」同「<b>捉出訓練集入面標錯標籤（Mislabeled）嘅壞樣本</b>」！</td></tr>
+</table>
+</div>
+
+<h3>Explainable AI 實戰調優與陷阱</h3>
+<ul>
+  <li><b>Baseline（基準點）選擇極關鍵</b>：特徵歸因數值嘅總和等於「當前預測值 − Baseline 預測值」（Completeness 公理）。
+    <ul>
+      <li>表格資料：通常揀訓練集特徵嘅<b>中位數／平均數</b>或眾數（唔好盲目全填 0，例如「體溫 = 0°C」對醫療模型毫無意義！）。</li>
+      <li>影像資料：通常用<b>全黑＋全白兩個 Baselines</b>（避免單用全黑時，黑色物體永遠攞唔到歸因分數！）。</li>
+    </ul>
+  </li>
+  <li><b>Approximation Error（近似誤差）過高點算？</b>如果 <code>explain()</code> 回傳嘅 <code>approximation_error &gt; 0.05</code>：用 <b>Sampled Shapley</b> 時調高 <b><code>path_count</code></b>；用 <b>Integrated Gradients / XRAI</b> 時調高 <b><code>step_count</code></b>（代價係增加推論時間）。</li>
+  <li><b>Global vs Local Explanations</b>：單筆預測嘅歸因叫 <b>Local</b>（回答「點解呢個客被拒批貸款？」）；將整個資料集嘅絕對歸因取平均叫 <b>Global</b>（回答「成個模型整體最睇重邊幾個特徵？」）。</li>
+</ul>
+
+<div class="box link"><span class="label">🔗 跨章連結</span><p>溫完 15 節全部筆記！強烈建議返去 <a href="guide.html">PMLE 考試指南</a> 做一次 3 道跨範疇綜合情境題，然後直接撳下方按鈕刷對應範疇嘅實戰題庫！</p></div>
+
+<h2>自我測驗 Self-test</h2>
+<details class="q"><summary>Q1. 一間醫療機構嘅訓練資料因私隱條例必須留喺地端（on-prem），只准將訓練好嘅模型容器部署上 Vertex AI Endpoint。營運團隊想監測線上模型輸入有冇變化，應該啟用 Skew Detection 定 Feature Drift Detection？</summary><p>啟用 <b>Feature Drift Detection</b>。Training-Serving Skew Detection 必須讀取放喺雲端嘅原始訓練資料集作基準；Feature Drift Detection 只比較線上唔同時段嘅推論輸入分佈，唔需要上傳訓練資料。</p></details>
+<details class="q"><summary>Q2. 電商欺詐模型上線半年，Model Monitoring 顯示所有輸入特徵分佈（Feature Drift）都完全正常無警報，但真實客訴顯示被盜刷漏報率大增。發生咗乜事？要點監控？</summary><p>發生咗 <b>Concept Drift</b>（騙徒手法改變，相同交易特徵 \( X \) 對應欺詐標籤 \( Y \) 嘅條件機率 \( P(Y \mid X) \) 變咗）。必須將推論結果寫入 BigQuery，結合後續確認嘅真實 <b>Ground Truth 標籤</b>定期計算真實 Recall / PR-AUC 並觸發重訓。</p></details>
+<details class="q"><summary>Q3. 你有一個用於貸款審批嘅 <b>XGBoost</b> 模型部署喺 Vertex AI Endpoint，法規要求為每筆拒批提供特徵歸因解釋。應該用 Sampled Shapley、Integrated Gradients 定 XRAI？</summary><p><b>Sampled Shapley</b>。XGBoost 係樹模型（非可微，冇梯度），唔可以用 Integrated Gradients 或 XRAI；Sampled Shapley 係模型無關方法，專用於表格／樹模型。</p></details>
+<details class="q"><summary>Q4. 醫院部署咗一個 TensorFlow CNN 胸肺 X 光異常偵測模型，放射科醫生反映逐像素嘅熱力圖太雜亂睇唔明，希望直接圈出整塊可疑肺部區域。應該揀邊種 Explainable AI 方法？</summary><p><b>XRAI</b>。佢專為可微影像模型設計，基於 Integrated Gradients 再將像素聚合為清晰連貫嘅區域（Superpixels），最適合醫學影像視覺化解釋。</p></details>
+<details class="q"><summary>Q5. 團隊懷疑深度影像分類器喺某類商品上成日誤判係因為訓練資料入面混入咗好多「標錯標籤」嘅圖片，想喺 Vertex AI Explainable AI 入面搵出到底係邊幾張訓練圖片影響咗呢個錯誤預測。應該用邊種方法？</summary><p><b>Example-based Explanations</b>。佢會喺 Embedding 空間搵出對當前預測影響最大（最相似）嘅 K 張訓練集圖片，一眼就捉到誤標樣本。</p></details>
+<details class="q"><summary>Q6. 呼叫 Vertex AI Explainable AI（Integrated Gradients）時，發現 <code>approximation_error</code> 高達 0.14（超過官方建議 0.05 門檻），而且發現黑色汽車嘅歸因分數成日接近零。有邊兩個修正？</summary><p>(1) <b>調高 <code>step_count</code></b>（積分步數）以降低數值積分近似誤差；(2) 將單一「全黑 Baseline」改為<b>「全黑＋全白」多個 Baselines</b>，解決黑色物體與全黑基準差值為零而無歸因嘅盲點。</p></details>
+
+<h2>一頁總結 Cheat sheet</h2>
+<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
+<li><b>四大退化</b>：<b>Skew</b>（訓 vs 線上，<b>要雲端訓練集</b>）；<b>Feature Drift</b>（線上過去 vs 現在，唔要訓練集）；<b>Concept Drift</b>（\( P(Y \mid X) \) 變，<b>要真實 Ground Truth</b>）；<b>Attribution Drift</b>（特徵重要性分佈偏移，提早預警）</li>
+<li><b>Model Monitoring 距離</b>：數值特徵 = <b>Jensen-Shannon Divergence（JSD）</b>；類別特徵 = <b>\( L_\infty \) distance</b></li>
+<li><b>Explainable AI 速配</b>：樹／表格／非可微 = <b>Sampled Shapley</b>（調 <code>path_count</code>）；可微 DNN = <b>Integrated Gradients</b>（調 <code>step_count</code>＋揀啱 Baseline）；影像區域高亮 = <b>XRAI</b>；搵相似訓練圖／捉標錯標籤 = <b>Example-based</b></li>
+<li><b>Recall 陷阱</b>：只覆核 Predicted Positive 計唔到 Recall，必須隨機抽查 Predicted Negative！</li>
+</ul></div>
+</main>
+</body>
+</html>

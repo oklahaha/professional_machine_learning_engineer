@@ -113,7 +113,7 @@ checks, **h** hint, **← →** move.
 
 ## CCNA (`/ccna`)
 
-**999 flashcards** and **38 pages of revision notes** — an exam guide and one page per course section —
+**999 flashcards** and **40 pages of revision notes** — an exam guide, lab simulation and drag-and-drop companion guides, and one page per course section —
 filed under the five domains of the v2.0 exam (from 3 February 2027). Cards are scheduled exactly like the
 DSAI ones, with their own progress and daily limits. The 130 cards on topics v2.0 leaves out sit in a group
 of their own, off until you pick it.
@@ -142,7 +142,7 @@ troubleshooting cases.
 no multiple-choice key. The five filters group questions by the closest v2.0 study domain. The
 bank predates v2.0 and includes older topics. The displayed weights come from the v2.0 guide.
 
-Grading uses the printed key. **Needs review** marks 176 questions where the leading community
+Grading uses the printed key, except for 61 formerly 100%-disputed items verified against Cisco docs and exhibits (59 corrected, 2 confirmed). **Needs review** marks 115 remaining questions where the leading community
 vote differs and three with incomplete or contradictory instructions. Check an answer to see the
 matching revision page, the source explanation where available and any review note. Edit the JSON
 directly for corrections. Keep IDs and option labels stable so saved picks still work.

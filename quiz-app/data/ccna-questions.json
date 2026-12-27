@@ -8640,14 +8640,12 @@
       }
     ],
     "answers": [
-      "C"
+      "B"
     ],
     "domain": 2,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "PC2 and PC7 are in VLAN 14 while PC3 (on SW4) and PC9 (on SW11) are in VLAN 108. To allow PC2 to ping PC7 without disrupting VLAN 108 traffic, the trunks SW4 Gi0/2, SW11 Gi0/2, and SW11 Gi0/1 must allow VLANs 14 and 108, and SW9 Gi0/2 must be a trunk allowing VLAN 14.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 21,
       "title": "VLANs"
@@ -8659,8 +8657,7 @@
         "width": 1000,
         "height": 642
       }
-    ],
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option B (100%)."
+    ]
   },
   {
     "id": 275,
@@ -8684,14 +8681,12 @@
       }
     ],
     "answers": [
-      "C"
+      "D"
     ],
     "domain": 2,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "On Cisco Catalyst IOS XE switches, `no lldp tlv-select management-address` suppresses the Management Address TLV so Cat9K-2 stops advertising its IP address while keeping LLDP enabled.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 14,
       "title": "Router and Switch Basics"
@@ -8703,8 +8698,7 @@
         "width": 415,
         "height": 203
       }
-    ],
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option D (100%)."
+    ]
   },
   {
     "id": 276,
@@ -10185,19 +10179,16 @@
       }
     ],
     "answers": [
-      "B"
+      "A"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "During MAC address learning, a switch inspects the source MAC address of each incoming frame and adds unknown source MAC addresses along with the ingress port to its CAM (MAC address) table.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 9,
       "title": "Ethernet"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option A (100%)."
+    }
   },
   {
     "id": 319,
@@ -14157,19 +14148,16 @@
       }
     ],
     "answers": [
-      "D"
+      "C"
     ],
     "domain": 3,
-    "explanation": "If a router learns two different paths for the same network from the same routing protocol, it has to decide which route is better and will be placed in the routing table. Metric is the measure used to decide which route is better (lower number is better). Each routing protocol uses its own metric. For example, RIP uses hop counts as a metric, while OSPF uses cost.",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "When a router learns two paths to the same prefix from the same routing protocol (EIGRP), it compares the protocol's metric (composite metric for EIGRP, not OSPF cost) and installs the lowest-metric route.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 19,
       "title": "RIP and EIGRP"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option C (100%)."
+    }
   },
   {
     "id": 424,
@@ -19745,14 +19733,12 @@
       }
     ],
     "answers": [
-      "B"
+      "D"
     ],
     "domain": 3,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "In `O IA 192.168.10.32/28 [110/193]`, 110 is the OSPF administrative distance and 193 is the route metric (cost). Host 192.168.10.33 falls within 192.168.10.32/28.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 16,
       "title": "Routing Fundamentals"
@@ -19764,8 +19750,7 @@
         "width": 766,
         "height": 434
       }
-    ],
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option D (100%)."
+    ]
   },
   {
     "id": 576,
@@ -20182,14 +20167,12 @@
       }
     ],
     "answers": [
-      "B"
+      "D"
     ],
     "domain": 4,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "`show ip nat statistics` shows Ethernet0/1 configured as an inside interface, a valid ACL and NAT pool mapping, and zero outside interfaces. Configuring `ip nat outside` on the external interface is required to complete NAT.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 29,
       "title": "NAT"
@@ -20201,8 +20184,7 @@
         "width": 685,
         "height": 567
       }
-    ],
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option D (100%)."
+    ]
   },
   {
     "id": 591,
@@ -22833,19 +22815,16 @@
       }
     ],
     "answers": [
-      "C"
+      "B"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "WPA3 uses AES (CCMP-128 for WPA3-Personal and GCMP-256 for WPA3-Enterprise 192-bit) for frame encryption. SAE (Simultaneous Authentication of Equals) is the key-exchange/authentication mechanism, not the encryption cipher.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 37,
       "title": "Wireless Networking"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option B (100%)."
+    }
   },
   {
     "id": 671,
@@ -25406,14 +25385,12 @@
       }
     ],
     "answers": [
-      "A"
+      "D"
     ],
     "domain": 5,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "In JSON, square brackets `[ ... ]` enclose an ordered array (here containing three objects), while curly braces `{ ... }` enclose objects.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 38,
       "title": "Network Automation"
@@ -25425,8 +25402,7 @@
         "width": 319,
         "height": 129
       }
-    ],
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option D (100%)."
+    ]
   },
   {
     "id": 755,
@@ -25719,19 +25695,16 @@
       }
     ],
     "answers": [
-      "D"
+      "B"
     ],
     "domain": 5,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "Communication between an SDN controller and network applications uses a northbound API, typically a REST API. OpenFlow and NETCONF are southbound protocols between the controller and network devices.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 38,
       "title": "Network Automation"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option B (100%)."
+    }
   },
   {
     "id": 767,
@@ -25821,14 +25794,12 @@
       }
     ],
     "answers": [
-      "D"
+      "A"
     ],
     "domain": 5,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "The exhibit contains a single JSON object enclosed in `{ ... }` with four key-value pairs whose values are arrays (`[ ... ]`).",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 38,
       "title": "Network Automation"
@@ -25840,8 +25811,7 @@
         "width": 588,
         "height": 154
       }
-    ],
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option A (100%)."
+    ]
   },
   {
     "id": 770,
@@ -26601,19 +26571,16 @@
       }
     ],
     "answers": [
-      "C"
+      "A"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "Virtualization software (the hypervisor) manages virtualized services and connects virtual machines and virtual services to external physical interfaces.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 36,
       "title": "Cloud and Virtualization"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option A (100%)."
+    }
   },
   {
     "id": 797,
@@ -26706,19 +26673,16 @@
       }
     ],
     "answers": [
-      "D"
+      "A"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "1000BASE-SX GBIC transceivers use SC fiber connectors, whereas 1000BASE-SX SFP transceivers use smaller LC connectors, requiring an LC-to-SC patch cable.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 10,
       "title": "Ethernet Connection Media"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option A (100%)."
+    }
   },
   {
     "id": 802,
@@ -26775,19 +26739,16 @@
       }
     ],
     "answers": [
-      "A"
+      "D"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "TCP provides reliable delivery using sequence numbers, acknowledgments, and retransmissions, whereas UDP is connectionless and operates without acknowledgments.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 5,
       "title": "The Transport Layer"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option D (100%)."
+    }
   },
   {
     "id": 804,
@@ -26918,19 +26879,16 @@
       }
     ],
     "answers": [
-      "B"
+      "D"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "A Service Set Identifier (SSID) is the human-readable name that identifies a wireless LAN (WLAN) for wireless clients to join.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 37,
       "title": "Wireless Networking"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option D (100%)."
+    }
   },
   {
     "id": 809,
@@ -27199,20 +27157,17 @@
       }
     ],
     "answers": [
-      "B",
-      "D"
+      "A",
+      "E"
     ],
     "domain": 4,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "A point-to-point WAN topology uses a dedicated connection between two sites over a single link without providing built-in redundancy or direct mesh connections between all routers.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 31,
       "title": "WAN"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for options A and E (100%)."
+    }
   },
   {
     "id": 818,
@@ -27986,14 +27941,12 @@
       }
     ],
     "answers": [
-      "C"
+      "D"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "Per Cisco WLC configuration guidelines, configuring a Layer 3 Web Policy (such as Web Passthrough) requires setting Layer 2 Security to None.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 37,
       "title": "Wireless Networking"
@@ -28005,8 +27958,7 @@
         "width": 740,
         "height": 537
       }
-    ],
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option D (100%)."
+    ]
   },
   {
     "id": 841,
@@ -28151,14 +28103,12 @@
       }
     ],
     "answers": [
-      "D"
+      "C"
     ],
     "domain": 2,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "Cisco routers advertise neighbor details (IP address, platform, software version) via CDP by default. Configuring `no cdp enable` on R2's interface g0/2 stops CDP toward R3 while preserving CDP with R1 on g0/1.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 14,
       "title": "Router and Switch Basics"
@@ -28170,8 +28120,7 @@
         "width": 515,
         "height": 89
       }
-    ],
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option C (100%)."
+    ]
   },
   {
     "id": 845,
@@ -28199,20 +28148,17 @@
       }
     ],
     "answers": [
-      "B",
+      "C",
       "D"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "Cisco WLC SIP-based Call Admission Control requires voice traffic on the WLAN to use the Platinum QoS profile and Media Session Snooping to be enabled on the WLAN.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 37,
       "title": "Wireless Networking"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for options C and D (100%)."
+    }
   },
   {
     "id": 846,
@@ -28489,19 +28435,16 @@
       }
     ],
     "answers": [
-      "A"
+      "D"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "A FlexConnect AP locally switches client traffic across multiple SSIDs/VLANs, so the switch port connected to the AP must be configured as an 802.1Q trunk port.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 37,
       "title": "Wireless Networking"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option D (100%)."
+    }
   },
   {
     "id": 855,
@@ -28665,14 +28608,12 @@
       }
     ],
     "answers": [
-      "D"
+      "C"
     ],
     "domain": 2,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "SW1 Fa0/1 allows VLANs 100, 200, and 300 while Fa0/2 only allows 100 and 200, preventing Fa0/2 from bundling. Using `switchport trunk allowed vlan add 300` on Port-channel 1 adds VLAN 300 without removing 100 and 200.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 26,
       "title": "EtherChannel"
@@ -28684,8 +28625,7 @@
         "width": 656,
         "height": 565
       }
-    ],
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option C (100%)."
+    ]
   },
   {
     "id": 860,
@@ -28753,19 +28693,16 @@
       }
     ],
     "answers": [
-      "D"
+      "A"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "After configuring the authentication server and creating the dynamic interface on a Cisco WLC, the next step is creating the WLAN and binding the dynamic interface to it.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 37,
       "title": "Wireless Networking"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option A (100%)."
+    }
   },
   {
     "id": 862,
@@ -29286,14 +29223,12 @@
       }
     ],
     "answers": [
-      "B"
+      "A"
     ],
     "domain": 2,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "In the exhibit, Gi0/1 carries 10.0.0.254/30 (the last usable address in its /30 subnet, while Gi0/0 is .253). Disabling CDP on a single interface uses `no cdp enable` in interface configuration mode (`no cdp run` is global).",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 14,
       "title": "Router and Switch Basics"
@@ -29305,8 +29240,7 @@
         "width": 899,
         "height": 673
       }
-    ],
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option A (100%)."
+    ]
   },
   {
     "id": 878,
@@ -29363,19 +29297,16 @@
       }
     ],
     "answers": [
-      "D"
+      "B"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "An encrypted mobility tunnel between Cisco WLCs encrypts both mobility control traffic (UDP 16666) and mobility data traffic (UDP 16667 via CAPWAP DTLS) rather than using unencrypted EtherIP.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 37,
       "title": "Wireless Networking"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option B (100%)."
+    }
   },
   {
     "id": 880,
@@ -29402,11 +29333,9 @@
       "A"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "Per Cisco WLC documentation, setting Wi-Fi Direct Clients Policy to `Not-Allow` rejects association from Wi-Fi Direct (P2P)-capable devices on the SSID. `P2P Blocking Action: Drop` only drops traffic between already associated clients.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 37,
       "title": "Wireless Networking"
@@ -29418,8 +29347,7 @@
         "width": 1038,
         "height": 447
       }
-    ],
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option D (100%)."
+    ]
   },
   {
     "id": 881,
@@ -29443,19 +29371,16 @@
       }
     ],
     "answers": [
-      "D"
+      "C"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "The console port on a Cisco WLC provides out-of-band management over an asynchronous serial connection (RS-232/USB), independent of IP network connectivity.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 37,
       "title": "Wireless Networking"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option C (100%)."
+    }
   },
   {
     "id": 882,
@@ -29630,19 +29555,16 @@
       }
     ],
     "answers": [
-      "A"
+      "C"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "Link Aggregation (LAG) on a Cisco WLC bundles multiple distribution system ports to a switch to increase available aggregate throughput and provide port-level redundancy (stateful WLC failover uses the redundancy port).",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 37,
       "title": "Wireless Networking"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option C (100%)."
+    }
   },
   {
     "id": 887,
@@ -29883,14 +29805,12 @@
       }
     ],
     "answers": [
-      "D"
+      "B"
     ],
     "domain": 3,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "A host route uses the /32 mask (`255.255.255.255`). From R14, PC 10 (10.80.65.10) is reachable via R86's Fa0/0 next-hop address 10.73.65.66: `ip route 10.80.65.10 255.255.255.255 10.73.65.66`.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 16,
       "title": "Routing Fundamentals"
@@ -29902,8 +29822,7 @@
         "width": 709,
         "height": 404
       }
-    ],
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option B (100%)."
+    ]
   },
   {
     "id": 894,
@@ -30271,14 +30190,12 @@
       }
     ],
     "answers": [
-      "A"
+      "C"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "Two router interfaces plus at least two spare usable IP addresses require at least 4 usable addresses. A /30 (`255.255.255.252`) only provides 2 usable addresses; the smallest subnet meeting the requirement is /29 (`255.255.255.248`, 6 usable addresses).",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 8,
       "title": "Subnetting"
@@ -30290,8 +30207,7 @@
         "width": 562,
         "height": 88
       }
-    ],
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option C (100%)."
+    ]
   },
   {
     "id": 906,
@@ -30315,14 +30231,12 @@
       }
     ],
     "answers": [
-      "D"
+      "B"
     ],
     "domain": 3,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "The /29 subnet mask for 172.16.34.0/29 is `255.255.255.248`, and R86's next-hop IP address toward R14 is `10.73.65.65`: `ip route 172.16.34.0 255.255.255.248 10.73.65.65`.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 16,
       "title": "Routing Fundamentals"
@@ -30334,8 +30248,7 @@
         "width": 616,
         "height": 147
       }
-    ],
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option B (100%)."
+    ]
   },
   {
     "id": 907,
@@ -30757,19 +30670,16 @@
       }
     ],
     "answers": [
-      "C"
+      "D"
     ],
     "domain": 3,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "First-Hop Redundancy Protocols (HSRP, VRRP, GLBP) share a virtual default gateway IP across multiple routers to protect hosts against default gateway failures.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 24,
       "title": "First Hop Redundancy Protocols"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option D (100%)."
+    }
   },
   {
     "id": 919,
@@ -31787,14 +31697,12 @@
       }
     ],
     "answers": [
-      "A"
+      "D"
     ],
     "domain": 4,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "PAT using the single public address 209.165.202.129 defines the pool with start/end `209.165.202.129` (`netmask 255.255.255.255`), matches the inside subnet with wildcard `0.0.0.255` (`access-list 10 permit 192.168.1.0 0.0.0.255`), and enables `overload`.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 29,
       "title": "NAT"
@@ -31806,8 +31714,7 @@
         "width": 738,
         "height": 633
       }
-    ],
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option D (100%)."
+    ]
   },
   {
     "id": 949,
@@ -31907,20 +31814,17 @@
       }
     ],
     "answers": [
-      "A",
-      "B"
+      "B",
+      "D"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "A DHCP relay agent (`ip helper-address`) is configured on the router's Layer 3 interface facing the client subnet and forwards broadcast DHCP requests as unicast to centralized servers, minimizing the number of DHCP servers needed.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 23,
       "title": "DHCP"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for options B and D (100%)."
+    }
   },
   {
     "id": 953,
@@ -31944,19 +31848,16 @@
       }
     ],
     "answers": [
-      "B"
+      "A"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "Because the DHCP pool is already created on the remote server at 172.16.32.15, configuring `ip helper-address 172.16.32.15` on the router interface serving 192.168.52.0/24 relays client DHCP broadcasts to that server.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 23,
       "title": "DHCP"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option A (100%)."
+    }
   },
   {
     "id": 954,
@@ -32245,19 +32146,16 @@
     ],
     "answers": [
       "A",
-      "B"
+      "C"
     ],
     "domain": 4,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "SSH with local authentication requires hostname, domain name, RSA keys, a local user, `transport input ssh`, and `login local`. `ip name-server` and `service password-encryption` are not required for SSH to function.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 33,
       "title": "Cisco Device Security"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for options A and C (100%)."
+    }
   },
   {
     "id": 966,
@@ -32285,20 +32183,17 @@
       }
     ],
     "answers": [
-      "A",
-      "E"
+      "B",
+      "C"
     ],
     "domain": 4,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "QoS traffic policing enforces a rate limit by dropping or re-marking out-of-profile traffic (unlike shaping, which buffers excess traffic).",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 35,
       "title": "QoS"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for options B and C (100%)."
+    }
   },
   {
     "id": 967,
@@ -32326,20 +32221,17 @@
       }
     ],
     "answers": [
-      "B",
+      "A",
       "D"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "DNS name-to-IP resolution relies on recursive resolvers (which query on behalf of clients) and authoritative nameservers (which hold the zone records for domains).",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 12,
       "title": "The Life of a Packet"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for options A and D (100%)."
+    }
   },
   {
     "id": 968,
@@ -32503,19 +32395,16 @@
       }
     ],
     "answers": [
-      "C"
+      "B"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "WPA (WPA1) uses Temporal Key Integrity Protocol (TKIP) with RC4 for data encryption, whereas WPA2 introduced AES-CCMP.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 37,
       "title": "Wireless Networking"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option B (100%)."
+    }
   },
   {
     "id": 974,
@@ -32616,19 +32505,16 @@
       }
     ],
     "answers": [
-      "C"
+      "A"
     ],
     "domain": 4,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "Backdoor malware is malicious code installed on a system to bypass normal authentication and provide unauthorized remote access.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 32,
       "title": "Security Threat Landscape"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option A (100%)."
+    }
   },
   {
     "id": 978,
@@ -32710,7 +32596,7 @@
       },
       {
         "label": "C",
-        "text": "username CCUser secret <other value>"
+        "text": "username CCUser secret <value>"
       },
       {
         "label": "D",
@@ -32721,7 +32607,7 @@
       "C"
     ],
     "domain": 4,
-    "explanation": "",
+    "explanation": "Using `username CCUser secret <value>` stores the user password as a strong cryptographic hash (Type 5/8/9) without adding unnecessary privilege levels or extra `enable` commands. Note: the original dump PDF had a minor OCR typo in option C's password string, normalized here to `<value>`.",
     "needsReview": false,
     "flags": [],
     "note": {
@@ -32912,19 +32798,16 @@
       }
     ],
     "answers": [
-      "D"
+      "B"
     ],
     "domain": 4,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "RSA is an asymmetric (public-key) cryptographic algorithm that uses a mathematically linked public/private key pair rather than a shared symmetric key.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 32,
       "title": "Security Threat Landscape"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option B (100%)."
+    }
   },
   {
     "id": 986,
@@ -33258,14 +33141,12 @@
       }
     ],
     "answers": [
-      "D"
+      "B"
     ],
     "domain": 4,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "Named extended ACL `Services` has an explicit `40 deny ip any any log` at the end. Inserting `35 permit tcp 10.0.0.0 0.255.255.255 host 198.51.100.11 eq domain` adds TCP DNS before line 40 without deleting existing entries.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 28,
       "title": "ACLs"
@@ -33277,8 +33158,7 @@
         "width": 869,
         "height": 236
       }
-    ],
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option B (100%)."
+    ]
   },
   {
     "id": 998,
@@ -33503,19 +33383,16 @@
       }
     ],
     "answers": [
-      "A"
+      "D"
     ],
     "domain": 5,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "Cisco DNA Center Assurance collects and correlates telemetry across multiple management protocols to surface actionable insights automatically, replacing manual correlation across CLI/SNMP/Syslog tools.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 38,
       "title": "Network Automation"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option D (100%)."
+    }
   },
   {
     "id": 1006,
@@ -33657,19 +33534,16 @@
       }
     ],
     "answers": [
-      "D"
+      "A"
     ],
     "domain": 5,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "An SDN controller centralizes control-plane functions such as building routing tables and programming forwarding tables, while frame encapsulation, NAT translation, and VPN encryption remain in the data plane.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 38,
       "title": "Network Automation"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option A (100%)."
+    }
   },
   {
     "id": 1011,
@@ -33943,19 +33817,16 @@
       }
     ],
     "answers": [
-      "A"
+      "D"
     ],
     "domain": 5,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "A northbound API provides the communication interface between an SDN controller and higher-level network applications or orchestration tools.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 38,
       "title": "Network Automation"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option D (100%)."
+    }
   },
   {
     "id": 1020,
@@ -35191,14 +35062,12 @@
       }
     ],
     "answers": [
-      "D"
+      "C"
     ],
     "domain": 5,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "Lines 1 to 5 are enclosed in square brackets `[ ... ]`, representing a JSON array containing three JSON objects.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 38,
       "title": "Network Automation"
@@ -35210,8 +35079,7 @@
         "width": 608,
         "height": 119
       }
-    ],
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option C (100%)."
+    ]
   },
   {
     "id": 1064,
@@ -37161,20 +37029,17 @@
       }
     ],
     "answers": [
-      "D",
+      "B",
       "E"
     ],
     "domain": 4,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "Dynamic ARP Inspection (DAI) relies on the DHCP snooping binding table. Enable DHCP snooping globally and on VLANs 1-4094 with `ip dhcp snooping trust` on Port-channel1 (option B), and enable `ip arp inspection vlan 1-4094` with `ip arp inspection trust` on Port-channel1 (option E).",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 27,
       "title": "Switch Security"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for options B and E (100%)."
+    }
   },
   {
     "id": 1142,
@@ -38843,19 +38708,16 @@
       }
     ],
     "answers": [
-      "B"
+      "A"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "RFC 1918 private IPv4 addresses are non-routable on the public internet, allowing internal access while preventing direct external internet reachability without NAT.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 7,
       "title": "IP Address Classes"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option A (100%)."
+    }
   },
   {
     "id": 1201,
@@ -38879,19 +38741,16 @@
       }
     ],
     "answers": [
-      "B"
+      "D"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "Per Cisco wireless documentation, OfficeExtend (OEAP) mode requires indoor APs with internal antennas (and uses DTLS tunneling plus optional personal SSIDs), whereas FlexConnect supports both indoor and outdoor APs.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 37,
       "title": "Wireless Networking"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option D (100%)."
+    }
   },
   {
     "id": 1202,
@@ -38915,14 +38774,12 @@
       }
     ],
     "answers": [
-      "A"
+      "B"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "On a Cisco WLC, limiting the total number of clients allowed to associate with a specific SSID is configured under WLAN > Advanced > Maximum Allowed Clients.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 37,
       "title": "Wireless Networking"
@@ -38934,8 +38791,7 @@
         "width": 703,
         "height": 155
       }
-    ],
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option B (100%)."
+    ]
   },
   {
     "id": 1203,
@@ -39082,19 +38938,16 @@
       }
     ],
     "answers": [
-      "B"
+      "C"
     ],
     "domain": 2,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "In Spanning Tree Protocol, each nonroot switch elects one root port: the port providing the lowest-cost (best) path toward the root bridge.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 25,
       "title": "STP"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option C (100%)."
+    }
   },
   {
     "id": 1207,
@@ -39321,14 +39174,12 @@
       }
     ],
     "answers": [
-      "C"
+      "B"
     ],
     "domain": 2,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "Host A's IP (192.168.1.1/24) and default gateway (192.168.1.254, matching Router A's G0/0/0) are valid, but its configured DNS servers (192.168.1.254 and 196.1.38.254) do not match the actual DNS server at 196.1.38.132.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 18,
       "title": "Basic Connectivity Troubleshooting"
@@ -39340,8 +39191,7 @@
         "width": 871,
         "height": 708
       }
-    ],
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option B (100%)."
+    ]
   },
   {
     "id": 1213,
@@ -39369,20 +39219,17 @@
       }
     ],
     "answers": [
-      "B",
-      "D"
+      "A",
+      "C"
     ],
     "domain": 3,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "VRRP provides default-gateway redundancy across multiple routers and supports load sharing by configuring multiple VRRP groups with different active (master) routers.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 24,
       "title": "First Hop Redundancy Protocols"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for options A and C (100%)."
+    }
   },
   {
     "id": 1214,
@@ -39442,14 +39289,12 @@
       }
     ],
     "answers": [
-      "B"
+      "D"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "R2's E0/1 MAC address is `12-d8-ba-c2-00-01` on prefix `2001:db8:d955:1008::/64`. Flipping the 7th bit of `12` (`00010010` -> `00010000` = `10`) and inserting `FF:FE` yields `2001:db8:d955:1008:10D8:BAFF:FEC2:1`.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 30,
       "title": "IPv6"
@@ -39461,8 +39306,7 @@
         "width": 563,
         "height": 481
       }
-    ],
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option D (100%)."
+    ]
   },
   {
     "id": 1217,
@@ -39621,14 +39465,12 @@
       }
     ],
     "answers": [
-      "A"
+      "D"
     ],
     "domain": 3,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "For destination `10.227.151.255`, `10.224.0.0/15` (Router C) only covers `10.224.0.0–10.225.255.255`. The longest matching prefix is `10.224.0.0/11` (`10.224.0.0–10.255.255.255`) via `10.224.4.5` (Router D).",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 16,
       "title": "Routing Fundamentals"
@@ -39640,8 +39482,7 @@
         "width": 1001,
         "height": 545
       }
-    ],
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option D (100%)."
+    ]
   },
   {
     "id": 1222,
@@ -40769,19 +40610,16 @@
       }
     ],
     "answers": [
-      "A"
+      "C"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "Store-and-forward Ethernet frame switching buffers the entire incoming frame and checks its FCS/CRC for errors before forwarding it out the egress port.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 9,
       "title": "Ethernet"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option C (100%)."
+    }
   },
   {
     "id": 1254,
@@ -42628,19 +42466,16 @@
       }
     ],
     "answers": [
-      "D"
+      "A"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "During frame switching, a switch inspects the destination MAC address and performs a MAC address table lookup to determine the outgoing interface.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 9,
       "title": "Ethernet"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option A (100%)."
+    }
   },
   {
     "id": 1328,
@@ -42730,14 +42565,12 @@
       }
     ],
     "answers": [
-      "B"
+      "D"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "R2's E0/1 MAC `ca-01-b6-b4-00-01` with prefix `2001:db8:9bb6:6bb9::/64` flips `ca` to `c8` and inserts `FF:FE` to produce `2001:db8:9bb6:6bb9:C801:B6FF:FEB4:1`. Option D is the intended answer (note a minor source-exam typo `FEB8` for `FEB4`).",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 30,
       "title": "IPv6"
@@ -42749,8 +42582,7 @@
         "width": 615,
         "height": 480
       }
-    ],
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option D (100%)."
+    ]
   },
   {
     "id": 1332,
@@ -43228,14 +43060,12 @@
       }
     ],
     "answers": [
-      "C"
+      "A"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "R2's E0/1 MAC `ca-01-b6-b4-00-01` on `2001:db8:9bb6:6bb9::/64` flips the 7th bit of `ca` (`11001010` -> `11001000` = `c8`) and inserts `FF:FE`, yielding `2001:db8:9bb6:6bb9:C801:B6FF:FEB4:1`.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 30,
       "title": "IPv6"
@@ -43247,8 +43077,7 @@
         "width": 642,
         "height": 503
       }
-    ],
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option A (100%)."
+    ]
   },
   {
     "id": 1353,
@@ -43313,14 +43142,12 @@
       }
     ],
     "answers": [
-      "A"
+      "C"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "R1's E0/1 MAC `ca-01-b8-b3-00-01` on `2001:db8:8bb3:8bb1::/64` flips the 7th bit of `ca` to `c8` and inserts `FF:FE`, yielding `2001:db8:8bb3:8bb1:C801:B8FF:FEB3:1`.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 30,
       "title": "IPv6"
@@ -43332,8 +43159,7 @@
         "width": 737,
         "height": 622
       }
-    ],
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option C (100%)."
+    ]
   },
   {
     "id": 1355,
@@ -44007,16 +43833,13 @@
       "C"
     ],
     "domain": 2,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "In STP/Rapid PVST+, a blocking/discarding port still receives BPDUs from neighbors. Only a `disabled` (administratively shut down) port operates without receiving BPDUs or updating the MAC address table.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 25,
       "title": "STP"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option D (100%)."
+    }
   },
   {
     "id": 1380,
@@ -44300,14 +44123,12 @@
       }
     ],
     "answers": [
-      "C"
+      "B"
     ],
     "domain": 2,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "STP elects the switch with the lowest Bridge ID (priority first, then MAC address). SW2 has the lowest configured priority (4096 vs 8192, 12288, and 32768), so SW2 becomes the root bridge.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 25,
       "title": "STP"
@@ -44319,8 +44140,7 @@
         "width": 577,
         "height": 531
       }
-    ],
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option B (100%)."
+    ]
   },
   {
     "id": 1388,
@@ -44451,19 +44271,16 @@
       }
     ],
     "answers": [
-      "B"
+      "C"
     ],
     "domain": 1,
-    "explanation": "",
-    "needsReview": true,
-    "flags": [
-      "answer_disputed"
-    ],
+    "explanation": "In an iterative DNS query, the querying client/resolver receives referrals and contacts successive DNS servers itself until the authoritative answer is found.",
+    "needsReview": false,
+    "flags": [],
     "note": {
       "section": 12,
       "title": "The Life of a Packet"
-    },
-    "reviewNote": "This quiz uses the printed key. The leading community vote in the PDF was for option C (100%)."
+    }
   },
   {
     "id": 1392,

@@ -8,7 +8,8 @@ const notes: { slug: string; course: string; courseTitle: string; unitLabel: str
   read("ccna-notes.json");
 const cards: { course: string; unit: string }[] = read("ccna-cards.json");
 const guide = notes.find((n) => n.slug === "guide")!;
-const pages = notes.filter((n) => n !== guide);
+const extras = notes.filter((n) => n.slug === "labs" || n.slug === "drag-drop");
+const pages = notes.filter((n) => n !== guide && !extras.includes(n));
 
 test("every section with flashcards has a revision page, filed under a domain that has its cards", () => {
   const filed = new Set(cards.map((c) => `${c.course} · Section ${parseInt(c.unit, 10)}`));
@@ -19,8 +20,16 @@ test("every section with flashcards has a revision page, filed under a domain th
   }
 });
 
-test("the guide comes first, then pages by exam domain and section, so previous and next stay in order", () => {
+test("the guide comes first, then companion practice guides, then pages by exam domain and section", () => {
   assert.equal(notes[0], guide);
+  assert.deepEqual(
+    extras.map((n) => n.slug),
+    ["labs", "drag-drop"],
+  );
+  for (const n of extras) {
+    assert.equal(n.course, guide.course);
+    assert.ok(guide.html.includes(`/ccna/notes/${n.slug}"`), `guide does not link ${n.slug}`);
+  }
   const order = pages.map((n) => `${n.course} ${n.slug}`);
   assert.deepEqual(order, [...order].sort());
 });
@@ -51,7 +60,7 @@ test("a device prompt is never coloured as a Python comment", () => {
 });
 
 test("every page has the overview, a self-test and a cheat sheet", () => {
-  for (const n of pages) {
+  for (const n of [...extras, ...pages]) {
     assert.match(n.html, /<div class="overview">/, n.slug);
     assert.ok((n.html.match(/<details class="q">/g) ?? []).length >= 5, `${n.slug}: fewer than 5 self-test questions`);
     assert.match(n.html, /Cheat sheet<\/h2>/, n.slug);

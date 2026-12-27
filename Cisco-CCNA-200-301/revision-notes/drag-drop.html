@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · 155 Drag &amp; Drop</title></head>
+<body>
+<span class="crumb">v2.0 Exam guide › 155 Drag &amp; Drop</span>
+<main>
+<p class="meta">CCNA 200-301 · 2024 題庫全部 155 題 Drag &amp; Drop 整理 · 按 9 大主題歸類，附必背配對表與 PDF 頁碼索引</p>
+<h1>Drag &amp; Drop：155 題配對重點與索引</h1>
+
+<div class="overview">
+  <h3>🎯 點用呢頁</h3>
+  <ul>
+    <li>選擇題測驗（<code>/ccna/quiz</code>）略過咗 <code>200-301-exam-dump.pdf</code> 入面 <b>155 題 Drag &amp; Drop</b>；呢頁將全部 155 題按 <b>9 個主題</b>歸類，並整理每個主題嘅<b>高頻配對速查表</b></li>
+    <li>溫書策略：先背熟每節張配對表，再按表底嘅 <b>PDF 題號（頁碼）</b> 跳去原檔核對原題左右欄實戰</li>
+    <li>標記 ⭐ 係 CCNA v2.0 核心考綱主題；標記 📘 係 2024 舊題庫有考但 v2.0 考綱冇再獨立列出嘅內容（最後先溫）</li>
+  </ul>
+  <h3>⭐ 155 題佔比分布（頭 4 類已經佔超過 6 成）</h3>
+  <ol>
+    <li><b>IPv4 / IPv6 位址類型與子網</b>：42 題（最大宗！幾乎必出 IPv6 prefix 配對）</li>
+    <li><b>自動化、控制器、雲端與裝置管理</b>：27 題（含 Ansible、REST HTTP verbs、SDN）</li>
+    <li><b>線材規格（Fiber / Copper）</b>：21 題（SMF vs MMF、距離、接頭、雙絞線類別）</li>
+    <li><b>安全、AAA 與 L2 防護</b>：18 題（Authentication / Authorization / Accounting、DAI、Port Security）</li>
+  </ol>
+</div>
+
+<h2>1. ⭐ 線材與實體層特性（21 題）</h2>
+<p>高頻考點：配對 <b>Single-Mode Fiber (SMF)</b>、<b>Multi-Mode Fiber (MMF)</b>、<b>UTP (Straight-through / Crossover)</b> 同各類 Ethernet 標準嘅距離、光源、成本同抗干擾特性。溫 <a href="s10.html">Section 10</a>。</p>
+<table>
+<tr><th>線材／標準</th><th>必背配對關鍵字</th></tr>
+<tr><td><b>Single-Mode Fiber (SMF)</b></td><td>Laser 光源、細纖芯（~9 µm）、長距離（數公里至數十公里，如 1000BASE-LX/LH 達 5–10 km）、較貴、幾乎零色散</td></tr>
+<tr><td><b>Multi-Mode Fiber (MMF)</b></td><td>LED / VCSEL 光源、較粗纖芯（50 / 62.5 µm）、短至中距離（校園內數百米，如 1000BASE-SX 220–550 m）、比 SMF 平</td></tr>
+<tr><td><b>UTP / Copper</b></td><td>最平、最長 <b>100 m</b>、易受 EMI / RFI 干擾、RJ-45；同類設備用 Crossover（MDIX 自動偵測除外），異類設備用 Straight-through</td></tr>
+<tr><td><b>1000BASE-T / 10GBASE-T</b></td><td>Cat5e / Cat6 / Cat6a，全部 4 對線雙向傳輸，上限 100 m（10GBASE-T Cat6 上限 55 m、Cat6a 100 m）</td></tr>
+</table>
+<p><b>PDF 題號索引（21 題）</b>：Q1081 (p.1942)、Q1086 (p.1947)、Q1087 (p.1948)、Q1088 (p.1949)、Q1089 (p.1950)、Q1091 (p.1952)、Q1093 (p.1954)、Q1115 (p.1982)、Q1125 (p.1994)、Q1137 (p.2019)、Q1153 (p.2038)、Q1165 (p.2051)、Q1186 (p.2081)、Q1267 (p.2186)、Q1271 (p.2191)、Q1277 (p.2200)、Q1284 (p.2208)、Q1298 (p.2230)、Q1309 (p.2239)、Q1323 (p.2258)、Q1329 (p.2266)。</p>
+
+<h2>2. ⭐ IPv4 子網與 IPv6 位址類型（42 題）</h2>
+<p>全份 PDF 最多 Drag &amp; Drop 嘅範圍（33 題 IPv6 + 9 題 IPv4 子網/參數）。只要背熟 IPv6 頭幾位 hex prefix 同特徵，全部可以秒殺。溫 <a href="s06.html">Section 6</a>、<a href="s08.html">Section 8</a>、<a href="s30.html">Section 30</a>。</p>
+<table>
+<tr><th>IPv6 類型</th><th>Prefix / 範例</th><th>必背配對特徵</th></tr>
+<tr><td><b>Global Unicast (GUA)</b></td><td><code>2000::/3</code>（常見 <code>2001:db8::/32</code>）</td><td>公網可路由、全球唯一（等同 IPv4 public IP）</td></tr>
+<tr><td><b>Unique Local (ULA)</b></td><td><code>FC00::/7</code>（實務 <code>FD00::/8</code>）</td><td>內網私用、不可經 Internet 路由（等同 RFC 1918）</td></tr>
+<tr><td><b>Link-Local (LLA)</b></td><td><code>FE80::/10</code></td><td>只在單一網段有效、Router 唔會轉發、自動產生</td></tr>
+<tr><td><b>Multicast</b></td><td><code>FF00::/8</code>（如 <code>FF02::1</code>、<code>FF02::2</code>、<code>FF02::5</code>）</td><td>一對多傳輸（取代 IPv4 broadcast）；<code>FF02::1:FFxx:xxxx</code> 為 Solicited-Node</td></tr>
+<tr><td><b>Anycast</b></td><td>同 GUA 相同範圍，設於多個節點</td><td>一對「最近」（路由表 cost 最低）節點</td></tr>
+<tr><td><b>Loopback / Unspecified</b></td><td><code>::1/128</code> · <code>::/128</code></td><td>本機測試用 <code>::1</code>；未分配位址／預設路由用 <code>::</code></td></tr>
+</table>
+<p><b>PDF 題號索引（42 題）</b>：</p>
+<ul>
+  <li><b>IPv6 位址與特性（33 題）</b>：Q96 (p.207)、Q99 (p.211)、Q118 (p.240)、Q131 (p.261)、Q134 (p.268)、Q136 (p.272)、Q137 (p.274)、Q139 (p.276)、Q150 (p.295)、Q1068 (p.1923)、Q1090 (p.1951)、Q1092 (p.1953)、Q1101 (p.1965)、Q1102 (p.1966)、Q1103 (p.1967)、Q1114 (p.1981)、Q1119 (p.1987)、Q1127 (p.1996)、Q1132 (p.2004)、Q1135 (p.2015)、Q1144 (p.2025)、Q1170 (p.2056)、Q1171 (p.2057)、Q1188 (p.2083)、Q1190 (p.2085)、Q1256 (p.2166)、Q1263 (p.2180)、Q1272 (p.2192)、Q1282 (p.2206)、Q1289 (p.2216)、Q1301 (p.2232)、Q1325 (p.2260)、Q1336 (p.2275)。</li>
+  <li><b>IPv4 子網、Mask 與主機參數（9 題）</b>：Q5 (p.14)、Q12 (p.32)、Q47 (p.110)、Q132 (p.263)、Q153 (p.298)、Q182 (p.352)、Q480 (p.940)、Q900 (p.1618)、Q936 (p.1682)。</li>
+</ul>
+
+<h2>3. ⭐ 傳輸層 TCP / UDP 與應用協定（9 題）</h2>
+<p>高頻考點：TCP vs UDP 特性、常見應用協定用 TCP 定 UDP、FTP vs TFTP、Unicast / Multicast / Broadcast。溫 <a href="s05.html">Section 5</a>、<a href="s12.html">Section 12</a>、<a href="s15.html">Section 15</a>。</p>
+<table>
+<tr><th>協定／類型</th><th>必背配對項目</th></tr>
+<tr><td><b>TCP</b></td><td>Connection-oriented、3-way handshake、sequencing、ACK 重傳、windowing / flow control；應用：HTTP (80)、HTTPS (443)、SSH (22)、Telnet (23)、FTP (20/21)、SMTP (25)、BGP (179)、TACACS+ (49)</td></tr>
+<tr><td><b>UDP</b></td><td>Connectionless、low overhead、best-effort、無 ACK／重傳；應用：TFTP (69)、SNMP (161/162)、Syslog (514)、DHCP (67/68)、NTP (123)、RADIUS (1812/1813)、VoIP/RTP；<b>DNS (53)</b> 查詢多用 UDP、Zone Transfer / 大回應轉 TCP</td></tr>
+<tr><td><b>FTP vs TFTP</b></td><td>FTP 用 TCP 20/21、要認證、可瀏覽目錄；TFTP 用 UDP 69、免認證、輕量傳細檔／IOS image</td></tr>
+</table>
+<p><b>PDF 題號索引（9 題）</b>：Q3 (p.8)、Q38 (p.90)、Q44 (p.104)、Q71 (p.162)、Q95 (p.205)、Q141 (p.279)、Q146 (p.288)、Q155 (p.302)、Q523 (p.1015)。</p>
+
+<h2>4. ⭐ 無線網路、AP 模式與 RF 術語（13 題）</h2>
+<p>高頻考點：Autonomous vs Lightweight vs Cloud-based AP、AP 運作模式（Local / FlexConnect / Monitor / Sniffer / Rogue Detector / Bridge）、2.4 GHz vs 5 GHz 非重疊頻道數、RF 術語（Refraction / Reflection / Scattering / Absorption / SNR / RSSI）同 WLC 保安設定。溫 <a href="s37.html">Section 37</a>。</p>
+<table>
+<tr><th>項目</th><th>必背配對重點</th></tr>
+<tr><td><b>AP Modes</b></td><td><b>Local</b>：預設服務客戶端＋背景掃描；<b>FlexConnect</b>：WAN 斷線仍可本地交換；<b>Monitor</b>：唔服務客戶端，專做 IDS/Rogue 掃描；<b>Sniffer</b>：封包轉送 Wireshark/OmniPeek；<b>Rogue Detector</b>：唔發 RF，經有線聽 ARP 比對 Rogue MAC</td></tr>
+<tr><td><b>非重疊頻道數</b></td><td>802.11b/g/n (2.4 GHz)＝<b>3</b> 個（1, 6, 11）；802.11a/n/ac (5 GHz 20 MHz)＝<b>23–25</b> 個（視地區）</td></tr>
+<tr><td><b>Wi-Fi 架構</b></td><td>Autonomous＝獨立管理；Split-MAC / Lightweight＝CAPWAP 連 WLC 集中控制（UDP 5246 控制 / 5247 資料）；WLC 好處＝集中管理、快速漫遊、RRM 自動調頻道功率</td></tr>
+</table>
+<p><b>PDF 題號索引（13 題）</b>：Q175 (p.337)、Q176 (p.339)、Q187 (p.365)、Q207 (p.403)、Q272 (p.540)、Q278 (p.555)、Q330 (p.642)、Q336 (p.654)、Q617 (p.1171)、Q799 (p.1454)、Q811 (p.1473)、Q868 (p.1558)、Q871 (p.1561)。</p>
+
+<h2>5. ⭐ Switching、Rapid PVST+ 與 VLAN 模式（3 題）</h2>
+<p>高頻考點：Rapid PVST+ Forwarding 狀態行為（收發資料、學 MAC、收發 BPDU）、VLAN 介面模式（Access / Trunk / Dynamic Auto / Dynamic Desirable / Voice）以及依拓撲將指令拖至正確介面。溫 <a href="s21.html">Section 21</a>、<a href="s25.html">Section 25</a>。</p>
+<p><b>PDF 題號索引（3 題）</b>：Q261 (p.518)、Q852 (p.1533)、Q1327 (p.2263)。</p>
+
+<h2>6. ⭐ IP Routing、AD、OSPF 與 HSRP（8 題）</h2>
+<p>高頻考點：Administrative Distance 由細到大排序（Connected <b>0</b> → Static <b>1</b> → eBGP <b>20</b> → Internal EIGRP <b>90</b> → OSPF <b>110</b> → IS-IS <b>115</b> → RIP <b>120</b> → External EIGRP <b>170</b> → iBGP <b>200</b>）、OSPFv2 鄰居必夾項目（Area ID、Hello/Dead timer、Subnet mask、Authentication、MTU、Stub flag）vs 必異項目（Router ID、Interface IP）、Longest Prefix Match 選路、HSRP 狀態機（Disabled → Init → Listen → Speak → Standby → Active）。溫 <a href="s16.html">Section 16</a>、<a href="s20.html">Section 20</a>、<a href="s24.html">Section 24</a>。</p>
+<p><b>PDF 題號索引（8 題）</b>：Q383 (p.753)、Q416 (p.819)、Q897 (p.1612)、Q905 (p.1629)、Q909 (p.1636)、Q928 (p.1671)、Q938 (p.1685)、Q1292 (p.2220)。</p>
+
+<h2>7. ⭐/📘 網路服務：DNS、DHCP、NAT、SNMP、QoS（14 題）</h2>
+<p>其中 DNS、DHCP、NAT、SNMP 屬 ⭐ v2.0 核心（<a href="s12.html">12</a>、<a href="s23.html">23</a>、<a href="s29.html">29</a>、<a href="s34.html">34</a>）；QoS（Q586、Q956、Q1147）屬 📘 舊考綱（最後先溫）。</p>
+<table>
+<tr><th>服務</th><th>必背配對重點</th></tr>
+<tr><td><b>DNS</b></td><td>IPv6 記錄：<b>AAAA</b>（主機名→IPv6）、<b>PTR</b>（反向解析）、<b>NS</b>（權威伺服器）、<b>CNAME</b>（別名）；查詢流程：本機 cache → Recursive Resolver → Root → TLD → Authoritative</td></tr>
+<tr><td><b>DHCP</b></td><td>DORA（Discover Broadcast → Offer → Request Broadcast → ACK）；Relay Agent (<code>ip helper-address</code>) 轉成 Unicast</td></tr>
+<tr><td><b>SNMP</b></td><td><b>Manager</b>（NMS 收 Trap/Inform、發 Get/Set）、<b>Agent</b>（設備上報）、<b>MIB</b>（OID 資料庫）；<b>Trap</b>（無 ACK）vs <b>Inform</b>（有 ACK）</td></tr>
+<tr><td><b>QoS 📘</b></td><td>Classification/Marking (DSCP/CoS) → Queuing (CBWFQ/LLQ) → Policing（丟包/重標）vs Shaping（緩存平滑）→ WRED（防 TCP 全球同步）</td></tr>
+</table>
+<p><b>PDF 題號索引（14 題）</b>：Q148 (p.292)、Q154 (p.300)、Q545 (p.1051)、Q552 (p.1063)、Q583 (p.1115)、Q586 (p.1119)、Q588 (p.1122)、Q592 (p.1130)、Q950 (p.1707)、Q956 (p.1717)、Q958 (p.1722)、Q960 (p.1725)、Q963 (p.1730)、Q1147 (p.2028)。</p>
+
+<h2>8. ⭐ 安全、AAA、Port Security 與 DHCP Snooping（18 題）</h2>
+<p>高頻考點：<b>AAA</b> 三要素區分、<b>TACACS+ vs RADIUS</b>、常見攻擊配防禦手法、Port Security 與 DHCP Snooping 術語。溫 <a href="s27.html">Section 27</a>、<a href="s31.html">Section 31</a>、<a href="s33.html">Section 33</a>。</p>
+<table>
+<tr><th>主題</th><th>必背配對重點</th></tr>
+<tr><td><b>AAA 三要素</b></td><td><b>Authentication</b>＝驗證「你係邊個」（帳密/憑證）；<b>Authorization</b>＝控制「你可以做乜」（權限/指令）；<b>Accounting</b>＝記錄「你做過乜」（審計日誌、連線時長）</td></tr>
+<tr><td><b>TACACS+ vs RADIUS</b></td><td><b>TACACS+</b>：Cisco、<b>TCP 49</b>、加密<b>整個封包</b>、分開 A/A/A、支援逐條指令授權（設備管理首選）；<b>RADIUS</b>：開放標準、<b>UDP 1812/1813</b>、只加密密碼、合併認證與授權（網路存取/802.1X 首選）</td></tr>
+<tr><td><b>攻擊對策</b></td><td>MAC Flooding → <b>Port Security</b>；ARP Spoofing → <b>DAI</b>；Rogue DHCP → <b>DHCP Snooping</b>；VLAN Hopping → 關 DTP + 改 Native VLAN；Phishing / Social Engineering → <b>User Awareness Training</b></td></tr>
+</table>
+<p><b>PDF 題號索引（18 題）</b>：Q258 (p.512)、Q284 (p.566)、Q614 (p.1165)、Q623 (p.1181)、Q651 (p.1227)、Q665 (p.1247)、Q667 (p.1252)、Q676 (p.1268)、Q688 (p.1284)、Q689 (p.1285)、Q701 (p.1303)、Q729 (p.1352)、Q970 (p.1742)、Q975 (p.1750)、Q989 (p.1767)、Q992 (p.1773)、Q1112 (p.1979)、Q1130 (p.2000)。</p>
+
+<h2>9. ⭐/📘 自動化、Ansible、SDN、虛擬化與雲端（27 題）</h2>
+<p>其中 <b>Ansible、控制器架構、虛擬化</b>屬 ⭐ v2.0 必溫（<a href="s36.html">36</a>、<a href="s38.html">38</a>）；<b>REST HTTP Verbs、Puppet/Chef 細項、雲端 IaaS/PaaS/SaaS</b> 屬 📘 舊考綱但概念相通，順手記熟無壞。</p>
+<table>
+<tr><th>類別</th><th>必背配對重點</th></tr>
+<tr><td><b>Ansible ⭐</b></td><td><b>Agentless</b>（經 SSH / NETCONF 推送，Push 模型）、YAML 寫 <b>Playbook</b>、<b>Inventory</b> 定義目標主機清單、用 Python 寫成、控制節點行 Linux/macOS</td></tr>
+<tr><td><b>Puppet / Chef 📘</b></td><td>均為 <b>Agent-based</b>、<b>Pull</b> 模型、Ruby 寫成；Puppet 用 Manifest / TCP 8140；Chef 用 Recipe / Cookbook / TCP 10002</td></tr>
+<tr><td><b>REST HTTP Verbs 📘</b></td><td><b>GET</b>＝Read（讀取）；<b>POST</b>＝Create（新建）；<b>PUT</b>＝Replace/Update（整份更新）；<b>PATCH</b>＝Partial Update（局部修改）；<b>DELETE</b>＝Remove（刪除）</td></tr>
+<tr><td><b>傳統 vs Controller ⭐</b></td><td>傳統：分散式 control plane、逐部 CLI 設定；Controller (DNA/SDN)：集中式 control plane、Northbound API（對上接應用，如 REST）、Southbound API（對下管設備，如 OpenFlow / NETCONF / RESTCONF）</td></tr>
+<tr><td><b>虛擬化 ⭐</b></td><td>Type 1 Hypervisor（Bare-metal，直接裝喺硬件）；Type 2（Hosted，裝喺主機 OS 上）；Container（共享 Host OS Kernel、啟動最快）</td></tr>
+</table>
+<p><b>PDF 題號索引（27 題）</b>：Q82 (p.183)、Q290 (p.575)、Q534 (p.1036)、Q715 (p.1329)、Q723 (p.1343)、Q725 (p.1348)、Q732 (p.1358)、Q753 (p.1382)、Q757 (p.1388)、Q761 (p.1394)、Q766 (p.1402)、Q773 (p.1415)、Q776 (p.1420)、Q777 (p.1422)、Q778 (p.1425)、Q779 (p.1427)、Q784 (p.1435)、Q801 (p.1458)、Q832 (p.1498)、Q1001 (p.1785)、Q1008 (p.1795)、Q1018 (p.1809)、Q1021 (p.1815)、Q1024 (p.1819)、Q1028 (p.1823)、Q1155 (p.2040)、Q1275 (p.2197)。</p>
+
+<h2>10. 配對速答自測（Self-test）</h2>
+<details class="q"><summary>Q1. 快速配對三個 IPv6 prefix：<code>FD12::/64</code>、<code>FE80::1</code>、<code>FF02::1:FF00:1</code> 分別係咩類型？</summary><p><code>FD12::/64</code>＝<b>Unique Local (ULA)</b>；<code>FE80::1</code>＝<b>Link-Local (LLA)</b>；<code>FF02::1:FF00:1</code>＝<b>Solicited-Node Multicast</b>。</p></details>
+<details class="q"><summary>Q2. 按 Administrative Distance 由最優先（最細）到最不優先排列：OSPF、Static、eBGP、Internal EIGRP、RIP、Connected。</summary><p>Connected (<b>0</b>) → Static (<b>1</b>) → eBGP (<b>20</b>) → Internal EIGRP (<b>90</b>) → OSPF (<b>110</b>) → RIP (<b>120</b>)。</p></details>
+<details class="q"><summary>Q3. TACACS+ 同 RADIUS 喺傳輸層協定、加密範圍同 AAA 分離度有咩分別？</summary><p><b>TACACS+</b> 用 TCP 49、加密整個封包、將 Authentication / Authorization / Accounting 分開；<b>RADIUS</b> 用 UDP 1812/1813、只加密密碼、將 Authentication 同 Authorization 合併。</p></details>
+<details class="q"><summary>Q4. 邊種線材用 Laser 光源、細纖芯、支援公里級長距離？邊種用 LED 光源、校園數百米？</summary><p>Laser + 細纖芯 + 公里級長距離＝<b>Single-Mode Fiber (SMF)</b>；LED / VCSEL + 較粗纖芯 + 數百米＝<b>Multi-Mode Fiber (MMF)</b>。</p></details>
+<details class="q"><summary>Q5. Ansible、Puppet、Chef 入面邊個係 Agentless + Push + YAML？</summary><p><b>Ansible</b>（經 SSH / NETCONF 推送 YAML Playbook，唔使喺被管設備裝 agent）。Puppet 同 Chef 係 Agent-based + Pull + Ruby。</p></details>
+<details class="q"><summary>Q6. DHCP Snooping、DAI、Port Security 分別主要防禦邊種 Layer 2 攻擊？</summary><p><b>DHCP Snooping</b> 防 Rogue DHCP server / DHCP starvation（建立 binding table）；<b>DAI</b> 防 ARP Spoofing / Poisoning；<b>Port Security</b> 防 MAC Flooding / 未授權主機接入。</p></details>
+
+<h2>Cheat sheet</h2>
+<table>
+<tr><th>高頻配對主題</th><th>必背口訣</th></tr>
+<tr><td>IPv6 Prefixes</td><td><code>2000::/3</code> GUA · <code>FC00::/7</code> ULA · <code>FE80::/10</code> Link-Local · <code>FF00::/8</code> Multicast · <code>::1</code> Loopback</td></tr>
+<tr><td>Fiber / Copper</td><td>SMF＝Laser/長距離/貴 · MMF＝LED/短中距/平 · UTP＝100m/怕 EMI</td></tr>
+<tr><td>TCP vs UDP</td><td>TCP＝20/21 FTP, 22 SSH, 23 Telnet, 25 SMTP, 49 TACACS+, 80/443 HTTP(S) · UDP＝53 DNS, 67/68 DHCP, 69 TFTP, 123 NTP, 161/162 SNMP, 514 Syslog</td></tr>
+<tr><td>Default AD</td><td>Conn 0 · Static 1 · eBGP 20 · iEIGRP 90 · OSPF 110 · IS-IS 115 · RIP 120 · eEIGRP 170 · iBGP 200</td></tr>
+<tr><td>AAA</td><td>Auth<b>N</b>＝Who · Auth<b>Z</b>＝What allowed · <b>A</b>ccounting＝Logs/audit</td></tr>
+<tr><td>REST CRUD</td><td>GET Read · POST Create · PUT Replace · PATCH Partial · DELETE Remove</td></tr>
+<tr><td>Automation</td><td>Ansible＝Agentless/Push/YAML/SSH · Puppet/Chef＝Agent/Pull/Ruby</td></tr>
+</table>
+</main>
+</body>
+</html>

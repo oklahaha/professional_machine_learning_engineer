@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>CCNA · 36 Lab Simulations</title></head>
+<body>
+<span class="crumb">v2.0 Exam guide › 36 Lab Simulations</span>
+<main>
+<p class="meta">CCNA 200-301 · 2024 題庫 36 題實操 Lab 整理 · 按 7 大題型分類，附 CLI 範本、排錯指令與 PDF 頁碼索引</p>
+<h1>Lab Simulations：36 題實操攻略與 CLI 清單</h1>
+
+<div class="overview">
+  <h3>🎯 點用呢頁</h3>
+  <ul>
+    <li>選擇題測驗（<code>/ccna/quiz</code>）唔支援 CLI 模擬操作，呢頁將 <code>200-301-exam-dump.pdf</code> 內全部 <b>36 題 Simulation</b> 按 <b>7 大實操題型</b>整理，方便對照本機 PDF 拓撲圖喺 Packet Tracer / CML 落手練</li>
+    <li>每一類列出<b>標準設定範本</b>、<b>必用驗證指令</b>、<b>高危扣分位</b>，以及對應嘅 PDF 題號同頁碼</li>
+    <li>全部 7 類實操均屬 CCNA v2.0 核心 <b>Configure / Troubleshoot</b> 範圍（除個別舊題含 NTP / Telnet 外）</li>
+  </ul>
+  <h3>⭐ 考試 Lab 必守五條鐵律</h3>
+  <ol>
+    <li><b>完題必存檔</b>：每部改過設定嘅設備都要打 <code>copy running-config startup-config</code>（或 <code>wr</code>），唔存檔會當無做</li>
+    <li><b>介面記得啟用</b>：Router 介面預設 <code>shutdown</code>，設完 IP 必加 <code>no shutdown</code></li>
+    <li><b>L3 Switch 設 Trunk</b>：Cisco 模擬環境（IOSvL2）要先打 <code>switchport trunk encapsulation dot1q</code>，先可以打 <code>switchport mode trunk</code></li>
+    <li><b>IPv6 路由必開</b>：Router 做 IPv6 forwarding / static route 前必查有冇 <code>ipv6 unicast-routing</code></li>
+    <li><b>改動範圍克制</b>：題目講明唔好改 hostname、enable password 或現有 ACL 內容，就千祈唔好刪重寫</li>
+  </ol>
+</div>
+
+<h2>1. IPv4 / IPv6 Subnetting 與雙堆疊介面設定（5 題）</h2>
+<p>核心考點：按指定站點數（例如 16 或 64 個 sites）切出最大主機數嘅 subnet，揀第 2 個子網（Cisco 慣例以 subnet 0 為第 1 個、subnet 1 為第 2 個，留意題目有冇寫「首個子網不可用」），將首尾可用位址設喺兩端介面並 ping 通。溫 <a href="s08.html">Section 8</a>、<a href="s30.html">Section 30</a>。</p>
+
+<pre class="plain"><code>R1(config)#<b>ipv6 unicast-routing</b>
+R1(config)#<b>interface e0/1</b>
+R1(config-if)#<b>ip address 192.168.180.17 255.255.255.240</b>
+R1(config-if)#<b>ipv6 address 2001:db8:acca::1/64</b>
+R1(config-if)#<b>no shutdown</b>
+R1#<b>show ip interface brief</b>
+R1#<b>show ipv6 interface brief</b>
+R1#<b>ping 192.168.180.30</b>
+R1#<b>ping 2001:db8:acca::2</b></code></pre>
+
+<div class="box warn"><span class="label">⚠️ 常見失分位</span><p>IPv6 子網嘅全零主機位（例如 <code>2001:db8:acca::/64</code>）係 <b>Subnet-Router Anycast</b> 位址，題目（如 Q1361）明文禁止設喺介面，第一個可用 host 應由 <code>::1</code> 開始；另外 L3 Switch 介面若要直接設 IP，必要時先加 <code>no switchport</code>。</p></div>
+
+<table>
+<tr><th>題號</th><th>PDF 頁碼</th><th>實操重點</th><th>對應筆記</th></tr>
+<tr><td><b>Q1058</b></td><td>p.1888</td><td><code>192.168.180.0/24</code> 跳過首個 <code>/28</code>，取下一個 <code>/28</code> 首尾 IP + <code>2001:db8:acca::/48</code> 首個 <code>/64</code></td><td><a href="s08.html">8</a>、<a href="s30.html">30</a></td></tr>
+<tr><td><b>Q1182</b></td><td>p.2074</td><td>16 sites：<code>172.16.0.0/16</code> 切 <code>/20</code> + <code>2001:db8::/50</code> 切 <code>/54</code>，取第 2 個 subnet 設 Sw101/Sw102 e0/0</td><td><a href="s08.html">8</a>、<a href="s30.html">30</a></td></tr>
+<tr><td><b>Q1295</b></td><td>p.2224</td><td>16 sites：<code>10.20.0.0/16</code> 切 <code>/20</code> + <code>2001:db8::/52</code> 切 <code>/56</code>，取第 2 個 subnet 設首尾 IP 及 IPv6 GUA</td><td><a href="s08.html">8</a>、<a href="s30.html">30</a></td></tr>
+<tr><td><b>Q1337</b></td><td>p.2277</td><td>64 sites：<code>10.30.64.0/19</code> 切 <code>/25</code> + <code>2001:db8::/56</code> 切 <code>/62</code>，取第 2 個 subnet 設首尾 IP 及 IPv6 GUA</td><td><a href="s08.html">8</a>、<a href="s30.html">30</a></td></tr>
+<tr><td><b>Q1361</b></td><td>p.2321</td><td>依拓撲表為 R1/R2 設 IPv4 首尾位址與 IPv6 首尾位址（避開 Subnet-Router Anycast），以 ping 驗證</td><td><a href="s08.html">8</a>、<a href="s30.html">30</a></td></tr>
+</table>
+
+<h2>2. 802.1Q Trunk、Native VLAN 與 LACP EtherChannel（8 題）</h2>
+<p>核心考點：設 IEEE 802.1Q trunk、指定 untagged native VLAN、限制 allowed VLANs，並以 IEEE 802.3ad（<b>LACP</b>）綁定 Port-Channel。留意題目措辭：「immediately negotiate」＝ <code>active</code>；「only respond / must not initiate」＝ <code>passive</code>。溫 <a href="s21.html">Section 21</a>、<a href="s26.html">Section 26</a>。</p>
+
+<pre class="plain"><code>SW1(config)#<b>interface range e0/0 - 1</b>
+SW1(config-if-range)#<b>switchport trunk encapsulation dot1q</b>
+SW1(config-if-range)#<b>switchport mode trunk</b>
+SW1(config-if-range)#<b>switchport trunk native vlan 99</b>
+SW1(config-if-range)#<b>switchport trunk allowed vlan 110,99</b>
+SW1(config-if-range)#<b>channel-group 20 mode active</b>
+SW1(config-if-range)#<b>exit</b>
+SW1(config)#<b>interface port-channel 20</b>
+SW1(config-if)#<b>switchport trunk encapsulation dot1q</b>
+SW1(config-if)#<b>switchport mode trunk</b>
+SW1(config-if)#<b>switchport trunk native vlan 99</b>
+SW1(config-if)#<b>switchport trunk allowed vlan 110,99</b>
+SW1#<b>show etherchannel summary</b>
+SW1#<b>show interfaces trunk</b></code></pre>
+
+<div class="box exam"><span class="label">⭐ 考試重點：LACP 模式配對</span>
+<p>兩端都設 <code>passive</code> 唔會形成 EtherChannel！至少一端係 <code>active</code>；題目寫「both links must negotiate / immediately negotiate」兩端用 <code>active</code>；寫「SW-2 must not initiate / only respond」就一邊 <code>active</code>、一邊 <code>passive</code>。驗證必須見到 <code>PoX(SU)</code> 同成員介面係 <code>(P)</code>。</p></div>
+
+<table>
+<tr><th>題號</th><th>PDF 頁碼</th><th>實操重點</th><th>對應筆記</th></tr>
+<tr><td><b>Q808</b></td><td>p.1467</td><td>4 部 Switch：限制 allowed VLANs、e0/1 設 native VLAN 99、SW-3/SW-4 建 LACP（active）並限 VLAN</td><td><a href="s21.html">21</a>、<a href="s26.html">26</a></td></tr>
+<tr><td><b>Q1041</b></td><td>p.1845</td><td>SW1/SW2 e0/0–1 建 LACP Po44（兩端模式相同→active）、802.1Q trunk、native VLAN 設 MONITORING</td><td><a href="s21.html">21</a>、<a href="s26.html">26</a></td></tr>
+<tr><td><b>Q1059</b></td><td>p.1893</td><td>3 部 Switch 建 VLAN 202 (MARKETING) / 303 (FINANCE)、設 access port 與限 VLAN 嘅 802.1Q trunk（勿改 VTP）</td><td><a href="s21.html">21</a></td></tr>
+<tr><td><b>Q1266</b></td><td>p.2183</td><td>SW-1/SW-2 e0/0–1 802.1Q trunk allow all + LACP（SW-1 active、SW-2 passive）；跨機連結 native VLAN 35</td><td><a href="s21.html">21</a>、<a href="s26.html">26</a></td></tr>
+<tr><td><b>Q1285</b></td><td>p.2209</td><td>SW-2/SW-3 e0/0 trunk 只 tag VLAN 10 + native VLAN 11；e0/2–3 trunk + LACP（SW-2 passive、SW-3 active）</td><td><a href="s21.html">21</a>、<a href="s26.html">26</a></td></tr>
+<tr><td><b>Q1310</b></td><td>p.2241</td><td>限 SW-1 e0/0 (5,6)、SW-2 e0/2 (6)、e0/1 native VLAN 77；SW-3 (active) 與 SW-4 (passive) 建 LACP</td><td><a href="s21.html">21</a>、<a href="s26.html">26</a></td></tr>
+<tr><td><b>Q1350</b></td><td>p.2304</td><td>SW-1/SW-2 e0/0–1 802.1Q trunk 限 VLAN 1,12,22 + LACP active；SW-1 e0/2 trunk 限 VLAN 12,22</td><td><a href="s21.html">21</a>、<a href="s26.html">26</a></td></tr>
+<tr><td><b>Q1373</b></td><td>p.2335</td><td>Sw1/Sw2 e0/0–1 設 802.1Q trunk、native VLAN 99、allow 110,99，再綁 LACP Po20（active）並驗證 PC1 ping PC2</td><td><a href="s21.html">21</a>、<a href="s26.html">26</a></td></tr>
+</table>
+
+<h2>3. Access / Voice VLAN 與 CDP / LLDP 控制（8 題）</h2>
+<p>核心考點：建立指定大小寫名稱嘅 VLAN、設定單一資料 VLAN 或「Data + Cisco IP Phone Voice VLAN」嘅 access port，以及按題目精準開關 <b>CDP</b>（Cisco proprietary）或 <b>LLDP</b>（vendor-neutral）。溫 <a href="s14.html">Section 14</a>、<a href="s21.html">Section 21</a>。</p>
+
+<pre class="plain"><code>SW1(config)#<b>vlan 12</b>
+SW1(config-vlan)#<b>name Compute</b>
+SW1(config-vlan)#<b>vlan 34</b>
+SW1(config-vlan)#<b>name Telephony</b>
+SW1(config-vlan)#<b>exit</b>
+SW1(config)#<b>interface e0/1</b>
+SW1(config-if)#<b>switchport mode access</b>
+SW1(config-if)#<b>switchport access vlan 12</b>
+SW1(config-if)#<b>switchport voice vlan 34</b>
+SW1(config-if)#<b>no cdp enable</b>
+SW1(config)#<b>lldp run</b>
+SW1(config)#<b>interface e0/0</b>
+SW1(config-if)#<b>lldp transmit</b>
+SW1(config-if)#<b>lldp receive</b>
+SW1#<b>show vlan brief</b>
+SW1#<b>show cdp neighbors</b>
+SW1#<b>show lldp neighbors</b></code></pre>
+
+<div class="box warn"><span class="label">⚠️ VLAN 名稱大小寫 &amp; 關閉單埠探索</span><p>題目寫 <code>label it exactly as FINANCIAL</code> 時必須完全符合大小寫；若要求「PC1 唔可以發現 SW-1 但 SW-1 要比 R1 發現」，要保留全域 <code>cdp run</code>（或 <code>lldp run</code>），只喺面向 PC 嘅介面打 <code>no cdp enable</code> / <code>no lldp transmit</code>。</p></div>
+
+<table>
+<tr><th>題號</th><th>PDF 頁碼</th><th>實操重點</th><th>對應筆記</th></tr>
+<tr><td><b>Q1054</b></td><td>p.1875</td><td>建 VLAN 12 (Compute) / 34 (Telephony)、SW1 e0/1 設 data+voice VLAN、SW2 e0/1 設 Available 並關 CDP</td><td><a href="s14.html">14</a>、<a href="s21.html">21</a></td></tr>
+<tr><td><b>Q1175</b></td><td>p.2062</td><td>建 VLAN SALES、設 Server1/PC3 access port；只允許 R1 以 CDP 發現 SW-1，其餘介面關 CDP</td><td><a href="s14.html">14</a>、<a href="s21.html">21</a></td></tr>
+<tr><td><b>Q1258</b></td><td>p.2168</td><td>建 VLAN 15 (OPS) / 66 (ENGINEERING)、設 PC1/PC2 access port；e0/2 行 LLDP、e0/0 行 CDP</td><td><a href="s14.html">14</a>、<a href="s21.html">21</a></td></tr>
+<tr><td><b>Q1260</b></td><td>p.2175</td><td>建 VLAN 35 (SALES) / 39 (MARKETING)、設 PC1/PC2 access port；全域開 LLDP 並喺 PC1 介面停用</td><td><a href="s14.html">14</a>、<a href="s21.html">21</a></td></tr>
+<tr><td><b>Q1344</b></td><td>p.2292</td><td>建 VLAN 10 (Engineering)、SW-1 e0/1 設 IP Phone + PC、SW-1↔SW-2 用 LLDP、SW-1→R1 關 CDP</td><td><a href="s14.html">14</a>、<a href="s21.html">21</a></td></tr>
+<tr><td><b>Q1348</b></td><td>p.2298</td><td>Sw1/Sw2 依拓撲建 voice + data VLANs 並設於 e0/1–3；e0/0 啟用 LLDP</td><td><a href="s14.html">14</a>、<a href="s21.html">21</a></td></tr>
+<tr><td><b>Q1358</b></td><td>p.2317</td><td>3 部 Switch 建 VLAN 99 (FINANCIAL)、設 PC1–3 access port；重開 SW-1 CDP 並喺 PC1 埠關閉 CDP</td><td><a href="s14.html">14</a>、<a href="s21.html">21</a></td></tr>
+<tr><td><b>Q1376</b></td><td>p.2339</td><td>Sw1/Sw2 建 VLAN 並設單一 VLAN access port 支援 voice/data；e0/0 啟用 LLDP 廣播含 native VLAN</td><td><a href="s14.html">14</a>、<a href="s21.html">21</a></td></tr>
+</table>
+
+<h2>4. Static、Host、Default 與 Floating Static Routing（6 題）</h2>
+<p>核心考點：IPv4/IPv6 靜態路由、<code>/32</code> host route、<code>0.0.0.0/0</code> 及 <code>::/0</code> default route、高 AD 嘅 floating static backup，以及以 <code>ping</code>、<code>traceroute</code> 同 <code>shutdown</code> 驗證主備切換。溫 <a href="s16.html">Section 16</a>、<a href="s17.html">Section 17</a>、<a href="s30.html">Section 30</a>。</p>
+
+<pre class="plain"><code>R1(config)#<b>ip route 10.200.220.6 255.255.255.255 10.1.1.2</b>
+R1(config)#<b>ip route 0.0.0.0 0.0.0.0 10.1.3.2</b>
+R1(config)#<b>ip route 0.0.0.0 0.0.0.0 10.1.2.2 225</b>
+R1(config)#<b>ipv6 unicast-routing</b>
+R1(config)#<b>ipv6 route ::/0 2001:db8:1::2</b>
+R1(config)#<b>ipv6 route 2001:db8:41::/64 2001:db8:12::2</b>
+R1(config)#<b>ipv6 route 2001:db8:41::/64 2001:db8:13::3 10</b>
+R1#<b>show ip route static</b>
+R1#<b>show ipv6 route static</b>
+R1#<b>traceroute 10.200.220.6</b></code></pre>
+
+<div class="box exam"><span class="label">⭐ 考試重點：Floating Static AD 揀幾多？</span>
+<p>備援對象係普通 static route（預設 AD 1）時，minimal floating AD 係 <b>2</b>；若果備援對象係 OSPF（AD 110），就要大過 110（例如 <b>111</b>）；若題目直接指定數字（例如 Q1362 寫 <b>225</b>），就跟足題目設。另留意題目若話「用 connected interface + next-hop」，就寫 <code>ip route &lt;net&gt; &lt;mask&gt; e0/1 &lt;next-hop&gt;</code>。</p></div>
+
+<table>
+<tr><th>題號</th><th>PDF 頁碼</th><th>實操重點</th><th>對應筆記</th></tr>
+<tr><td><b>Q1043</b></td><td>p.1851</td><td>純靜態路由：R3→R1 Loopback 雙向 host routes（<code>/32</code>）+ R2 設 IPv4 與 IPv6 default route 指向 R4</td><td><a href="s16.html">16</a>、<a href="s17.html">17</a>、<a href="s30.html">30</a></td></tr>
+<tr><td><b>Q1072</b></td><td>p.1928</td><td>OSPF 預配下補 static route：R1 default route、R2 禁 default 改單一 static route、R1 設 e0/1 主＋e0/2 floating（minimal AD）</td><td><a href="s16.html">16</a>、<a href="s17.html">17</a></td></tr>
+<tr><td><b>Q1178</b></td><td>p.2069</td><td>R1 到特定 Server 經 R2（host route）、R2 default 到 ISP、R1 到 R4 LAN 主走 R3 備走 R2（floating static）</td><td><a href="s16.html">16</a>、<a href="s17.html">17</a></td></tr>
+<tr><td><b>Q1216</b></td><td>p.2121</td><td>R1/R2 各自設 default route 到 ISP、R2 設到 <code>10.0.41.10</code> 路由、R1 設主走 R3 到 R4 LAN 路由</td><td><a href="s16.html">16</a>、<a href="s17.html">17</a></td></tr>
+<tr><td><b>Q1338</b></td><td>p.2281</td><td>IPv6 靜態路由：R1 到 <code>2001:db8:41::/64</code> 主走 R2、floating static 備走 R3，用 ping/traceroute 驗證</td><td><a href="s17.html">17</a>、<a href="s30.html">30</a></td></tr>
+<tr><td><b>Q1362</b></td><td>p.2324</td><td>R5 host route 到 <code>10.200.220.6</code>、R1 主 default 經 R3＋floating default (AD 225) 經 R2、R2 回程路由並 shutdown e0/1 實測</td><td><a href="s16.html">16</a>、<a href="s17.html">17</a></td></tr>
+</table>
+
+<h2>5. Single-Area OSPFv2 設定與 DR 選舉（2 題）</h2>
+<p>核心考點：指定 Router ID、強制成為 DR（<code>ip ospf priority 255</code> + <code>clear ip ospf process</code>）、使用 host wildcard（<code>0.0.0.0</code>）或介面層級 <code>ip ospf &lt;pid&gt; area 0</code>（禁止 <code>network</code> 指令時）、以 <code>passive-interface</code> 阻止建立鄰居。溫 <a href="s20.html">Section 20</a>。</p>
+
+<pre class="plain"><code>R1(config)#<b>router ospf 33</b>
+R1(config-router)#<b>router-id 10.1.1.1</b>
+R1(config-router)#<b>passive-interface e0/2</b>
+R1(config-router)#<b>exit</b>
+R1(config)#<b>interface e0/1</b>
+R1(config-if)#<b>ip ospf 33 area 0</b>
+R1(config-if)#<b>ip ospf priority 255</b>
+R1#<b>clear ip ospf process</b>
+R1#<b>show ip ospf neighbor</b>
+R1#<b>show ip ospf interface brief</b></code></pre>
+
+<div class="box warn"><span class="label">⚠️ 改完 Router ID / Priority 必清 Process</span><p>OSPF 唔係 preemptive，改完 <code>router-id</code> 或 <code>ip ospf priority</code> 後必須打 <code>clear ip ospf process</code>（答 <code>yes</code>），再用 <code>show ip ospf neighbor</code> 確認鄰居達 <code>FULL</code> 同 DR 角色正確。</p></div>
+
+<table>
+<tr><th>題號</th><th>PDF 頁碼</th><th>實操重點</th><th>對應筆記</th></tr>
+<tr><td><b>Q1134</b></td><td>p.2008</td><td>R1/R2 用共用網段 IP 做 Router ID、R2 介面設 <code>ip ospf priority 255</code> 做 DR（清 process）、host wildcard 宣告 Loopback1、R1↔R3 設 passive</td><td><a href="s20.html">20</a></td></tr>
+<tr><td><b>Q1377</b></td><td>p.2341</td><td>R1 用 process ID 33＋e0/1 IP 做 Router ID、禁止 <code>network</code> 語句改喺介面啟用 Area 0、設高 priority 令 R1 必為 DR</td><td><a href="s20.html">20</a></td></tr>
+</table>
+
+<h2>6. IP Services 綜合 Lab：NAT / PAT、DHCP、NTP、SSH（2 題）</h2>
+<p>核心考點：一次過串連四項常用 IP 服務——Named Standard ACL 配傳統 NAT/PAT（注意勿用 NVI <code>ip nat enable</code>）、DHCP server / client、NTP master 與 client（用 <code>ntp server</code> 而非 <code>ntp peer</code>）、以及只開 SSH 嘅遠端登入驗證。溫 <a href="s15.html">Section 15</a>、<a href="s23.html">Section 23</a>、<a href="s29.html">Section 29</a>、<a href="s34.html">Section 34</a>。</p>
+
+<pre class="plain"><code>! --- NAT / PAT (Traditional, no NVI) ---
+R2(config)#<b>ip access-list standard PUBNET</b>
+R2(config-std-nacl)#<b>permit any</b>
+R2(config)#<b>ip nat inside source list PUBNET interface e0/0 overload</b>
+R2(config)#<b>interface e0/1</b>
+R2(config-if)#<b>ip nat inside</b>
+R2(config)#<b>interface e0/0</b>
+R2(config-if)#<b>ip nat outside</b>
+
+! --- DHCP Server (R1) &amp; Client (R3) ---
+R1(config)#<b>ip dhcp excluded-address 10.1.3.1 10.1.3.10</b>
+R1(config)#<b>ip dhcp pool NETPOOL</b>
+R1(dhcp-config)#<b>network 10.1.3.0 255.255.255.0</b>
+R3(config-if)#<b>ip address dhcp</b>
+
+! --- NTP Server (R1) &amp; Client (R2) ---
+R1#<b>clock set 00:00:00 1 May 2018</b>
+R1(config)#<b>ntp master</b>
+R2(config)#<b>ntp server 10.1.2.1</b>
+
+! --- SSH only on VTY (R3) ---
+R3(config)#<b>ip domain-name lab.local</b>
+R3(config)#<b>crypto key generate rsa modulus 1024</b>
+R3(config)#<b>username netadmin secret &lt;password&gt;</b>
+R3(config)#<b>line vty 0 4</b>
+R3(config-line)#<b>login local</b>
+R3(config-line)#<b>transport input ssh</b></code></pre>
+
+<table>
+<tr><th>題號</th><th>PDF 頁碼</th><th>實操重點</th><th>對應筆記</th></tr>
+<tr><td><b>Q1052</b></td><td>p.1867</td><td>R2 PAT（ACL <code>PUBNET</code> 轉 e0/0 overload）、R1 NTP server + 設時鐘＋R2 client、R1 DHCP <code>NETPOOL</code> 排除 1–10 派 <code>.11</code> 俾 R3、R3 設 SSH（RSA 1024）並由 R1 SSH 驗證</td><td><a href="s15.html">15</a>、<a href="s23.html">23</a>、<a href="s29.html">29</a>、<a href="s34.html">34</a></td></tr>
+<tr><td><b>Q1357</b></td><td>p.2314</td><td>R2 Dynamic 1-to-1 NAT（ACL <code>XLATE</code> + <code>test_pool</code> 唔加 overload）、R3 e0/2 DHCP client、R1 NTP server + R2 client、R3 SSH 並由 R1 連線驗證</td><td><a href="s15.html">15</a>、<a href="s23.html">23</a>、<a href="s29.html">29</a>、<a href="s34.html">34</a></td></tr>
+</table>
+
+<h2>7. 設備安全綜合 Lab：Local User、Named ACL、Port Security、DHCP Snooping、DAI（5 題）</h2>
+<p>核心考點：帳號雜湊演算法（<code>scrypt</code> / <code>sha256</code> / <code>md5</code> / Vigenere 即 Type 7）、修改現有 Named Extended ACL（保留舊 ACEs、用 <code>log-input</code> 記錄 ingress 介面與來源 MAC）、以及 L2 防護（Port Security <code>protect</code> vs <code>restrict</code>、DHCP Snooping 關 Option 82 ＋ 開 MAC 驗證、DAI 驗證 <code>src-mac dst-mac ip</code>）。溫 <a href="s27.html">Section 27</a>、<a href="s28.html">Section 28</a>、<a href="s33.html">Section 33</a>。</p>
+
+<pre class="plain"><code>! --- Local account + algorithm-type + VTY ---
+SW(config)#<b>username wheel algorithm-type scrypt secret &lt;pw&gt;</b>
+SW(config)#<b>line vty 0 4</b>
+SW(config-line)#<b>login local</b>
+SW(config-line)#<b>transport input telnet</b>
+
+! --- Named Extended ACL (log-input logs intf + MAC + IP/port) ---
+GW(config)#<b>ip access-list extended CORP_ACL</b>
+GW(config-ext-nacl)#<b>permit udp any any eq bootps</b>
+GW(config-ext-nacl)#<b>permit udp any any eq bootpc</b>
+GW(config-ext-nacl)#<b>permit tcp any any eq 443</b>
+GW(config-ext-nacl)#<b>deny ip any any log-input</b>
+
+! --- Port Security (protect = silent; restrict = count+syslog) ---
+SW(config-if)#<b>switchport mode access</b>
+SW(config-if)#<b>switchport port-security</b>
+SW(config-if)#<b>switchport port-security maximum 2</b>
+SW(config-if)#<b>switchport port-security violation restrict</b>
+
+! --- DHCP Snooping + DAI ---
+SW(config)#<b>ip dhcp snooping</b>
+SW(config)#<b>ip dhcp snooping vlan 10</b>
+SW(config)#<b>no ip dhcp snooping information option</b>
+SW(config)#<b>ip dhcp snooping verify mac-address</b>
+SW(config)#<b>ip arp inspection vlan 5</b>
+SW(config)#<b>ip arp inspection validate src-mac dst-mac ip</b></code></pre>
+
+<div class="box exam"><span class="label">⭐ 三個極易混淆嘅安全指令</span>
+<ul>
+  <li><b><code>log</code> vs <code>log-input</code></b>：題目要記錄「ingress interface + source MAC address + IP/ports」必用 <b><code>log-input</code></b>（淨係 <code>log</code> 唔記介面同 MAC）</li>
+  <li><b><code>protect</code> vs <code>restrict</code></b>：只丟包不通知＝<b><code>protect</code></b>；丟包＋計數＋發 Syslog＝<b><code>restrict</code></b></li>
+  <li><b>Algorithm-type</b>：<code>scrypt</code> (Type 9)、<code>sha256</code> (Type 8)、<code>md5</code> (Type 5) 用 <code>username &lt;u&gt; algorithm-type &lt;alg&gt; secret &lt;pw&gt;</code>；題目寫 <b>Vigenere</b> 係指 Type 7（開 <code>service password-encryption</code> 配 <code>password</code>）</li>
+</ul>
+</div>
+
+<table>
+<tr><th>題號</th><th>PDF 頁碼</th><th>實操重點</th><th>對應筆記</th></tr>
+<tr><td><b>Q1060</b></td><td>p.1902</td><td>Sw101 local user（Exec mode + Telnet vty 0–4）+ NACL <code>ENT_ACL</code>（擋 PC2 ping PC1、只許 PC2 Telnet）；Sw102 e0/0 Port Security（max 4、<code>protect</code>）</td><td><a href="s27.html">27</a>、<a href="s28.html">28</a>、<a href="s33.html">33</a></td></tr>
+<tr><td><b>Q1061</b></td><td>p.1908</td><td>Gw1 local user（<code>scrypt</code>）+ 保留原內容修改 NACL <code>CORP_ACL</code>（許 BOOTP/HTTPS、其餘 <code>deny ip any any log-input</code>）；Sw1 DHCP Snooping VLAN 10（關 Option 82、開 MAC 驗證、設 trust）</td><td><a href="s27.html">27</a>、<a href="s28.html">28</a>、<a href="s33.html">33</a></td></tr>
+<tr><td><b>Q1334</b></td><td>p.2271</td><td>Sw103 local user（<code>sha256</code>）+ 改 R1 NACL <code>INTERNET_ACL</code>（許 172.16.0.0/16 HTTPS、只許 VLAN 101 Telnet、其餘 <code>log-input</code>）；Sw101 DHCP Snooping VLAN 101</td><td><a href="s27.html">27</a>、<a href="s28.html">28</a>、<a href="s33.html">33</a></td></tr>
+<tr><td><b>Q1351</b></td><td>p.2307</td><td>Sw101 local user（Vigenere / Type 7）+ Sw103 NACL <code>ENT_ACL</code>；Sw102 e0/0 Port Security（max 2、<code>restrict</code> 計數加 Syslog）</td><td><a href="s27.html">27</a>、<a href="s28.html">28</a>、<a href="s33.html">33</a></td></tr>
+<tr><td><b>Q1369</b></td><td>p.2331</td><td>Sw3 local user（<code>md5</code>）+ R1 NACL <code>ISP_ACL</code>（擋 RFC 1918 Class A/B、放行其他）；Sw2 DAI VLAN 5 + <code>validate src-mac dst-mac ip</code></td><td><a href="s27.html">27</a>、<a href="s28.html">28</a>、<a href="s33.html">33</a></td></tr>
+</table>
+
+<h2>8. 實操自測（Self-test）</h2>
+<details class="q"><summary>Q1. Lab 要求 SW-1 主動協商 LACP、SW-2 只回應唔主動發起，兩端 channel-group mode 應該點設？</summary><p>SW-1 用 <code>channel-group &lt;N&gt; mode active</code>，SW-2 用 <code>channel-group &lt;N&gt; mode passive</code>。記住兩端 <code>passive</code> 唔會建立通道，亦唔好誤用 Cisco 專有 PAgP（<code>desirable</code> / <code>auto</code>）。</p></details>
+<details class="q"><summary>Q2. Q1061 同 Q1334 要求 NACL 拒絕其他流量並記錄「入站介面、來源 MAC、來源/目的 IP 同 Port」，結尾要用 <code>log</code> 定 <code>log-input</code>？</summary><p>必用 <code>deny ip any any log-input</code>。普通 <code>log</code> 只記 IP 同 port，唔會記 ingress interface 同 source MAC address。</p></details>
+<details class="q"><summary>Q3. Q1377 要求喺 R1 開啟 OSPF Area 0 但「禁止喺 router ospf 下用 network 語句」，仲要確保 R1 必定成為 DR，應該點設定？</summary><p>喺 <code>router ospf 33</code> 入面只設 <code>router-id &lt;e0/1 IP&gt;</code>，再入各個需要參與 OSPF 嘅介面打 <code>ip ospf 33 area 0</code> 同 <code>ip ospf priority 255</code>，最後執行 <code>clear ip ospf process</code> 觸發重新選舉。</p></details>
+<details class="q"><summary>Q4. Q1060 同 Q1351 嘅 Port Security 違規動作分別要「靜音丟包」同「丟包＋計數＋發 Syslog」，對應邊兩個模式？</summary><p>靜音丟包（no notification）用 <code>switchport port-security violation protect</code>；丟包＋計數＋發 Syslog 用 <code>switchport port-security violation restrict</code>（唔會 err-disable 介面）。</p></details>
+<details class="q"><summary>Q5. Q1061 要求喺 Sw1 停用 DHCP Option-82 插入並啟用 MAC 驗證，指令係乜？</summary><p>全域設定模式下打 <code>no ip dhcp snooping information option</code> 同 <code>ip dhcp snooping verify mac-address</code>，並記得喺上行去 DHCP server / router 嘅介面加 <code>ip dhcp snooping trust</code>。</p></details>
+<details class="q"><summary>Q6. Q1361 要求設定 IPv6 網段第一個可用位址，點解唔可以用 <code>2001:db8:1::/64</code>？</summary><p>主機位全零嘅位址係 <b>Subnet-Router Anycast</b> 位址（RFC 4291）。第一個單播 host 位址係 <code>::1</code>，所以應設 <code>2001:db8:1::1/64</code>。</p></details>
+
+<h2>Cheat sheet</h2>
+<table>
+<tr><th>情境</th><th>關鍵指令</th><th>驗證指令</th></tr>
+<tr><td>802.1Q + LACP</td><td><code>switchport trunk encapsulation dot1q</code> · <code>channel-group N mode active|passive</code></td><td><code>show etherchannel summary</code> · <code>show int trunk</code></td></tr>
+<tr><td>Data + Voice Access</td><td><code>switchport mode access</code> · <code>switchport access vlan X</code> · <code>switchport voice vlan Y</code></td><td><code>show vlan brief</code> · <code>show int X switchport</code></td></tr>
+<tr><td>CDP / LLDP</td><td><code>cdp run</code> / <code>no cdp enable</code> · <code>lldp run</code> / <code>no lldp transmit</code></td><td><code>show cdp neighbors</code> · <code>show lldp neighbors</code></td></tr>
+<tr><td>Floating Static</td><td><code>ip route &lt;net&gt; &lt;mask&gt; &lt;nh&gt; &lt;AD&gt;</code> · <code>ipv6 route &lt;pfx&gt; &lt;nh&gt; &lt;AD&gt;</code></td><td><code>show ip route</code> · <code>traceroute</code></td></tr>
+<tr><td>Interface OSPF + DR</td><td><code>ip ospf &lt;pid&gt; area 0</code> · <code>ip ospf priority 255</code> · <code>clear ip ospf process</code></td><td><code>show ip ospf neighbor</code></td></tr>
+<tr><td>NAT / PAT</td><td><code>ip nat inside</code> / <code>outside</code> · <code>ip nat inside source list ACL intf X overload</code></td><td><code>show ip nat translations</code> · <code>statistics</code></td></tr>
+<tr><td>DHCP Snooping + DAI</td><td><code>no ip dhcp snooping information option</code> · <code>ip arp inspection validate src-mac dst-mac ip</code></td><td><code>show ip dhcp snooping</code> · <code>show ip arp inspection</code></td></tr>
+<tr><td>存檔（必做）</td><td><code>copy running-config startup-config</code></td><td><code>show startup-config</code></td></tr>
+</table>
+</main>
+</body>
+</html>

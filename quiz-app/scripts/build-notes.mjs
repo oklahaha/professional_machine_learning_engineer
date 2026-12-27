@@ -31,7 +31,7 @@ const DIR =
   dirIdx !== -1
     ? sourceDir()
     : resolve(sourceDir(), ...(CCNA ? ["..", "Cisco-CCNA-200-301"] : []), "revision-notes");
-const PAGE = CCNA ? /^(guide|s\d+)\.html$/ : /^[A-Z]+\d+-[a-z0-9]+\.html$/i;
+const PAGE = CCNA ? /^(guide|labs|drag-drop|s\d+)\.html$/ : /^[A-Z]+\d+-[a-z0-9]+\.html$/i;
 const ROUTE = CCNA ? "/ccna/notes/" : "/dsai/notes/";
 const OUT = CCNA ? "ccna-notes.json" : "notes.json";
 
@@ -177,7 +177,8 @@ if (hard.length) {
 
 // The CCNA files are numbered across domains; group them, as previous/next stay within a course.
 // A no-op for DSAI, whose file names start with the course.
-const first = (n) => (n.slug === "guide" ? 0 : 1);
+const GUIDE_ORDER = { guide: 0, labs: 1, "drag-drop": 2 };
+const first = (n) => GUIDE_ORDER[n.slug] ?? 3;
 out.sort((a, b) => first(a) - first(b) || a.course.localeCompare(b.course));
 
 writeFileSync(dataPath(OUT), JSON.stringify(out, null, 2) + "\n");

@@ -392,8 +392,9 @@ and the `ModeSwitch` pill.
   masks that were drawn for an older picture and left the answers showing, and `REPEATED` covers labels a
   picture prints a second time. A picture that shrinks too far to read also shows its alt text
   underneath: over 480px wide on a phone, over 900px on a desktop.
-- **Notes.** 38 hand-written pages in `Cisco-CCNA-200-301/revision-notes/`: `guide.html`, which maps the 29
-  exam topics to pages and sorts first, and `sNN.html` per section, in the DSAI template and through the
+- **Notes.** 40 hand-written pages in `Cisco-CCNA-200-301/revision-notes/`: `guide.html`, which maps the 29
+  exam topics to pages and sorts first, companion guides `labs.html` (36 lab simulations) and `drag-drop.html`
+  (155 drag-and-drop items), and `sNN.html` per section, in the DSAI template and through the
   same builder, which files a page by its crumb (`3.0 IP Routing › Section 20`). Written in Traditional
   Chinese with English terms and commands; a mistake in the slides is corrected openly in a `box note`.
   The meta line lists the page's v2.0 topic numbers; a test fails if a topic is on no page, or if the guide

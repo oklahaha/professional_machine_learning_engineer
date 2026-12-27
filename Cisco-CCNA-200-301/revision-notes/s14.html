@@ -54,6 +54,7 @@ SW1(config)#<b>ip default-gateway 192.168.0.1</b></code></pre>
 </table>
 <p>呢個 gateway 只係俾 <b>switch 自己</b>的 management traffic 用，同 end hosts 的 gateway 無關。</p>
 </div>
+<div class="box tip"><span class="label">💡 Management VLAN 最佳實踐</span><p>正式環境<b>唔好用 VLAN 1</b> 做管理，應建立<b>專用 management VLAN</b>（例如 VLAN 99）並設喺 <code>interface vlan 99</code>。另外，<b>Layer 2 switch 同時只可以有一個 active（up）的 management SVI</b>——開第二個 SVI 並 <code>no shutdown</code>，原本嗰個會自動被 shutdown。</p></div>
 
 <h2>3. Hostname、description、speed、duplex</h2>
 <pre class="plain"><code>Switch(config)#<b>hostname SW1</b>
@@ -77,17 +78,24 @@ SW1(config-if)#<b>duplex full</b></code></pre>
 <tr><td>標準</td><td><b>Cisco proprietary</b></td><td><b>Open standard</b>（IEEE 802.1AB）</td></tr>
 <tr><td>Default</td><td>大部分 Cisco 設備<b>已開</b></td><td>視乎 switch 同 version，可能<b>關咗</b></td></tr>
 <tr><td>全部開 / 關</td><td><code>cdp run</code> / <code>no cdp run</code></td><td><code>lldp run</code> / <code>no lldp run</code></td></tr>
-<tr><td>某個 interface 關</td><td><code>no cdp enable</code></td><td><code>no lldp transmit</code> 同 <code>no lldp receive</code></td></tr>
-<tr><td>查看</td><td><code>show cdp neighbors [detail]</code></td><td><code>show lldp neighbors [detail]</code></td></tr>
+<tr><td>某個 interface 開 / 關</td><td><code>cdp enable</code> / <code>no cdp enable</code></td><td><code>lldp transmit</code>、<code>lldp receive</code>（加 <code>no</code> 關）</td></tr>
+<tr><td>查看鄰居 / interface 狀態</td><td><code>show cdp neighbors [detail]</code><br><code>show cdp interface</code></td><td><code>show lldp neighbors [detail]</code><br><code>show lldp interface</code></td></tr>
 <tr><td>每隔幾耐送 / 保留幾耐</td><td>60 秒 / 180 秒</td><td>30 秒 / 120 秒</td></tr>
-<tr><td>其他</td><td>—</td><td>只支援 physical interface；每個 port 最多發現一部設備；可以發現 Linux server</td></tr>
+<tr><td>其他</td><td>會提示 <b>native VLAN mismatch</b> 同 duplex mismatch</td><td>支援<b>同一個 port 多個鄰居</b>（如 IP phone + PC、hub、vSwitch）；可發現 Linux server；有 <b>LLDP-MED</b> 擴充</td></tr>
 </table>
 </div>
 <pre class="plain"><code>SW1#<b>show cdp neighbors</b>
-Device ID    Local Intrfce   Holdtme   Capability   Platform   Port ID
-R1           Fas 0/1         154         R S I      2911       Gig 0/0
-SW2          Fas 0/24        131           S I      WS-C2960   Fas 0/24</code></pre>
-<div class="box tip"><span class="label">💡 睇 output 的重點</span><p><b>Local Intrfce</b> 係<b>自己</b>的 port；<b>Port ID</b> 係<b>對面</b>的 port。上面第一行即係：SW1 的 Fa0/1 接住 R1 的 Gi0/0。想睇對方的 <b>IP address 同 IOS version</b>，要加 <code>detail</code>。</p></div>
+Device ID  Local Intrfce  Holdtme  Capability  Platform  Port ID
+R1         Fas 0/1        154        R S I     2911      Gig 0/0
+SW2        Fas 0/24       131          S I     WS-C2960  Fas 0/24</code></pre>
+<div class="box tip"><span class="label">💡 睇 output 的重點同 Capability codes</span><p><b>Local Intrfce</b> 係<b>自己</b>的 port；<b>Port ID</b> 係<b>對面</b>的 port。上面第一行即係：SW1 的 Fa0/1 接住 R1 的 Gi0/0。想睇對方的 <b>IP address、IOS version、duplex 同 native VLAN</b>，要加 <code>detail</code>（例如 <code>show cdp neighbors detail</code>）。</p>
+<ul>
+<li><b>CDP Capability codes</b>：<code>R</code> Router、<code>S</code> Switch、<code>H</code> Host、<code>I</code> IGMP、<code>P</code> Phone、<code>T</code> Trans Bridge</li>
+<li><b>LLDP Capability codes</b>：<code>R</code> Router、<code>B</code> Bridge（Switch）、<code>T</code> Telephone、<code>W</code> WLAN AP</li>
+<li><b>LLDP-MED</b>（Media Endpoint Discovery）：LLDP 的擴充標準，專門俾非 Cisco IP phone 等終端自動傾 <b>Voice VLAN、PoE 供電同 QoS</b></li>
+<li><b>CDP 警告</b>：兩邊 trunk 的 native VLAN 唔一致時，CDP 會持續印出 <code>%CDP-4-NATIVE_VLAN_MISMATCH</code></li>
+</ul>
+</div>
 <p>Security：佢哋會向隔籬洩露設備資料，所以<b>接去外面（ISP、訪客）的 interface 應該關</b>。</p>
 
 <h3>核對 network diagram</h3>
@@ -106,47 +114,74 @@ SW3           Gi1/0/24      120         B,R          Gi1/0/24</code></pre>
 <h2>5. Layer 1 同 Layer 2 排錯</h2>
 <h3>5.1 先睇 show ip interface brief</h3>
 <pre class="plain"><code>SW1#<b>show ip interface brief</b>
-Interface         IP-Address   OK? Method Status                Protocol
-FastEthernet0/0   unassigned   YES unset  up                    up
-FastEthernet0/1   unassigned   YES unset  administratively down down
-FastEthernet0/2   unassigned   YES unset  down                  down
-FastEthernet0/3   unassigned   YES unset  up                    down</code></pre>
+Interface       IP-Address OK? Method Status                Protocol
+FastEthernet0/0 unassigned YES unset  up                    up
+FastEthernet0/1 unassigned YES unset  administratively down down
+FastEthernet0/2 unassigned YES unset  down                  down
+FastEthernet0/3 unassigned YES unset  up                    down</code></pre>
 <div class="box exam"><span class="label">⭐ 考試重點：四種狀態</span>
 <table>
 <tr><th>Status / Protocol</th><th>意思</th><th>點做</th></tr>
 <tr><td><b>up / up</b></td><td>正常</td><td>—</td></tr>
 <tr><td><b>administratively down / down</b></td><td>被人 shutdown</td><td><code>no shutdown</code></td></tr>
 <tr><td><b>down / down</b></td><td><b>Layer 1</b> 問題</td><td>檢查兩邊條線有冇插好、對面有冇開電；Ethernet 的 speed mismatch 都會係咁。Err-disabled（port security、BPDU guard）一樣顯示 down/down，用 <code>show interfaces status</code> 分</td></tr>
-<tr><td><b>up / down</b></td><td><b>Layer 2</b> 問題</td><td>兩邊設定夾唔夾，例如 serial link 的 encapsulation 或 speed</td></tr>
+<tr><td><b>up / down</b></td><td><b>Layer 2</b> 問題</td><td>兩邊 L2 設定唔夾：Serial encapsulation/keepalive；Ethernet keepalive / EtherChannel 錯；或 <b>SVI</b> 所屬 VLAN 冇 active/forwarding port</td></tr>
 </table>
 </div>
-<h3>5.2 常見 Layer 1 問題</h3>
+<h3>5.2 用 show interfaces status 同 show logging 細分</h3>
+<pre class="plain"><code>SW1#<b>show interfaces status</b>
+Port    Name     Status       Vlan Duplex Speed  Type
+Gi1/0/1 To-R1    connected    10   a-full a-1000 10/100/1000BaseTX
+Gi1/0/2 Printer  notconnect   10   auto   auto   10/100/1000BaseTX
+Gi1/0/3 Old-Srv  disabled     10   full   100    10/100/1000BaseTX
+Gi1/0/4 User-PC  err-disabled 10   auto   auto   10/100/1000BaseTX</code></pre>
 <ul>
-<li>Interface 被 administratively shut down</li>
-<li>一邊或兩邊條線甩咗；對面設備冇開電</li>
-<li>接頭壞、線被屈斷或者扯斷</li>
-<li><b>EMI（electro-magnetic interference）</b>：馬達、微波爐干擾 copper 線（新線較好，fiber 唔受影響）</li>
+<li>四種 status：<b><code>connected</code></b>（正常 up/up）、<b><code>notconnect</code></b>（冇插線或對面熄機）、<b><code>disabled</code></b>（被人 <code>shutdown</code>）、<b><code>err-disabled</code></b>（被 port security / BPDU guard 等安全功能自動鎖死）</li>
+<li><b><code>a-</code> 前綴</b>：<code>a-full</code> / <code>a-1000</code> 代表經 <b>auto-negotiation</b> 傾出嚟；冇 <code>a-</code>（例如 <code>full</code> / <code>100</code>）代表人手 hardcoded</li>
+<li>配搭 <b><code>show logging</code></b> 查出 port 斷線或變 <code>err-disabled</code> 的真正原因（例如 BPDU guard、port-security violation、duplex mismatch）</li>
 </ul>
-<h3>5.3 再睇 show interfaces 的 counters</h3>
+<h3>5.3 常見 Layer 1 問題同光纖 / 線材診斷</h3>
+<ul>
+<li>Interface 被 administratively shut down；一邊或兩邊條線甩咗；對面設備冇開電</li>
+<li>接頭壞、線被屈斷或者扯斷；光纖頭有塵、單模（SMF）同多模（MMF）混插、SFP 波長唔夾</li>
+<li><b>EMI（electro-magnetic interference）</b>：馬達、微波爐干擾 copper 線（fiber 唔受影響）</li>
+</ul>
+<p>排查光纖 SFP / 光模塊問題，用 <b><code>show interfaces transceiver [detail]</code></b> 檢查 <b>DOM（Digital Optical Monitoring）</b> 的發送（Tx）同接收（Rx）光功率（dBm）有冇跌入 high/low warning 或 alarm 門檻：</p>
+<pre class="plain"><code>SW1#<b>show interfaces Gi1/0/25 transceiver detail</b>
+                Optical   High Alarm  High Warn  Low Warn   Low Alarm
+Port    Temp    Tx (dBm)  Threshold   Threshold  Threshold  Threshold
+------- ------  --------  ----------  ---------  ---------  ---------
+Gi1/0/25 32.5C    -5.2       -1.0       -2.0       -11.0      -14.0
+                Rx (dBm)
+Gi1/0/25         -22.4--     -1.0       -2.0       -17.0      -20.0</code></pre>
+<p>上面 Rx 係 <code>-22.4--</code>（低過 Low Alarm），多數係光纖太污糟、屈曲過度、接頭鬆、超過距離上限或兩端 SFP 唔配對。</p>
+<div class="box link"><span class="label">🔗 跨章連繫</span><p>直通線 / 跳線（pinouts）、UTP Cat 等級、單模 / 多模光纖同距離上限（Topic 1.1），見 <a href="s10.html">Section 10</a>。</p></div>
+<h3>5.4 再睇 show interfaces 的 counters</h3>
 <pre class="plain"><code>SW1#<b>show interfaces FastEthernet 0/2</b>
 FastEthernet0/2 is up, line protocol is up (connected)
   Hardware is Fast Ethernet, address is 0014.6a8c.2884
   MTU 1500 bytes, BW 100000 Kbit, DLY 100 usec
   Full-duplex, 100Mb/s, media type is 10/100BaseTX
+  Input queue: 0/75/0/0 (size/max/drops/flushes)
+  Total output drops: 0
      0 runts, 0 giants, 0 throttles
      0 input errors, 0 CRC, 0 frame, 0 overrun, 0 ignored
      0 output errors, 0 collisions, 2 interface resets
      0 babbles, 0 late collision, 0 deferred</code></pre>
 <table>
 <tr><th>Counter</th><th>意思</th><th>常見原因</th></tr>
-<tr><td><b>Runts</b></td><td>細過 64 bytes</td><td>Collision、duplex mismatch</td></tr>
-<tr><td><b>Giants</b></td><td>大過 1518 bytes</td><td>MTU 設定唔同、網卡壞</td></tr>
-<tr><td><b>CRC</b></td><td>FCS 檢查失敗</td><td>壞線、EMI、duplex mismatch</td></tr>
-<tr><td><b>Input errors</b></td><td>上面幾樣的總和</td><td>—</td></tr>
+<tr><td><b>Runts</b></td><td>細過 64 bytes</td><td>Collision、duplex mismatch、壞網卡</td></tr>
+<tr><td><b>Giants</b></td><td>大過 1518 bytes（有 802.1Q tag 係 <b>1522 bytes</b>）</td><td>MTU 設定唔同、網卡壞</td></tr>
+<tr><td><b>CRC</b></td><td>FCS 檢查失敗</td><td>壞線、EMI、duplex mismatch、污糟光纖</td></tr>
+<tr><td><b>Frame</b></td><td>Frame 冇喺完整 8-bit byte 邊界完結（alignment error）</td><td>壞線、EMI、duplex mismatch</td></tr>
+<tr><td><b>Overrun / Ignored</b></td><td>接收硬體 FIFO 爆滿（overrun）或系統冇 internal buffer（ignored）</td><td>流量過大超出設備處理能力</td></tr>
+<tr><td><b>Input errors</b></td><td><b>runts、giants、no buffer、CRC、frame、overrun、ignored</b> 的總和</td><td>綜合判斷接收端有冇異常</td></tr>
 <tr><td><b>Collisions</b></td><td>Half duplex 撞咗</td><td>Half duplex 下正常；full duplex 下唔應該有</td></tr>
 <tr><td><b>Late collisions</b></td><td>送咗 64 bytes 之後先撞</td><td><b>Duplex mismatch</b>，或者線太長</td></tr>
+<tr><td><b>Deferred</b></td><td>Half duplex 偵測到條線有人用緊，要等先送到</td><td>Half duplex 繁忙（full duplex 唔會出現）</td></tr>
+<tr><td><b>Output drops</b></td><td>Tx queue 爆滿而被丟棄</td><td>出口塞車、速率降級（如 10G 轉 1G）、microburst</td></tr>
 </table>
-<h3>5.4 Speed mismatch 對 duplex mismatch</h3>
+<h3>5.5 Speed mismatch 對 duplex mismatch</h3>
 <table>
 <tr><th></th><th>Speed mismatch</th><th>Duplex mismatch</th></tr>
 <tr><td>Interface 狀態</td><td>通常<b>跌落 down</b></td><td>通常<b>仍然 up/up</b></td></tr>
@@ -167,19 +202,21 @@ FastEthernet0/0 (not half duplex)</code></pre>
 <details class="q"><summary>Q7. 一邊 port 設 <code>speed 100</code>、<code>duplex full</code>，另一邊 auto。Auto 嗰邊會變成乜？</summary><p>100 Mbps、<b>half</b> duplex，造成 duplex mismatch。</p></details>
 <details class="q"><summary>Q8. <code>ip address 10.128.254.255 255.255.255.252</code> 點解唔得？</summary><p>/30 的 block 係 4，10.128.254.252/30 的 broadcast 正係 .255，唔可以派俾 interface。</p></details>
 <details class="q"><summary>Q9. 圖紙話 SW1 Gi1/0/2 接住一部 AP，但 <code>show cdp neighbors</code> 冇呢行。講三個可能。</summary><p>條線冇插好或者 AP 冇電（睇 <code>show interfaces status</code>）；AP 插咗第二個 port；AP 或者個 port 關咗 CDP。</p></details>
+<details class="q"><summary>Q10. <code>show interfaces status</code> 顯示 Gi1/0/1 係 <code>a-full a-100</code>，Gi1/0/2 係 <code>full 100</code>。有咩分別？</summary><p>有 <code>a-</code> 前綴代表經 auto-negotiation 得出；冇 <code>a-</code> 代表人手 hardcoded。</p></details>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
 <li>Router：<code>ip address</code> + <code>no shutdown</code></li>
-<li>L2 switch：<code>interface vlan 1</code> 設 IP，<code>ip default-gateway</code></li>
-<li>admin down → <code>no shutdown</code>；down/down → L1；up/down → L2</li>
-<li>Speed mismatch → down；duplex mismatch → up 但慢、late collisions、CRC</li>
-<li>兩邊都 auto，或者兩邊都 manual</li>
-<li>Runts &lt; 64、giants &gt; 1518、CRC = FCS 錯</li>
-<li>CDP：Cisco、default 開、60/180 秒、<code>no cdp run</code>（全部）、<code>no cdp enable</code>（interface）</li>
-<li>LLDP：open、<code>lldp run</code>、30/120 秒、<code>no lldp transmit</code> / <code>receive</code></li>
-<li>睇 IP 同 version 要加 <code>detail</code></li>
-<li>核對圖紙：設備、local port、remote port 三樣都要啱</li>
+<li>L2 switch：專用 management VLAN 的 SVI（L2 只可一個 active SVI），配 <code>ip default-gateway</code></li>
+<li>admin down → <code>no shutdown</code>；down/down → L1；up/down → L2（含 SVI 冇 active port / Ethernet keepalive）</li>
+<li><code>show interfaces status</code>：<code>connected</code> / <code>notconnect</code> / <code>disabled</code> / <code>err-disabled</code>；<code>a-</code> = auto-negotiated；查原因加 <code>show logging</code></li>
+<li>光纖排錯：<code>show interfaces transceiver [detail]</code>（DOM Tx/Rx dBm alarm 門檻）；線材規格見 <a href="s10.html">s10.html</a></li>
+<li>Speed mismatch → down；duplex mismatch → up 但慢、late collisions、CRC；兩邊都 auto 或兩邊都 manual</li>
+<li>Runts &lt; 64、giants &gt; 1518（802.1Q 1522）、CRC/frame = 壞線或 duplex、deferred = half-duplex 忙、output drops = 出口塞車</li>
+<li>Input errors = runts + giants + no buffer + CRC + frame + overrun + ignored</li>
+<li>CDP：Cisco、default 開、60/180 秒、<code>[no] cdp run</code> / <code>[no] cdp enable</code>、<code>show cdp interface</code>；報 native VLAN / duplex mismatch；codes <code>R/S/H/I/P/T</code></li>
+<li>LLDP：open、<code>lldp run</code>、30/120 秒、<code>[no] lldp transmit/receive</code>、<code>show lldp interface</code>；支援每 port 多鄰居 + <b>LLDP-MED</b>；codes <code>R/B/T/W</code></li>
+<li>睇 IP 同 version 要加 <code>detail</code>；核對圖紙：設備、local port、remote port 三樣都要啱</li>
 </ul></div>
 </main>
 </body>

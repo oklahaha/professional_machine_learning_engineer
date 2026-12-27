@@ -10,19 +10,19 @@
 <div class="overview">
   <h3>🎯 本節重點 (Learning outcomes)</h3>
   <ul>
-    <li>講出 UTP 的接頭、最遠距離，同每個 category 的常用速度</li>
-    <li>揀啱 straight-through、crossover、rollover cable，明白 Auto MDI-X 做乜</li>
-    <li>比較 single mode 同 multi mode fiber</li>
-    <li>解釋 PoE 點樣用一條線送電同 data</li>
-    <li>由 Tx、Rx 的 dBm 判斷 fiber 邊度出事</li>
+    <li>講出 UTP / STP 銅線的接頭、最遠距離、IEEE 銅線標準、T568A/B pinout、常見線材故障同 TDR 測試指令</li>
+    <li>揀啱 straight-through、crossover、rollover cable，明白 Auto MDI-X 嘅前提條件同 1000BASE-T 全 4 對線機制</li>
+    <li>比較 single mode 同 multi mode fiber（OM1–OM5 / OS1–OS2 顏色、波長、UPC/APC、transceiver 規格與 DAC）</li>
+    <li>由 DOM 的 Tx、Rx（dBm）同 attenuation 計法判斷 fiber 邊度出事</li>
+    <li>解釋 PoE（PSE vs PD、輸出 vs 實收功率、Classes 0–8、CDP/LLDP-MED 協商）</li>
   </ul>
   <h3>⭐ 考試必溫 Top-5</h3>
   <ol>
-    <li>UTP：<b>RJ-45</b>，最遠 <b>100 metres</b></li>
-    <li>同類設備 → <b>crossover</b>；唔同類（PC 或 router 接 switch）→ <b>straight-through</b></li>
-    <li><b>Auto MDI-X</b> 會自動對調 transmit 同 receive，用邊種線都通</li>
-    <li>Single mode：更遠、更高 bandwidth、更貴；multi mode：短距離、平啲</li>
-    <li>PoE 俾 IP phone、access point、IP camera 供電，慳返每部一個火牛</li>
+    <li>UTP：<b>RJ-45</b>，最遠 <b>100 m</b>；10/100M 用 2 對（1-2, 3-6），<b>1000BASE-T 用晒 4 對</b>（斷一對會降去 100M）</li>
+    <li>同組 → <b>crossover</b>；唔同組 → <b>straight-through</b>；<b>Auto MDI-X 需要 <code>speed auto</code> + <code>duplex auto</code></b></li>
+    <li>Fiber：<b>SMF</b>（9 µm 黃色、1310/1550 nm、km 級）；<b>MMF</b>（50/62.5 µm 橙/水藍、850 nm、幾百米）；UPC 藍 ≠ APC 綠</li>
+    <li>DOM：dBm 係對數（−3 dB = 一半功率，−40 dBm = 冇光）；<b>損耗 = 對面 Tx − 本地 Rx</b></li>
+    <li>PoE（Topic 2.2）：af <b>15.4→12.95W</b>、at <b>30→25.5W</b>、bt Type 3 <b>60→51W</b>、bt Type 4 <b>90→71.3W</b></li>
   </ol>
 </div>
 
@@ -37,26 +37,63 @@
 </table>
 <div class="box note"><span class="label">📝 Shared media 同 point-to-point</span><p>早期 Ethernet（coax 或者接去 hub）係 <b>shared media</b>：全部機共用一條線，一次只得一部可以講，會有 collision。今日每部機獨立一條線接去 switch port，係 <b>point-to-point</b>，可以 full duplex，冇 collision。</p></div>
 
-<h2>2. UTP（Unshielded Twisted Pair）</h2>
-<p>8 條銅線，兩條一組扭埋做 4 對，減低互相干擾。接頭係 <b>RJ-45</b>，最長 <b>100 m</b>。</p>
+<h2>2. UTP / STP 雙絞線與 IEEE 銅線標準</h2>
+<p>8 條銅線，兩條一組扭埋做 4 對，靠互相抵消減低電磁干擾（EMI）同串擾（crosstalk）。接頭係 <b>RJ-45</b>，最長 <b>100 m</b>。</p>
+<ul>
+  <li><b>UTP（Unshielded Twisted Pair）</b>：冇金屬屏蔽，輕、平、易拉，絕大部分辦公室用佢。</li>
+  <li><b>STP / FTP（Shielded / Foiled Twisted Pair）</b>：每對線或成條線包金屬箔/編織網防強 EMI（工廠、機房強電旁），較粗較貴，而且<b>必須正確接地</b>，否則屏蔽層反而變天線吸干擾。</li>
+</ul>
 <table>
-<tr><th>Category</th><th>常用速度</th></tr>
-<tr><td>Cat 5</td><td>100 Mbps</td></tr>
-<tr><td>Cat 5e</td><td>1 Gbps</td></tr>
-<tr><td>Cat 6</td><td>10 Gbps（實際上約 55 m 內）</td></tr>
-<tr><td>Cat 6a</td><td>10 Gbps（足 100 m）</td></tr>
-<tr><td>Cat 7</td><td>10 Gbps</td></tr>
-<tr><td>Cat 8</td><td>40 Gbps（短距離，約 30 m）</td></tr>
+<tr><th>Category</th><th>常用速度</th><th>備註</th></tr>
+<tr><td>Cat 5</td><td>100 Mbps</td><td>合規格的 Cat 5 亦可跑 1 Gbps</td></tr>
+<tr><td>Cat 5e</td><td>1 Gbps</td><td>亦可跑 2.5GBASE-T（100 m）</td></tr>
+<tr><td>Cat 6</td><td>10 Gbps（約 55 m 內）</td><td>1 Gbps 可足 100 m</td></tr>
+<tr><td>Cat 6a</td><td>10 Gbps（足 100 m）</td><td>支援 10GBASE-T 滿距</td></tr>
+<tr><td>Cat 7</td><td>10 Gbps</td><td><b>ISO/IEC 標準（非 TIA/EIA 認可）</b>，原規格用 GG45 / TERA 接頭而非標準 RJ-45</td></tr>
+<tr><td>Cat 8</td><td>25 / 40 Gbps（約 30 m）</td><td>主要用於 Data center 機櫃短距互連</td></tr>
 </table>
-<div class="box note"><span class="label">📝 Slide 更正</span><p>Slide 叫呢啲做「Maximum Bandwidth」。背住呢幾個數就夠考試，但佢哋<b>唔係硬上限</b>：合規格的 Cat 5 行到 1 Gbps（1000BASE-T），Cat 5e 行到 2.5 Gbps（2.5GBASE-T），都係足 100 m。排錯時，唔好一見 Cat 5 就話 1 Gbps 一定唔得。</p></div>
-
-<h2>3. Straight-through、crossover、rollover</h2>
-<p>一邊的 <b>transmit</b> 一定要接去另一邊的 <b>receive</b>。10/100 Mbps Ethernet 用 pins 1、2 同 3、6：</p>
+<h3>常見 IEEE 銅線標準（全數最遠 100 m）</h3>
 <table>
-<tr><th>設備</th><th>Transmit</th><th>Receive</th></tr>
+<tr><th>名稱</th><th>IEEE 標準</th><th>速度</th><th>使用線對</th></tr>
+<tr><td>10BASE-T</td><td>802.3i</td><td>10 Mbps</td><td>2 對（1-2, 3-6）</td></tr>
+<tr><td>100BASE-TX</td><td>802.3u</td><td>100 Mbps</td><td>2 對（1-2, 3-6）</td></tr>
+<tr><td><b>1000BASE-T</b></td><td><b>802.3ab</b></td><td>1 Gbps</td><td><b>全部 4 對（同時雙向）</b></td></tr>
+<tr><td><b>2.5G / 5GBASE-T</b></td><td><b>802.3bz（mGig）</b></td><td>2.5 / 5 Gbps</td><td>4 對（現有 Cat 5e/6 升級 Wi-Fi 6/7 AP）</td></tr>
+<tr><td><b>10GBASE-T</b></td><td><b>802.3an</b></td><td>10 Gbps</td><td>4 對（Cat 6a 足 100 m）</td></tr>
+</table>
+<h3>常見銅線故障與 Cisco TDR 測試</h3>
+<table>
+<tr><th>故障類型</th><th>現象與排錯特徵</th></tr>
+<tr><td><b>Open（斷線）</b></td><td>某芯折斷或壓頭未夾實，Link down（若斷喺 pair 4-5 / 7-8，1G 會靜靜降去 100M）</td></tr>
+<tr><td><b>Short（短路）</b></td><td>兩芯相觸，Link down 或嚴重 error</td></tr>
+<tr><td><b>Reversed pair</b></td><td>同一對線嘅正負極倒轉（例如 pin 1 同 2 對調）</td></tr>
+<tr><td><b>Split pair（分拆線對）</b></td><td>最陰濕：pin-to-pin 連通性測試會 <b>pass</b>，但因為夾線無跟雙絞配對，crosstalk 暴增，高頻傳送大量 CRC error 同掉包</td></tr>
+</table>
+<p>Cisco Catalyst 支援 <b>TDR（Time Domain Reflectometer）</b>，唔使行去機房插儀器都測到邊對線斷同大概喺幾多米位置：</p>
+<pre class="plain"><code>SW1#<b>test cable-diagnostics tdr interface Gi1/0/1</b>
+SW1#<b>show cable-diagnostics tdr interface Gi1/0/1</b>
+Interface Speed Local pair Pair length        Remote pair Pair status
+--------- ----- ---------- ------------------ ----------- -----------
+Gi1/0/1   100M  Pair A     24   +/- 4 meters  Pair B      Normal
+                Pair B     24   +/- 4 meters  Pair A      Normal
+                Pair C     12   +/- 4 meters  N/A         Open
+                Pair D     24   +/- 4 meters  Pair D      Normal</code></pre>
+<div class="box note"><span class="label">📝 Slide 更正</span><p>Slide 叫 Category 速度做「Maximum Bandwidth」。佢哋<b>唔係硬上限</b>：合規格的 Cat 5 行到 1 Gbps（1000BASE-T），Cat 5e 行到 2.5 Gbps（2.5GBASE-T），都係足 100 m。排錯時唔好一見 Cat 5 就斷定 1 Gbps 一定唔得。</p></div>
+
+<h2>3. Straight-through、crossover、rollover 同 T568A/B</h2>
+<p>一邊的 <b>transmit</b> 一定要接去另一邊的 <b>receive</b>。10/100 Mbps Ethernet 用 pins 1、2 同 3、6；而 <b>1000BASE-T 同時用晒全部 4 對線</b>（1-2, 3-6, 4-5, 7-8）。</p>
+<table>
+<tr><th>設備</th><th>Transmit（10/100M）</th><th>Receive（10/100M）</th></tr>
 <tr><td>PC、router、server、access point</td><td>1、2</td><td>3、6</td></tr>
 <tr><td>Switch、hub</td><td>3、6</td><td>1、2</td></tr>
 </table>
+<h3>TIA/EIA-568A 同 568B 線序（Pin 1 → 8）</h3>
+<table>
+<tr><th>Pin</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th></tr>
+<tr><td><b>T568A</b></td><td>白綠</td><td>綠</td><td>白橙</td><td>藍</td><td>白藍</td><td>橙</td><td>白啡</td><td>啡</td></tr>
+<tr><td><b>T568B</b></td><td>白橙</td><td>橙</td><td>白綠</td><td>藍</td><td>白藍</td><td>綠</td><td>白啡</td><td>啡</td></tr>
+</table>
+<p><b>Straight-through</b> = 兩頭用同一標準（568A–568A 或業界最常用 <b>568B–568B</b>）；<b>Crossover（10/100M）</b>= 一頭 568A、一頭 568B（對調 1-2 同 3-6；若要純 Gigabit crossover 則 4-5 同 7-8 亦對調）。</p>
 <pre class="plain"><code>Straight-through (PC to switch)     Crossover (switch to switch)
 
 PC            Switch                Switch         Switch
@@ -70,37 +107,64 @@ RX 3,6 &lt;----- 3,6 TX                RX 1,2 &lt;-/ \--- 3,6 TX</code></pre>
 <li><b>Rollover</b> → 淨係用嚟接 console port，唔係 Ethernet</li>
 </ul>
 </div>
-<div class="box warn"><span class="label">⚠️ 常見錯誤</span><p>PC 直接插 router 要用 <b>crossover</b>。睇落係兩種唔同的設備，但佢哋都用 pins 1、2 去 transmit，屬於同一組。</p></div>
+<div class="box warn"><span class="label">⚠️ 兩個必考銅線陷阱</span>
+<p>1. <b>PC 直接插 router</b> 要用 <b>crossover</b>（兩邊都用 pins 1、2 transmit，屬同一組）。</p>
+<p>2. <b>1000BASE-T 靜靜降速</b>：若 pair 4-5 或 7-8 斷咗，link 仍然會 up，但自動協商會<b>降速去 100 Mbps</b>（因為 100BASE-TX 只需 1-2 同 3-6）！</p></div>
 <h3>Auto MDI-X</h3>
 <p>現代 switch 支援 <b>Auto MDI-X</b>：偵測到線唔啱時，自動對調 transmit 同 receive，所以平時插邊種線都通。考試見到 "<b>with Auto MDI-X disabled</b>"，就要自己揀啱線。</p>
+<div class="box warn"><span class="label">⚠️ Auto MDI-X 失效陷阱</span><p>喺 Cisco Catalyst 上，<b>Auto MDI-X 必須同時開啟 <code>speed auto</code> 同 <code>duplex auto</code> 先會運作</b>。只要你人手寫死 <code>speed 100</code> 或 <code>duplex full</code>，Auto MDI-X 就會停用，如果插錯線即刻 link down！</p></div>
 
-<h2>4. Fiber</h2>
-<p>用光傳送，唔受電磁干擾，可以行更遠、更快。常見用途：校園內大廈之間，或者大廈內 switch 對 switch 的 uplink。Fiber 唔係直接插落 switch，而係插入 <b>transceiver</b>（例如 SFP），transceiver 再插落 switch 或 router。</p>
+<h2>4. Fiber 光纖、Transceivers 同 DOM</h2>
+<p>用光傳送，唔受電磁干擾，可以行更遠、更快。常見用途：校園內大廈之間，或者大廈內 switch 對 switch 的 uplink。Fiber 唔係直接插落 switch，而係插入 <b>transceiver</b>（例如 SFP / SFP+），transceiver 再插落 switch 或 router。</p>
 <div class="box exam"><span class="label">⭐ 考試重點：Single mode 對 Multi mode</span>
 <table>
-<tr><th></th><th>Single mode</th><th>Multi mode</th></tr>
-<tr><td>Core</td><td>好幼，約 9 µm，光只行一條路</td><td>較粗，50 或 62.5 µm，光行多條路</td></tr>
-<tr><td>光源</td><td>Laser</td><td>LED 或較平的 laser</td></tr>
-<tr><td>距離</td><td><b>以 km 計</b></td><td>最多幾百米</td></tr>
-<tr><td>Bandwidth</td><td>更高</td><td>較低</td></tr>
-<tr><td>價錢</td><td>更貴</td><td>較平</td></tr>
-<tr><td>用喺</td><td>大廈之間、WAN</td><td>大廈內、data center</td></tr>
+<tr><th></th><th>Single mode（SMF）</th><th>Multi mode（MMF）</th></tr>
+<tr><td>Core</td><td>好幼，約 <b>9 µm</b>，光只行一條路</td><td>較粗，<b>50 或 62.5 µm</b>，光行多條路</td></tr>
+<tr><td>光源 / 波長</td><td>Laser（<b>1310 nm / 1550 nm</b>）</td><td>LED / VCSEL（<b>850 nm</b> 為主）</td></tr>
+<tr><td>距離</td><td><b>以 km 計</b>（10–80 km+）</td><td>最多幾百米</td></tr>
+<tr><td>Bandwidth / 價錢</td><td>更高 / 更貴</td><td>較低 / 較平</td></tr>
+<tr><td>外皮顏色</td><td><b>黃色（Yellow）</b></td><td>橙色（OM1/2）、水藍色（OM3/4）、青綠色（OM5）</td></tr>
+<tr><td>用喺</td><td>大廈之間、城域網、WAN</td><td>大廈內、data center</td></tr>
 </table>
 </div>
-<p>常見 fiber 接頭：<b>LC</b>（細，最常見）、<b>SC</b>（方）、<b>ST</b>（圓，扭實）。兩端的 transceiver 同 fiber 類型要夾，single mode 同 multi mode 唔可以撈亂用。</p>
-<div class="box tip"><span class="label">💡 點解幼啲反而行得遠</span><p>Core 粗，光會用唔同角度彈跳，行的路程唔同，去到對面時訊號會散開，距離一長就分唔清 0 同 1。Core 幼到只容得落一條路，就冇呢個問題。</p></div>
-
-<h3>Transceiver 種類同距離</h3>
+<h3>Fiber 等級與顏色速記</h3>
 <table>
-<tr><th>類型</th><th>Fiber</th><th>最遠（約）</th></tr>
-<tr><td>1000BASE-<b>S</b>X</td><td>Multi mode</td><td>550 m</td></tr>
-<tr><td>1000BASE-<b>L</b>X/LH</td><td>Single mode</td><td>10 km</td></tr>
-<tr><td>10GBASE-<b>S</b>R</td><td>Multi mode</td><td>300 m（OM3）、400 m（OM4）</td></tr>
-<tr><td>10GBASE-<b>L</b>R</td><td>Single mode</td><td>10 km</td></tr>
+<tr><th>等級</th><th>類型</th><th>Core</th><th>外皮顏色</th><th>典型應用</th></tr>
+<tr><td>OM1</td><td>MMF</td><td>62.5 µm</td><td>橙色（Orange）</td><td>舊式 1G（~275 m）</td></tr>
+<tr><td>OM2</td><td>MMF</td><td>50 µm</td><td>橙色（Orange）</td><td>1G（~550 m）</td></tr>
+<tr><td><b>OM3 / OM4</b></td><td>MMF</td><td>50 µm</td><td><b>水藍色（Aqua）</b></td><td>10G（300 m / 400 m）、40G/100G 短距</td></tr>
+<tr><td>OM5</td><td>MMF</td><td>50 µm</td><td>青綠色（Lime Green）</td><td>寬頻多工（SWDM）高密度光纖</td></tr>
+<tr><td><b>OS1 / OS2</b></td><td>SMF</td><td>9 µm</td><td><b>黃色（Yellow）</b></td><td>10 km 以上長距離（OS2 常用於戶外）</td></tr>
 </table>
-<p>記法：<b>S</b> = short（multi mode），<b>L</b> = long（single mode）。UTP 就係最遠 100 m。</p>
-<h3>Signal level：光夠唔夠強</h3>
-<p>光的強度用 <b>dBm</b> 量度，負數越大越弱。Switch 自己睇到送出（Tx）同收到（Rx）幾多：</p>
+<h3>接頭、拋光（UPC vs APC）同極性（Tx/Rx Swap）</h3>
+<ul>
+  <li><b>接頭</b>：<b>LC</b>（細，SFP/SFP+ 最常見）、<b>SC</b>（方，推入式）、<b>ST</b>（圓，扭實）。</li>
+  <li><b>UPC（藍色）vs APC（綠色）</b>：UPC 係平/微弧拋光；APC 係 8° 斜角拋光（大幅減低光反射，常用於電訊/PON）。<b>絕對唔可以將 UPC 同 APC 直接互插</b>——唔止損耗爆標，仲會刮花光纖端面。</li>
+  <li><b>Tx/Rx Polarity Swap</b>：雙芯光纖（duplex）一邊的 Tx 必須對準對面的 Rx。插完完全收唔到光（Rx = −40 dBm）時，除咗查 shutdown，最常見就係兩芯接反，對調 A/B 芯就通。</li>
+</ul>
+<div class="box tip"><span class="label">💡 點解幼啲反而行得遠</span><p>Core 粗，光會用唔同角度彈跳（modal dispersion），行的路程唔同，去到對面時訊號會散開，距離一長就分唔清 0 同 1。Core 幼到只容得落一條路，就冇呢個問題。</p></div>
+
+<h3>Transceiver 規格（Form Factors）、標準同 DAC</h3>
+<table>
+<tr><th>Form Factor</th><th>速度</th><th>備註</th></tr>
+<tr><td><b>SFP</b></td><td>1 Gbps</td><td>Small Form-factor Pluggable</td></tr>
+<tr><td><b>SFP+</b></td><td>10 Gbps</td><td>外觀同 SFP 相同；SFP+ 槽通常向下支援 1G SFP，反之則唔得</td></tr>
+<tr><td><b>SFP28</b></td><td>25 Gbps</td><td>單通道 25G</td></tr>
+<tr><td><b>QSFP+</b></td><td>40 Gbps</td><td>4 × 10G 通道（可 breakout 成 4 條 10G）</td></tr>
+<tr><td><b>QSFP28</b></td><td>100 Gbps</td><td>4 × 25G 通道</td></tr>
+<tr><td><b>DAC（Twinax）</b></td><td>10G / 25G / 40G / 100G</td><td>機櫃內短距（通常 ≤ 5–7 m）直連銅纜，兩頭自帶模組，平過光纖兼低延遲</td></tr>
+</table>
+<table>
+<tr><th>類型</th><th>Fiber</th><th>波長</th><th>最遠（約）</th></tr>
+<tr><td>1000BASE-<b>S</b>X</td><td>Multi mode</td><td>850 nm</td><td>550 m</td></tr>
+<tr><td>1000BASE-<b>L</b>X/LH</td><td>Single mode（亦支援 MMF）</td><td>1310 nm</td><td>SMF 10 km；<b>MMF 550 m（需配 mode-conditioning patch cord）</b></td></tr>
+<tr><td>10GBASE-<b>S</b>R</td><td>Multi mode</td><td>850 nm</td><td>300 m（OM3）、400 m（OM4）</td></tr>
+<tr><td>10GBASE-<b>L</b>R</td><td>Single mode</td><td>1310 nm</td><td>10 km</td></tr>
+<tr><td>10GBASE-<b>ER / ZR</b></td><td>Single mode</td><td>1550 nm</td><td>40 km（ER）/ 80 km（ZR）</td></tr>
+</table>
+<p><b>相容規則</b>：兩端 transceiver 必須<b>速度、波長、光纖類型完全一致</b>（唔可以一頭 SR 一頭 LR）。記法：<b>S</b> = short（MMF）、<b>L</b> = long（SMF）。查模組型號用 <code>show inventory</code> 同 <code>show interfaces status</code>。</p>
+<h3>Signal level（DOM）：光夠唔夠強</h3>
+<p>支援 <b>DOM（Digital Optical Monitoring）</b> 的模組會回報 Tx / Rx 強度，單位係 <b>dBm（對數刻度）</b>：每低 <b>3 dB 代表光功率少一半</b>；見到 <b><code>-40 dBm</code></b> 代表完全冇光入嚟（線斷、未插實、對面 shutdown 或 Tx/Rx 接反）。計算鏈路衰減：<b><code>Attenuation = 對面 Tx (dBm) − 本地 Rx (dBm)</code></b>。</p>
 <pre class="plain"><code>SW1#<b>show interfaces te1/1/1 transceiver detail</b>
                              (shortened)
                           High Alarm   Low Warn  Low Alarm
@@ -109,57 +173,61 @@ Te1/1/1             -2.3         1.5       -8.2      -12.2
 
 Port       Receive (dBm)
 Te1/1/1            -21.4         2.0      -14.4      -18.4</code></pre>
-<div class="box exam"><span class="label">⭐ 考試重點：點樣讀</span>
+<p>上例假設對面 Tx 都係 <code>-2.3 dBm</code>，而本地 Rx 得 <code>-21.4 dBm</code>，鏈路損耗高達 <code>(-2.3) - (-21.4) = 19.1 dB</code>，明顯遠超正常範圍。</p>
+<div class="box exam"><span class="label">⭐ 考試重點：點樣讀 DOM</span>
 <table>
 <tr><th>Tx</th><th>Rx</th><th>問題喺邊</th></tr>
-<tr><td>正常</td><td>正常</td><td>光冇問題，去查設定同 speed</td></tr>
-<tr><td>正常</td><td><b>太低</b>（例如上面）</td><td><b>中途</b>：接頭污糟、fiber 屈得太細或者斷、距離太長、撈亂 single 同 multi mode，或者對面冇送光</td></tr>
+<tr><td>正常</td><td>正常</td><td>光冇問題，去查設定、speed、VLAN</td></tr>
+<tr><td>正常</td><td><b>太低 / −40 dBm</b></td><td><b>中途或對面</b>：接頭污糟、fiber 屈得太細或斷、Tx/Rx 接反、距離太長、撈亂 SMF/MMF，或者對面冇送光</td></tr>
 <tr><td><b>太低</b></td><td>—</td><td>多數係<b>自己個 transceiver</b> 有問題，先換佢試</td></tr>
-<tr><td>正常</td><td>太高</td><td>短線用咗長距離 transceiver，加 attenuator</td></tr>
+<tr><td>正常</td><td><b>太高（High Alarm）</b></td><td>短跳線誤插長距模組（例如 <b>ER / ZR</b>），會過載甚至燒壞接收器；換短距模組或加 <b>optical attenuator</b></td></tr>
 </table>
 </div>
 
-<h2>5. PoE（Power over Ethernet）</h2>
-<p>用同一條 UTP 同時送 <b>data 同電</b>。IP phone、wireless access point、IP camera 裝喺天花或者枱面，唔使每部拉一個電源。</p>
-<pre class="plain"><code>PoE switch:       [ PoE switch ] ======= IP phone / AP
-                                 data + power on one cable
+<h2>5. PoE（Power over Ethernet，Topic 2.2）</h2>
+<p>用同一條 UTP 同時送 <b>data 同電</b>。供電方叫 <b>PSE（Power Sourcing Equipment）</b>（例如 PoE switch 或 midspan power injector）；受電方叫 <b>PD（Powered Device）</b>（例如 IP phone、wireless AP、IP camera），唔使每部拉電源火牛。</p>
+<pre class="plain"><code>PoE switch (PSE):  [ PoE switch ] ======= IP phone / AP (PD)
+                                  data + power on one cable
 
-Power injector:   [ Standard switch ] --- [ Injector ] ======= AP
-                                 data        + power</code></pre>
+Power injector:    [ Std switch ] --- [ Injector (PSE) ] ======= AP
+                                  data          + power</code></pre>
 <ul>
-<li><b>PoE switch</b>：switch port 直接供電。佢會先偵測對面係咪需要電，所以插普通 PC 落去都唔會燒</li>
-<li><b>Power injector</b>：switch 冇 PoE，就喺中間加一個 injector，適合得幾部設備的情況</li>
+<li><b>PoE switch（Endspan PSE）</b>：switch port 直接供電。會先做低壓電阻偵測，確認對面係合法 PD 先送電，插普通 PC 落去唔會燒。</li>
+<li><b>Power injector（Midspan PSE）</b>：switch 冇 PoE，就喺中間加 injector，適合得幾部設備的情況。</li>
 </ul>
+<div class="box exam"><span class="label">⭐ 考試重點：PoE 標準、PSE 輸出 vs PD 實收與 Classes</span>
 <table>
-<tr><th>標準</th><th>每個 port 最高供電</th></tr>
-<tr><td>802.3af（PoE）</td><td>15.4 W</td></tr>
-<tr><td>802.3at（PoE+）</td><td>30 W</td></tr>
-<tr><td>802.3bt</td><td>60 W（Type 3）或 90 W（Type 4）</td></tr>
+<tr><th>標準</th><th>別名</th><th>PSE 最高輸出</th><th>PD 實收保證（扣 100m 線損）</th><th>IEEE PoE Classes</th></tr>
+<tr><td><b>802.3af</b></td><td>PoE（Type 1）</td><td><b>15.4 W</b></td><td><b>12.95 W</b></td><td>Class 0–3（0 預留滿額 15.4W）</td></tr>
+<tr><td><b>802.3at</b></td><td>PoE+（Type 2）</td><td><b>30 W</b></td><td><b>25.5 W</b></td><td>Class 4</td></tr>
+<tr><td><b>802.3bt</b></td><td>4PPoE（Type 3）</td><td><b>60 W</b></td><td><b>51 W</b></td><td>Class 5–6</td></tr>
+<tr><td><b>802.3bt</b></td><td>4PPoE（Type 4）</td><td><b>90 W</b></td><td><b>71.3 W</b></td><td>Class 7–8</td></tr>
 </table>
-<p>Switch 的總電量（power budget）有限，插得太多就有 port 冇電。<code>power inline</code> 設定同排錯喺 <a href="s21.html">Section 21</a>。</p>
+</div>
+<p><b>精細協商（CDP / LLDP-MED）</b>：物理層先靠電阻偵測同 IEEE Class 0–8 分級預留電力；PD 開機後，仲可以經 <b>CDP</b>（Cisco 專用）或 <b>LLDP-MED</b>（業界標準）以 0.1 W 精細匯報實際需求，避免每個 port 死扣滿額而提早耗盡 switch 的 <b>power budget</b>。</p>
+<div class="box link"><span class="label">🔗 跨章連繫</span><p>介面層故障排錯（Topic 1.1：collisions、late collisions、CRC/input errors、runts/giants、speed/duplex mismatch）詳見 <a href="s14.html">Section 14</a>；PoE 的 <code>power inline</code> 設定同排錯見 <a href="s21.html">Section 21</a>。</p></div>
 
 <h2>自我測驗 Self-test</h2>
-<details class="q"><summary>Q1. Auto MDI-X 關咗。Router 接 switch、switch 接 switch、PC 接 router，各用乜線？</summary><p>Straight-through、crossover、crossover。</p></details>
-<details class="q"><summary>Q2. 兩座大廈相距 2 km，用邊種線？</summary><p>Single mode fiber。UTP 最多 100 m，multi mode 只有幾百米。</p></details>
-<details class="q"><summary>Q3. UTP 用咩接頭？最長幾遠？</summary><p>RJ-45，100 metres。</p></details>
-<details class="q"><summary>Q4. 想喺 100 m 距離行 10 Gbps，最低用邊個 category？</summary><p>Cat 6a。Cat 6 都做到 10 Gbps，但距離要短好多。</p></details>
-<details class="q"><summary>Q5. 舊 switch 冇 PoE，要加一部 access point，天花冇電掣。點做？</summary><p>喺 switch 同 AP 之間加一個 power injector。</p></details>
-<details class="q"><summary>Q6. Fiber 點樣接落 switch？</summary><p>Fiber 接頭插入 transceiver（例如 SFP），transceiver 再插落 switch 的 slot。</p></details>
-<details class="q"><summary>Q7. Rollover cable 用嚟做乜？</summary><p>由電腦的 serial port 接去 Cisco 設備的 console port，做初始設定同排錯。</p></details>
-<details class="q"><summary>Q8. Fiber link down。兩邊 Tx 都正常，但 SW1 的 Rx 得 −28 dBm，低過 Low Alarm。換邊樣先？</summary><p>由對面去 SW1 嗰條 fiber 出事：先抹乾淨接頭，再查有冇屈到、斷咗，或者距離太長。SW1 自己的 transceiver Tx 正常，唔係首選。</p></details>
-<details class="q"><summary>Q9. 兩幢大廈相隔 3 km，用 1000BASE-SX 得唔得？</summary><p>唔得。SX 係 multi mode，最多約 550 m。要用 single mode + 1000BASE-LX/LH。</p></details>
+<details class="q"><summary>Q1. Auto MDI-X 關咗。Router 接 switch、switch 接 switch、PC 接 router，各用乜線？點解人手寫死 speed 會令 Auto MDI-X 失效？</summary><p>Straight-through、crossover、crossover。喺 Cisco Catalyst 上，Auto MDI-X 必須同時開啟 <code>speed auto</code> 同 <code>duplex auto</code> 先會生效。</p></details>
+<details class="q"><summary>Q2. 兩座大廈相距 2 km，用邊種線？外皮咩色？常用波長係幾多？</summary><p>Single mode fiber（OS1/OS2），外皮<b>黃色</b>，常用波長 <b>1310 nm / 1550 nm</b>。UTP 最多 100 m，multi mode 只有幾百米。</p></details>
+<details class="q"><summary>Q3. UTP 用咩接頭？最長幾遠？Cat 6a 同 802.3bz（mGig）各跑幾快？</summary><p>RJ-45，100 m。Cat 6a 足 100 m 跑 10 Gbps（10GBASE-T / 802.3an）；802.3bz mGig 喺現有 Cat 5e/6 上跑 2.5 / 5 Gbps。</p></details>
+<details class="q"><summary>Q4. 一條接住 1G switch 同 1G PC 的 Cat 5e 線，如果 pair 4-5 斷咗，會出現咩現象？用咩 Cisco 指令測到斷喺幾多米？</summary><p>Link 唔會 down，而係會靜靜協商降速去 <b>100 Mbps</b>（因為 100BASE-TX 只需 1-2 同 3-6，而 1000BASE-T 需要全部 4 對）。可用 <code>test cable-diagnostics tdr interface &lt;int&gt;</code> 同 <code>show cable-diagnostics tdr interface &lt;int&gt;</code> 測出 Open 同距離。</p></details>
+<details class="q"><summary>Q5. 舊 switch 冇 PoE，要加一部需要 22 W 嘅 access point，天花冇電掣。點做？最低要支援邊個 PoE 標準？</summary><p>喺 switch 同 AP 之間加一個 <b>802.3at（PoE+）power injector</b>（midspan PSE）。802.3af 俾 PD 最多得 12.95 W 唔夠，802.3at PSE 輸出 30 W、PD 實收保證 25.5 W。</p></details>
+<details class="q"><summary>Q6. Fiber 接頭藍色（UPC）可唔可以直接插去綠色（APC）？點解？</summary><p>唔可以。UPC 係平/微弧拋光，APC 係 8° 斜角拋光，互插會造成嚴重光損耗並刮花端面。</p></details>
+<details class="q"><summary>Q7. Rollover cable 用嚟做乜？Split pair 故障點解難捉？</summary><p>Rollover 接 Cisco 設備 console port。Split pair 喺普通通斷測試會 pass，但拆散咗雙絞配對導致 crosstalk 暴增，高頻傳送會大量掉包同 CRC error。</p></details>
+<details class="q"><summary>Q8. Fiber link down。對面 Tx 係 −2.0 dBm，SW1 的 Rx 係 −28.0 dBm（低過 Low Alarm）；另一條線 Rx 顯示 −40 dBm。各自代表乜？</summary><p>第一條鏈路衰減高達 26 dB（中途接頭污糟、彎折、距離太長或光纖型號唔夾）；−40 dBm 代表完全冇光入嚟（斷線、未插實、對面 shutdown 或 Tx/Rx 接反）。</p></details>
+<details class="q"><summary>Q9. 兩幢大廈相隔 3 km，用 1000BASE-SX 得唔得？如果喺 5 m 短跳線誤插 10GBASE-ZR 會點？</summary><p>3 km 唔可以用 SX（MMF 最多約 550 m），要用 SMF + 1000BASE-LX/LH。5 m 短跳線插長距 ZR 會觸發 <b>Rx High Alarm</b> 甚至燒壞接收器，需換短距模組或加 attenuator。</p></details>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
-<li>UTP：RJ-45、100 m；常用速度 Cat 5 100M、5e 1G、6 / 6a / 7 10G、8 40G</li>
-<li>同組 crossover、唔同組 straight-through；PC 同 router 同組</li>
-<li>Auto MDI-X 自動對調 TX / RX</li>
-<li>Rollover = console</li>
-<li>Single mode：core 幼、laser、遠、快、貴；multi mode：core 粗、幾百米、平</li>
-<li>Fiber → transceiver（SFP）→ switch；接頭 LC、SC、ST</li>
-<li>PoE：af 15.4 W、at 30 W、bt 60–90 W；冇 PoE switch 就用 injector</li>
-<li>Hub / coax = shared media；switch = point-to-point</li>
-<li>Tx 低 = 自己 transceiver；Rx 低 = 中途或者對面；<code>show interfaces transceiver detail</code></li>
+<li>UTP/STP：RJ-45、100 m；10M 802.3i、100M 802.3u、1G 802.3ab（全 4 對，斷 4-5/7-8 降去 100M）、2.5/5G 802.3bz mGig、10G 802.3an（Cat 6a 足 100m）；Cat 7 屬 ISO/IEC 非 TIA/EIA RJ-45</li>
+<li>T568B：白橙 橙 白綠 藍 白藍 綠 白啡 啡（T568A 對調橙綠）；同組 crossover、唔同組 straight-through（PC–router = crossover）；Rollover = console</li>
+<li>Auto MDI-X 必須 <code>speed auto</code> + <code>duplex auto</code>；TDR 測試：<code>test/show cable-diagnostics tdr interface</code>；Split pair 通斷 pass 但 crosstalk 爆表</li>
+<li>Fiber：SMF 9 µm 黃色（OS1/2、1310/1550 nm、km 級）；MMF 50/62.5 µm 橙/水藍/青綠（OM1–5、850 nm、幾百米）；UPC 藍 ≠ APC 綠；留意 Tx/Rx 接反</li>
+<li>Transceiver：SFP(1G)、SFP+(10G)、SFP28(25G)、QSFP+(40G)、QSFP28(100G)、DAC(短距銅纜)；1000BASE-LX/LH 亦支援 MMF 550m（mode-conditioning cord）；查模組 <code>show inventory</code></li>
+<li>DOM（<code>show interfaces transceiver detail</code>）：−3 dB = 半功率、−40 dBm = 冇光；損耗 = Peer Tx − Local Rx；Tx 低 = 自己模組、Rx 低 = 中途/對面、Rx 高 = 短線用長距（ER/ZR）</li>
+<li>PoE（Topic 2.2）：PSE 供電 → PD 受電；af 15.4→12.95W (C0–3)、at 30→25.5W (C4)、bt T3 60→51W (C5–6)、bt T4 90→71.3W (C7–8)；CDP / LLDP-MED 精細協商</li>
+<li>介面錯誤、collision、duplex 排錯 → <a href="s14.html">Section 14</a>；PoE CLI → <a href="s21.html">Section 21</a></li>
 </ul></div>
 </main>
 </body>

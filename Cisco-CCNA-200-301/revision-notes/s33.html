@@ -60,7 +60,7 @@ R1(config-line)#<b>access-class 1 in</b></code></pre>
 <div class="box exam"><span class="label">⭐ 考試重點</span>
 <table>
 <tr><th></th><th>enable password</th><th>enable secret</th></tr>
-<tr><td>喺 running-config 顯示</td><td><b>明文</b></td><td><b>Hash</b>。舊 IOS 係 type 5；IOS XE 16.10 起 default 係 <b>type 9</b></td></tr>
+<tr><td>喺 running-config 顯示</td><td><b>明文</b></td><td><b>Hash</b>：type 5（MD5，舊）；<b>type 8</b>（<code>algorithm-type sha256</code>）；<b>type 9</b>（<code>scrypt</code>，IOS XE 16.10 起 default，最強）</td></tr>
 <tr><td>兩樣都設</td><td>冇用</td><td><b>用呢個</b></td></tr>
 <tr><td>建議</td><td>唔好用</td><td><b>用</b></td></tr>
 </table>
@@ -71,7 +71,7 @@ R1(config-line)#<b>access-class 1 in</b></code></pre>
 enable secret 5 $1$mERr$ABB9Y2FkwbWuPLfUgLUxf1
 line con 0
  password 7 0807404F0A1207180A5A</code></pre>
-<div class="box warn"><span class="label">⚠️ Type 7 好易破解</span><p>佢只係防止有人喺你背後偷望，網上工具一秒就還原到。真正保護要靠 hash（<code>secret</code>），即係 <code>enable secret</code> 同 <code>username … secret</code>。</p></div>
+<div class="box warn"><span class="label">⚠️ Type 7 好易破解</span><p>佢只係防止有人喺你背後偷望，網上工具一秒就還原到。真正保護要靠強 hash（<code>secret</code>）：<code>enable algorithm-type sha256 secret &lt;pw&gt;</code>（type 8）或 <code>scrypt</code>（type 9，IOS XE default），以及 <code>username … secret</code>。</p></div>
 
 <h2>3. Usernames 同 privilege levels</h2>
 <p>全部人用同一個 line password，就唔知邊個做過乜，亦冇得分權限。改用個別 username：</p>
@@ -98,20 +98,24 @@ R1(config-line)#<b>login local</b></code></pre>
 <p><b>Telnet 全程明文</b>，用 Wireshark 就睇到 username 同 password。SSH 全程加密。</p>
 <div class="box exam"><span class="label">⭐ 考試重點：完整 SSH 設定</span>
 <pre class="plain"><code>Router(config)#<b>hostname R1</b>
-R1(config)#<b>ip domain-name flackbox.com</b>
+R1(config)#<b>ip domain name flackbox.com</b>   ! legacy: ip domain-name
 R1(config)#<b>crypto key generate rsa</b>
 How many bits in the modulus [512]: <b>2048</b>
 R1(config)#<b>ip ssh version 2</b>
+R1(config)#<b>ip ssh time-out 60</b>
+R1(config)#<b>ip ssh authentication-retries 3</b>
+R1(config)#<b>login block-for 120 attempts 3 within 60</b>
 R1(config)#<b>username Flackbox secret Flackbox1</b>
 R1(config)#<b>line vty 0 15</b>
 R1(config-line)#<b>transport input ssh</b>
 R1(config-line)#<b>login local</b></code></pre>
 <table>
 <tr><th>步驟</th><th>點解要</th></tr>
-<tr><td>hostname + domain name</td><td>Key 的名由兩者組成（R1.flackbox.com）。用 default hostname "Router" 會被拒絕</td></tr>
+<tr><td>hostname + domain name</td><td>Key 的名由兩者組成（R1.flackbox.com）。IOS XE 寫 <code>ip domain name</code>（空格），舊 IOS 寫 <code>ip domain-name</code>。用 default hostname "Router" 會被拒絕</td></tr>
 <tr><td>RSA key</td><td>SSHv2 最少 <b>768 bits</b>；今日最少用 2048</td></tr>
 <tr><td>username</td><td>SSH <b>唔支援</b> line password，一定要 username</td></tr>
 <tr><td><code>transport input ssh</code></td><td>只准 SSH，即係關咗 Telnet</td></tr>
+<tr><td>暴力破解防護</td><td><code>ip ssh time-out</code>（逾時秒數）、<code>ip ssh authentication-retries</code>（重試上限）；<code>login block-for 120 attempts 3 within 60</code>（60 秒錯 3 次鎖 120 秒）</td></tr>
 </table>
 </div>
 <p>Switch 仲要有 management IP（SVI）同 <code>ip default-gateway</code>。驗證：<code>show ip ssh</code>、<code>show ssh</code>。</p>
@@ -142,23 +146,49 @@ R1(config-line)#<b>login local</b></code></pre>
 
 R1(config)#<b>username BackupAdmin secret Flackbox1</b>
 R1(config)#<b>aaa new-model</b>
+
+! Modern TACACS+ server + custom server group
 R1(config)#<b>tacacs server Server1</b>
 R1(config-server-tacacs)#<b>address ipv4 10.10.10.10</b>
 R1(config-server-tacacs)#<b>key Flackbox1</b>
 R1(config)#<b>aaa group server tacacs+ FB-TG</b>
 R1(config-sg-tacacs+)#<b>server name Server1</b>
-R1(config)#<b>aaa authentication login default group FB-TG local</b></code></pre>
+
+! Modern RADIUS server (explicitly set standard ports 1812 / 1813!)
+R1(config)#<b>radius server RAD1</b>
+R1(config-radius-server)#<b>address ipv4 10.10.10.20 auth-port 1812 acct-port 1813</b>
+R1(config-radius-server)#<b>key Flackbox1</b>
+
+! Built-in groups ("group tacacs+" / "group radius") or custom group
+R1(config)#<b>aaa authentication login default group FB-TG local</b>
+! Or without a custom group:
+! aaa authentication login default group tacacs+ local
+! aaa authentication login default group radius local</code></pre>
 <ul>
-<li>最後一行：先問 FB-TG 入面的 servers，<b>全部冇回應</b>先用 <code>local</code></li>
-<li>RADIUS 一樣寫法，將 <code>tacacs</code> 換成 <code>radius</code></li>
+<li>最後一行：先問 FB-TG 入面的 servers，<b>全部冇回應</b>先用 <code>local</code>。如果唔使分組，可以直接寫內置群組 <code>group tacacs+</code> 或 <code>group radius</code></li>
+<li><b>RADIUS port 陷阱</b>：Cisco IOS 預設 RADIUS port 仍可能係舊制 <b>1645 / 1646</b>，而現代 RADIUS server（如 ISE）用標準 <b>1812 / 1813</b>，所以設 <code>radius server</code> 時一定要寫明 <code>auth-port 1812 acct-port 1813</code></li>
 <li>舊語法 <code>radius-server host …</code>、<code>tacacs-server host …</code> 將會淘汰</li>
+</ul>
+<h3>Named Method Lists、Command Authorization 同 Accounting</h3>
+<pre class="plain"><code>! Named method list: use AAA on VTY only, keep console local!
+R1(config)#<b>aaa authentication login VTY_LIST group tacacs+ local</b>
+R1(config)#<b>line vty 0 15</b>
+R1(config-line)#<b>login authentication VTY_LIST</b>
+
+! EXEC + per-command authorization (level 15) &amp; accounting
+R1(config)#<b>aaa authorization exec default group tacacs+ local</b>
+R1(config)#<b>aaa authorization commands 15 default group tacacs+ local</b>
+R1(config)#<b>aaa accounting exec default start-stop group tacacs+</b>
+R1(config)#<b>aaa accounting commands 15 default start-stop group tacacs+</b></code></pre>
+<ul>
+<li><b>Named method list</b>：<code>default</code> 會套落所有 line（連 console）；改寫 named list（如 <code>VTY_LIST</code>）再喺 <code>line vty 0 15</code> 套用 <code>login authentication VTY_LIST</code>，可以令 <b>console 維持 local 驗證</b>，減低鎖死風險</li>
+<li><b>Command authorization</b>：<code>aaa authorization commands 15 ...</code> 令 TACACS+ 逐條指令審批 privilege 15 動作</li>
+<li><b>Accounting</b>：<code>start-stop</code> 喺 session 開始同結束時都向 AAA server 報數，並記錄執行過的指令作審計</li>
 </ul>
 <div class="box warn"><span class="label">⚠️ 唔好將自己鎖喺門外</span><p>打 <code>aaa new-model</code> 之前，<b>先建立 local username</b>，並喺尾加 <code>local</code>。留意 fallback 只喺 server <b>冇回應</b>時先發生；server 話「密碼錯」就係錯，唔會再試 local。</p></div>
 
 <h3>驗證同排錯</h3>
-<pre class="plain"><code>R1(config)#<b>aaa authorization exec default group FB-TG local</b>
-
-R1#<b>test aaa group FB-TG admin1 Flackbox1 legacy</b>
+<pre class="plain"><code>R1#<b>test aaa group FB-TG admin1 Flackbox1 legacy</b>
 R1#<b>show tacacs</b>                  ! TACACS+ servers
 R1#<b>show aaa servers</b>             ! RADIUS servers only</code></pre>
 <table>
@@ -206,13 +236,12 @@ R1#<b>show ntp associations</b></code></pre>
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
 <li><code>line console 0</code>、<code>line vty 0 15</code>、<code>password</code> + <code>login</code></li>
-<li><code>enable secret</code> hash，贏 <code>enable password</code>；type 7 弱</li>
-<li>SSH：hostname、domain-name、RSA ≥ 768、username、<code>login local</code>、<code>transport input ssh</code>、<code>ip ssh version 2</code></li>
+<li><code>enable secret</code> 強 hash（type 8 <code>sha256</code>、type 9 <code>scrypt</code>）贏 <code>enable password</code>；type 7 弱</li>
+<li>SSH：hostname、<code>ip domain name</code>（空格）、RSA ≥ 768（建議 2048）、username、<code>login local</code>、<code>transport input ssh</code>、<code>ip ssh version 2</code>；加 <code>ip ssh time-out</code> / <code>authentication-retries</code> / <code>login block-for</code></li>
 <li><code>access-class x in</code> 限制 VTY 來源</li>
 <li>Privilege 0 / 1 / 15；default username = 1；timeout 10 分鐘</li>
-<li>AAA：邊個、做得乜、做過乜</li>
-<li>RADIUS UDP 1812/1813、只加密 password、用戶；TACACS+ TCP 49、加密成個 body、管理員</li>
-<li><code>aaa new-model</code> 前先有 local user；尾加 <code>local</code></li>
+<li>AAA：邊個、做得乜、做過乜；RADIUS UDP <b>1812/1813</b>（防 IOS 舊 default 1645/1646）、只加密 password；TACACS+ TCP 49、加密成個 body</li>
+<li>AAA 設定：<code>aaa new-model</code> 前先有 local user；內置 <code>group tacacs+</code> / <code>group radius</code>；Named list（<code>login authentication VTY_LIST</code>）保留 console local；<code>authorization commands 15</code> + <code>accounting ... start-stop</code></li>
 <li><code>no ip http server</code>、<code>no cdp run</code></li>
 </ul></div>
 <div class="box exam"><span class="label">📘 課程速記（v2.0 冇列出）</span><ul>

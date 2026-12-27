@@ -37,16 +37,22 @@
 
 Acc3 floods to CD1 and CD2, each floods to the other,
 both flood back to Acc3, and it never stops.</code></pre>
-<p>一個 broadcast 就會順時針同逆時針一齊兜，越嚟越多，變成 <b>broadcast storm</b>，食晒 CPU 同 bandwidth，成個 LAN 癱瘓。</p>
+<p>Layer 2 loop 會引發<b>三大徵狀</b>：</p>
+<ol>
+<li><b>Broadcast storm</b>：一個 broadcast 順時針同逆時針不斷複製，食晒 CPU 同 bandwidth，成個 LAN 癱瘓</li>
+<li><b>MAC address table instability（MAC flapping）</b>：同一個 source MAC 不停由唔同 port 入嚟，switch 的 CAM table 狂跳</li>
+<li><b>Multiple / duplicate frame transmission</b>：目的地收到多份重複的 unicast frame</li>
+</ol>
 <p><b>STP</b> 偵測潛在 loop，將多餘的 ports <b>block</b> 住。代價係 access switch 一半的 uplink bandwidth 閒置，但主路斷咗，佢會自動 unblock 後備路。</p>
 <div class="box note"><span class="label">📝 點解叫 bridge</span><p>STP 喺 switch 之前已經有，當時分隔 hub 的設備叫 bridge。Switch 其實就係多 port 的 bridge，所以沿用 root <b>bridge</b>、<b>Bridge</b> Protocol Data Unit 呢啲名。</p></div>
 
 <h2>2. Root bridge 選舉</h2>
-<p>Switch 開機就向所有 port 送 <b>BPDU（Bridge Protocol Data Unit）</b>，入面有自己的 <b>Bridge ID</b>：</p>
-<pre class="plain"><code>Bridge ID = Bridge Priority  +  MAC address
-            default 32768       unique per switch</code></pre>
+<p>Switch 開機就向所有 port 送 <b>BPDU（Bridge Protocol Data Unit）</b>，入面有自己的 <b>64-bit Bridge ID</b>：</p>
+<pre class="plain"><code>|&lt;---- 4 bits ----&gt;|&lt;-- 12 bits ---&gt;|&lt;------ 48 bits ------&gt;|
+| Bridge Priority  | Extended SysID |      MAC Address      |
+|  (x 4096, 32768) |   (VLAN ID)    |  (unique per switch)  |</code></pre>
 <div class="box exam"><span class="label">⭐ 考試重點</span><p><b>Bridge ID 最低的做 root bridge</b>：先鬥 priority（16384 好過 49152），打和鬥 <b>最低 MAC</b>。冇人設定過的話，通常會係<b>最舊</b>嗰部 switch，正正係最唔想佢做嗰部。</p></div>
-<p><code>show spanning-tree</code> 見到的 priority 係 <b>32769</b> 而唔係 32768，因為加咗 VLAN 號（sys-id-ext）：32768 + VLAN 1。</p>
+<p>點解 priority 一定要係 <b>4096 的倍數</b>？因為原本 16-bit priority 的低 12 bits 撥咗做 <b>Extended System ID（VLAN 號）</b>，剩低高 4 bits 每加 1 就等於 2<sup>12</sup> = <b>4096</b>。所以 <code>show spanning-tree</code> 見到預設係 <b>32769</b>（32768 + VLAN 1）。</p>
 
 <h2>3. 揀 port role</h2>
 <h3>3.1 Cost</h3>
@@ -81,8 +87,16 @@ SW3: via SW2 19+4=23  or via SW4  19+19    = 38   -> 23</code></pre>
 <li>Block 嗰邊 = 去 root 的 cost <b>較高</b>；打和就 <b>Bridge ID 較高</b></li>
 <li>對面嗰邊係 <b>designated</b></li>
 </ol>
-<p>Cost 打和時的次序：<b>最低 cost → 鄰居最低 Bridge ID → 鄰居最低 port ID</b>。</p>
+<p>Root port 揀選的<b>四步 tie-breaker</b>：<b>(1) 最低總 cost → (2) 上游鄰居最低 Bridge ID → (3) 上游鄰居最低 Port ID → (4) 本機最低 Port ID</b>。</p>
+<p>Port ID 格式為 <code>Prio.Nbr</code>（例如 <code>128.21</code>）：default priority 係 <b>128</b>（範圍 0–240，必須係 <b>16 的倍數</b>），後面係 port number。第 3 步喺兩部 switch 之間有兩條直連線時生效；第 4 步只有經 hub 共用 segment 先會用到。</p>
 </div>
+<pre class="plain"><code>! Tune root port selection via local cost (lower wins)
+Acc3(config)#<b>interface FastEthernet 0/21</b>
+Acc3(config-if)#<b>spanning-tree vlan 10 cost 10</b>
+
+! Or tune upstream sender port priority (multiples of 16, lower wins)
+CD1(config)#<b>interface FastEthernet 0/21</b>
+CD1(config-if)#<b>spanning-tree vlan 10 port-priority 64</b></code></pre>
 <pre class="plain"><code>  MAC 1.1.1                       MAC 2.2.2
   [ CD1 = root ] G0/2 D ---- R G0/2 [ CD2 ]
    F0/24 D  \  F0/21 D        D F0/21 /  D F0/24
@@ -124,15 +138,17 @@ SW1#<b>show spanning-tree summary</b></code></pre>
 <h3>Port states</h3>
 <table>
 <tr><th>802.1D / PVST+</th><th>時間</th><th>Rapid PVST+</th><th>轉發 traffic？</th><th>學 MAC？</th></tr>
-<tr><td>Blocking</td><td>最多 20 秒（max age）</td><td rowspan="2"><b>Discarding</b></td><td>唔會</td><td>唔會</td></tr>
+<tr><td>Disabled</td><td>—（shutdown / 冇線）</td><td rowspan="3"><b>Discarding</b></td><td>唔會</td><td>唔會</td></tr>
+<tr><td>Blocking</td><td>最多 20 秒（max age）</td><td>唔會</td><td>唔會</td></tr>
 <tr><td>Listening</td><td>15 秒（forward delay）</td><td>唔會</td><td>唔會</td></tr>
 <tr><td>Learning</td><td>15 秒（forward delay）</td><td><b>Learning</b></td><td>唔會</td><td><b>會</b></td></tr>
 <tr><td>Forwarding</td><td>—</td><td><b>Forwarding</b></td><td><b>會</b></td><td>會</td></tr>
 </table>
 <ul>
-<li>新插的 port：15 + 15 = <b>30 秒</b>；link 故障後改路：20 + 15 + 15 = <b>最多 50 秒</b></li>
-<li><b>Rapid</b> 版本用 <b>proposal / agreement</b> handshake，switch 之間直接傾掂，唔使等 timer</li>
-<li>Rapid 只喺 <b>full-duplex point-to-point</b> link 有效；接 hub 的 half-duplex（shared）port 仍然靠 timer</li>
+<li>舊 STP：新插 port 15 + 15 = <b>30 秒</b>；link 故障改路 20 + 15 + 15 = <b>最多 50 秒</b></li>
+<li><b>RSTP / Rapid PVST+ Hello = 2 秒</b>：每部 switch 自己每 2 秒送 BPDU 做 keepalive，連續漏收 <b>3 × Hello = 6 秒</b> 即判定鄰居失效（唔使等 20 秒 max age）</li>
+<li><b>Proposal / Agreement + Sync 機制</b>：上游發 Proposal → 下游立即將所有非 Edge 的 Designated port 暫時轉成 Discarding（<b>Sync</b>，防瞬間 loop）→ 回覆 Agreement → 上游即時轉 Forwarding，再逐層向下 Sync，幾秒內收斂</li>
+<li><b>三種 RSTP link type</b>：(1) <b>Point-to-point（<code>P2p</code>）</b>full-duplex switch 間連線，行快速 handshake；(2) <b>Shared（<code>Shr</code>）</b>half-duplex（接 hub），退回靠 timer；(3) <b>Edge（<code>P2p Edge</code>）</b>即 PortFast port，接 end host，即時 forwarding、<b>插拔唔會發 TCN</b>，萬一收到 BPDU 會<b>自動退回 non-edge</b></li>
 </ul>
 <h3>Port roles</h3>
 <table>
@@ -141,13 +157,14 @@ SW1#<b>show spanning-tree summary</b></code></pre>
 <tr><td><b>Designated</b></td><td>Forwarding</td><td>嗰條 segment 的負責人</td></tr>
 <tr><td><b>Alternate</b></td><td>Discarding</td><td><b>Root port 的後備</b>，可以即時頂上</td></tr>
 <tr><td><b>Backup</b></td><td>Discarding</td><td>Designated port 的後備，只有接 hub 先會出現</td></tr>
+<tr><td><b>Disabled</b></td><td>Discarding</td><td>Port 被 shutdown 或冇插線，唔參與 STP</td></tr>
 </table>
 <div class="box note"><span class="label">📝 名稱唔統一</span><p>802.1D 將 block 住的 port 叫 <b>non-designated</b>，flashcards 對 PVST+ 都用呢個叫法。但 Cisco 的 <code>show spanning-tree</code> 就算行 PVST+ 都會顯示 <code>Altn BLK</code>，slide 25-06 亦將 PVST+ 歸入 alternate。見到兩個名，都係指 block 住嗰個。</p></div>
 
 <h2>5. 睇懂 show spanning-tree</h2>
 <pre class="plain"><code>Acc4#<b>show spanning-tree vlan 1</b>
 VLAN0001
-  Spanning tree enabled protocol ieee
+  Spanning tree enabled protocol rstp
   Root ID    Priority    32769
              Address     0001.C962.D43D
              Cost        38
@@ -156,14 +173,15 @@ VLAN0001
              Address     0060.708A.D564
 
 Interface        Role Sts Cost      Prio.Nbr Type
----------------- ---- --- --------- -------- -----
+---------------- ---- --- --------- -------- --------
+Fa0/1            Desg FWD 19        128.1    P2p Edge
 Fa0/21           Altn BLK 19        128.21   P2p
 Fa0/24           Root FWD 19        128.24   P2p</code></pre>
 <ul>
 <li><b>Root ID</b> = root bridge 的資料；<b>Bridge ID</b> = <b>自己</b>。兩個一樣就代表<b>自己係 root</b>（會寫 "This bridge is the root"）</li>
 <li>Cost 38 = 19 + 19，即係中間隔咗一部 switch</li>
-<li><code>protocol ieee</code> = PVST+；<code>protocol rstp</code> = Rapid PVST+</li>
-<li><code>P2p</code> = full duplex；<code>Shr</code> = half duplex</li>
+<li><code>protocol rstp</code> = Rapid PVST+；<code>protocol ieee</code> = 舊 PVST+。留意：就算行 Rapid PVST+，IOS 喺 <code>Sts</code> 欄仍然顯示 <b><code>BLK</code></b> 代表 Discarding</li>
+<li><code>P2p</code> = full duplex；<code>Shr</code> = half duplex；<code>P2p Edge</code> = PortFast edge port</li>
 </ul>
 
 <h2>6. 控制 root bridge</h2>
@@ -174,7 +192,7 @@ Core2(config)#<b>spanning-tree vlan 1 root secondary</b>    ! 28672
 ! same effect, exact values
 Core1(config)#<b>spanning-tree vlan 1 priority 24576</b>
 Core2(config)#<b>spanning-tree vlan 1 priority 28672</b></code></pre>
-<div class="box exam"><span class="label">⭐ 考試重點</span><p>Priority 可以係 0–61440，<b>一定要係 4096 的倍數</b>，打 5000 會出 error。<code>root primary</code> 通常設 <b>24576</b>，<code>root secondary</code> 設 <b>28672</b>。</p></div>
+<div class="box exam"><span class="label">⭐ 考試重點：Priority 同 root primary 算法</span><p>Priority 範圍 0–61440，<b>一定要係 4096 的倍數</b>，打 5000 會出 error。<code>root primary</code> 的精確算法：如果現有 root priority <b>&gt; 24576</b>，設做 <b>24576</b>；如果現有 root <b>≤ 24576</b>，設做 <b>現有值 − 4096</b>；如果現有 root 已經係 <b>0</b>，指令會<b>失敗</b>。<code>root secondary</code> 一律設做 <b>28672</b>。</p></div>
 <div class="box warn"><span class="label">⚠️ root primary 唔係永久保證</span><p>佢只係打指令嗰一刻，睇住現有 root 計一個較低的值。之後有人設更低的 priority，一樣會搶走。想最穩陣就直接設 <code>priority 0</code>，再加 root guard。</p></div>
 <h3>同 HSRP 對齊</h3>
 <p>Root bridge 同 HSRP active 要放喺<b>同一邊</b>。如果 VLAN 10 的 root 係 CD1，但 HSRP active 喺 R2（CD2 嗰邊），PC 的 traffic 要多行一條 CD1–CD2 link 先去到 gateway。</p>
@@ -197,18 +215,18 @@ Core2(config)#<b>spanning-tree vlan 1 priority 28672</b></code></pre>
 </div>
 <h3>PortFast 同 BPDU guard</h3>
 <pre class="plain"><code>SW1(config)#<b>interface f0/10</b>
-SW1(config-if)#<b>spanning-tree portfast</b>
+SW1(config-if)#<b>spanning-tree portfast edge</b>          ! old: portfast
 SW1(config-if)#<b>spanning-tree bpduguard enable</b>
 
-! or for every access port at once
-SW1(config)#<b>spanning-tree portfast default</b>
+! or for every access port at once (old IOS: portfast default)
+SW1(config)#<b>spanning-tree portfast edge default</b>
 SW1(config)#<b>spanning-tree portfast bpduguard default</b></code></pre>
 <ul>
-<li>PC 只有一條線，唔可能做成 loop，冇必要等 30 秒（PC 可能因此攞唔到 DHCP）</li>
-<li>接 router on a stick 或者 VMware host 的 <b>trunk</b> port，要用 <code>spanning-tree portfast trunk</code></li>
+<li>PC 只有一條線，唔可能做成 loop，冇必要等 30 秒（PC 可能因此攞唔到 DHCP）；現代 IOS-XE 語法多咗 <code>edge</code> 關鍵字（舊寫法仍通用）</li>
+<li>接 router on a stick 或者 VMware host 的 <b>trunk</b> port，要用 <b><code>spanning-tree portfast edge trunk</code></b>（舊寫法 <code>spanning-tree portfast trunk</code>）</li>
 <li>有人私自插 switch 入 PortFast port，就可能即時出現 loop。End host 唔會送 BPDU，所以<b>一收到就知有問題</b>，BPDU guard 立即關 port</li>
 </ul>
-<p>恢復 err-disabled port：先拔走問題設備，再 <code>shutdown</code>、<code>no shutdown</code>。亦可以設定自動恢復（<code>errdisable recovery cause bpduguard</code>），但原因未解決時個 port 會不停開開關關，所以唔建議。</p>
+<p>恢復 err-disabled port：先拔走問題設備，再 <code>shutdown</code>、<code>no shutdown</code>。亦可以開自動恢復：<code>errdisable recovery cause bpduguard</code>（default 等 <b>300 秒</b>，可用 <code>errdisable recovery interval &lt;30-86400&gt;</code> 改，用 <b><code>show errdisable recovery</code></b> 查），但問題未清時會不停開關，要審慎使用。</p>
 <h3>Root guard</h3>
 <pre class="plain"><code>SW1(config)#<b>interface fa0/2</b>
 SW1(config-if)#<b>spanning-tree guard root</b></code></pre>
@@ -251,15 +269,16 @@ SW1(config-if)#<b>spanning-tree guard loop</b></code></pre>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
-<li>Root = 最低 priority → 最低 MAC；default 32768；primary 24576、secondary 28672；4096 的倍數</li>
-<li>Root port：每部一個，最低 cost → 鄰居最低 Bridge ID → 最低 port ID</li>
-<li>Root 上全部 designated；每條 link 有一個 designated</li>
-<li>Cost：100 / 19 / 4 / 2</li>
+<li>L2 loop 三大徵狀：broadcast storm、MAC flapping、duplicate frames</li>
+<li>64-bit Bridge ID = 4-bit priority（4096 倍數，def 32768）+ 12-bit Extended SysID（VLAN）+ 48-bit MAC</li>
+<li><code>root primary</code>：現 root &gt; 24576 設 24576，否則現值 − 4096（0 時失敗）；<code>root secondary</code> = 28672</li>
+<li>Root port 四步 tie-breaker：最低 cost → 上游最低 BID → 上游最低 Port ID（<code>Prio.Nbr</code>，16 倍數）→ 本機最低 Port ID</li>
+<li>微調：本機 <code>spanning-tree vlan X cost</code>；上游 <code>spanning-tree vlan X port-priority</code>；Cost：100 / 19 / 4 / 2</li>
 <li>802.1D STP、802.1w RSTP、802.1s MSTP；Catalyst 9000 default 係 Rapid PVST+；<code>spanning-tree mode rapid-pvst</code></li>
-<li>Blocking 20、listening 15、learning 15；最多 50 秒；RPVST+ 冇 listening，叫 discarding</li>
-<li>PortFast 即時 forwarding；BPDU guard → err-disabled；root guard → root-inconsistent；loop guard → loop-inconsistent</li>
-<li>BPDU filter 喺 interface = 關 STP</li>
-<li>HSRP active 同 STP root 放同一邊</li>
+<li>States：Disabled + Blocking + Listening → <b>Discarding</b>（IOS 仍顯示 <code>BLK</code>）；Roles：Root、Designated、Alternate、Backup、Disabled</li>
+<li>RSTP：Hello 2 秒、<b>3 × Hello = 6 秒</b>判斷線；Proposal/Agreement + <b>Sync</b>；Link types：<code>P2p</code>、<code>Shr</code>、<code>P2p Edge</code>（冇 TCN、收 BPDU 退非 edge）</li>
+<li><code>portfast edge</code> / <code>edge trunk</code> / <code>edge default</code>；BPDU guard → err-disabled（recovery 預設 300s，<code>show errdisable recovery</code>）</li>
+<li>Root guard → root-inconsistent；loop guard → loop-inconsistent；interface 級 BPDU filter = 關 STP；HSRP active 同 STP root 放同一邊</li>
 </ul></div>
 </main>
 </body>

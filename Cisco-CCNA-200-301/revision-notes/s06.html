@@ -34,9 +34,9 @@
 <li>IP address 係 <b>logical address</b>，由 network designer 規劃，將大 network 切成細的 <b>subnets</b>，改善 performance、security，亦容易排錯</li>
 <li>MAC address 係 <b>flat</b>：全世界一條大名單，睇唔出部機喺邊度。Network 之間的分隔係喺 L3 做，唔係 L2</li>
 </ul>
-<h3>IP header</h3>
+<h3>IP header（20–60 bytes）</h3>
 <pre class="plain"><code>+-------------+-------------+---------------+-----------------+
-| Version (4) | HdrLen (4)  | ToS / DSCP (8)| Total Length(16)|
+| Version (4) |   IHL (4)   | DSCP(6)|ECN(2)| Total Length(16)|
 +-------------+-------------+-------+-------+-----------------+
 |     Identification (16)           | Flags | Frag Offset (13)|
 +-------------+---------------------+-------+-----------------+
@@ -46,16 +46,20 @@
 +-------------------------------------------------------------+
 |                Destination IP Address (32)                  |
 +-------------------------------------------------------------+
-|                  Options (0 or 32, if any)                  |
+|           Options (0-40 bytes, padded to 32-bit)            |
 +-------------------------------------------------------------+</code></pre>
+<p>IPv4 header 總長度為 <b>20–60 bytes</b>：冇 options 時係 <b>20 bytes</b>，加 options 最多再多 40 bytes（pad 到 32-bit 邊界）。</p>
 <table>
 <tr><th>Field</th><th>要記乜</th></tr>
 <tr><td><b>Version</b></td><td>4 或者 6</td></tr>
-<tr><td><b>ToS / DSCP</b></td><td>QoS marking（<a href="s35.html">Section 35</a>）</td></tr>
-<tr><td><b>TTL</b></td><td>每過一部 router 減 1，去到 0 就丟棄，防止無限 loop</td></tr>
-<tr><td><b>Protocol</b></td><td>入面裝住乜：<b>1 = ICMP、6 = TCP、17 = UDP、89 = OSPF</b></td></tr>
+<tr><td><b>IHL（Internet Header Length）</b></td><td>4 bits，以 4-byte word 計 header 長度：最小 <code>5</code>（20 bytes，冇 options），最大 <code>15</code>（60 bytes），話俾 receiver 知 payload 由邊度開始</td></tr>
+<tr><td><b>ToS（DSCP + ECN）</b></td><td>8 bits 拆成 <b>6-bit DSCP</b>（QoS marking，見 <a href="s35.html">Section 35</a>）+ <b>2-bit ECN</b>（Explicit Congestion Notification，唔使 drop packet 就通知擠塞）</td></tr>
+<tr><td><b>Identification / Flags / Fragment Offset</b></td><td>負責 <b>IPv4 Fragmentation</b>：同一原 packet 切出嘅 fragments 共用 16-bit <b>ID</b>；Flags 包含 <b>DF（Don't Fragment）</b> 同 <b>MF（More Fragments）</b>；<b>Fragment Offset</b>（以 8-byte 計）指示重組位置</td></tr>
+<tr><td><b>TTL</b></td><td>每過一部 router 減 1；減到 0 就丟棄，並向 sender 回覆 <b>ICMP Time Exceeded</b>（防 loop，亦係 <code>traceroute</code> 原理）</td></tr>
+<tr><td><b>Protocol</b></td><td>入面裝住乜：<b>1 = ICMP、6 = TCP、17 = UDP、47 = GRE、50 = ESP、51 = AH、88 = EIGRP、89 = OSPF</b></td></tr>
 <tr><td><b>Source / Destination IP</b></td><td>各 32 bits</td></tr>
 </table>
+<div class="box tip"><span class="label">💡 MTU 同 DF-bit 排錯</span><p>當 packet 大過出介面 MTU 而 <b>DF = 1</b> 時，router 唔會切開，會直接丟棄並回 <b>ICMP Fragmentation Needed</b>（Path MTU Discovery 靠佢自動調細 packet）。排錯 GRE/IPsec tunnel MTU 時，常用 <code>ping &lt;ip&gt; size 1500 df-bit</code> 測試邊個 size 開始唔通。</p></div>
 
 <h2>2. Unicast、Broadcast、Multicast</h2>
 <div class="box exam"><span class="label">⭐ 考試重點：三種 traffic</span>
@@ -108,10 +112,12 @@ left    108   44   12   12    4    0    0    0
 <li><b>同一個 subnet</b>：經 switch 直接送</li>
 <li><b>唔同 subnet</b>：要交俾 router forward</li>
 </ul>
-<p>判斷靠 <b>subnet mask</b>。將 IP 同 mask 上下排好：<mark class="k">mask 係 1 的位屬於 network portion，係 0 的位屬於 host portion</mark>。</p>
-<pre class="plain"><code>IP    192.168.10.15   11000000.10101000.00001010 | 00001111
-Mask  255.255.255.0   11111111.11111111.11111111 | 00000000
-                      ------- network ---------- | - host -</code></pre>
+<p>判斷靠 <b>subnet mask</b>。電腦底層做的是 <b>Bitwise Logical AND（逐位邏輯與）</b>：只有 <code>1 AND 1 = 1</code>，其餘全部係 <code>0</code>。將 IP 同 mask 逐 bit 做 AND，結果就係 <b>Network ID</b>：<mark class="k">mask 係 1 的位保留（network portion），係 0 的位全部清零（host portion）</mark>。</p>
+<pre class="plain"><code>IP      192.168.10.15   11000000.10101000.00001010 | 00001111
+Mask    255.255.255.0   11111111.11111111.11111111 | 00000000
+                        ------- network ---------- | - host -
+AND =&gt;  192.168.10.0    11000000.10101000.00001010 | 00000000</code></pre>
+<p>Host 送封包前，會用<b>自己的 mask</b> 分別同自己 IP 同 destination IP 做 AND：兩個結果一樣 = 同一 subnet（直接 ARP 搵 destination MAC）；唔一樣 = remote subnet（ARP 搵 default gateway MAC 交俾 router）。</p>
 <h3>例題：直接送定經 router？</h3>
 <p>Host A 係 <code>192.168.10.15</code>，mask <code>255.255.255.0</code>：</p>
 <table>
@@ -137,6 +143,12 @@ Mask  255.255.255.0   11111111.11111111.11111111 | 00000000
 <tr><td><b>Directed broadcast address</b></td><td>全 1</td><td>192.168.10.255</td><td>唔可以</td></tr>
 </table>
 <p>Host portion 喺同一 subnet 內<b>一定要 unique</b>，但唔使順次序派。唔同 subnet 可以有一樣的 host portion，例如 <code>10.10.10.10</code> 同 <code>10.10.20.10</code>。</p>
+<h3>Limited Broadcast vs Directed Broadcast</h3>
+<table>
+<tr><th>類型</th><th>例子</th><th>範圍與 Router 行為</th></tr>
+<tr><td><b>Limited Broadcast</b></td><td><code>255.255.255.255</code></td><td>發去<b>自己所在 subnet</b> 所有 host（例：DHCP Discover）。Router <b>永遠唔會轉發</b></td></tr>
+<tr><td><b>Directed Broadcast</b></td><td><code>192.168.10.255</code>（/24）</td><td>針對<b>指定 subnet</b> 所有 host（host bits 全 1）。因為易被利用做 Smurf DDoS 攻擊，現代 Cisco IOS 預設 <b><code>no ip directed-broadcast</code></b>，唔會跨網轉發</td></tr>
+</table>
 <div class="box warn"><span class="label">⚠️ Duplicate IP</span><p>兩部機用同一個 IP，其他 host 就唔知應該送去邊部，通常會時通時斷。Static IP 撞到 DHCP pool 係常見原因。</p></div>
 
 <h2>7. Slash notation（prefix length）</h2>
@@ -157,27 +169,43 @@ Mask  255.255.255.0   11111111.11111111.11111111 | 00000000
 <div class="box warn"><span class="label">⚠️ 常見錯誤</span><p><code>10.10.10.15/8</code> 的 network address <b>唔係</b> 10.10.10.0。/8 只有第一個 octet 係 network portion，後面三個 octet 的 host bits 全部要變 0，即係 <b>10.0.0.0</b>。</p></div>
 <div class="box link"><span class="label">🔗 跨章連繫</span><p>Mask 唔喺 octet 邊界（例如 /27、/20）點樣計，喺 <a href="s08.html">Section 8 Subnetting</a> 有逐步方法。</p></div>
 
+<h2>8. 常用 IPv4 驗證指令</h2>
+<p>喺 PC 同 Cisco router 檢查 IP、subnet mask、gateway 同直連網段：</p>
+<pre class="plain"><code>! Windows: view IP, subnet mask, default gateway, DNS, MAC
+C:\&gt; <b>ipconfig /all</b>
+
+! Linux: view interface IPv4/IPv6 addresses and prefix lengths
+$ <b>ip addr</b>
+
+! Cisco IOS: check IP + mask, MTU, directed-broadcast, ACLs
+R1#<b>show ip interface GigabitEthernet0/0</b>
+
+! Cisco IOS: check directly connected subnets (C) and local /32 (L)
+R1#<b>show ip route connected</b></code></pre>
+
 <h2>自我測驗 Self-test</h2>
 <details class="q"><summary>Q1. 將 172 轉做 binary。</summary><p>172 − 128 = 44；64 唔得；44 − 32 = 12；16 唔得；12 − 8 = 4；4 − 4 = 0。答案 <code>10101100</code>。</p></details>
 <details class="q"><summary>Q2. <code>11001011</code> 係幾多？</summary><p>128 + 64 + 8 + 2 + 1 = 203。</p></details>
 <details class="q"><summary>Q3. <code>255.255.192.0</code> 用 slash notation 點寫？<code>/27</code> 又係邊個 mask？</summary><p>/18（8 + 8 + 2）；255.255.255.224（第四個 octet 有 3 個 1）。</p></details>
-<details class="q"><summary>Q4. Host 係 172.16.5.9/16，想送 packet 去 172.16.200.1。要唔要經 router？</summary><p>唔使。/16 的 network portion 係頭兩個 octet，兩個都係 172.16，屬於同一個 subnet。</p></details>
-<details class="q"><summary>Q5. 10.10.10.15/8 的 network address 同 broadcast address 係乜？</summary><p>Network 10.0.0.0，broadcast 10.255.255.255。</p></details>
+<details class="q"><summary>Q4. Host 係 172.16.5.9/16，想送 packet 去 172.16.200.1。要唔要經 router？Host 點樣計出嚟？</summary><p>唔使。Host 將兩個 IP 分別同自己的 /16 mask 做 bitwise AND，結果都係 <code>172.16.0.0</code>，屬於同一個 subnet，直接送。</p></details>
+<details class="q"><summary>Q5. 10.10.10.15/8 的 network address 同 directed broadcast address 係乜？</summary><p>Network 10.0.0.0，directed broadcast 10.255.255.255。</p></details>
 <details class="q"><summary>Q6. <code>255.255.0.255</code> 係咪合法的 subnet mask？</summary><p>唔係。1 一定要由左開始連續，中間唔可以有 0。</p></details>
-<details class="q"><summary>Q7. IP header 的 Protocol field 係 17，入面裝住乜？係 89 呢？</summary><p>17 = UDP；89 = OSPF。（6 = TCP、1 = ICMP。）</p></details>
+<details class="q"><summary>Q7. IP header 的 Protocol field 係 17、47、50、88、89，分別裝住乜？TTL 減到 0 會點？</summary><p>17 = UDP、47 = GRE、50 = ESP（IPsec）、88 = EIGRP、89 = OSPF（1 = ICMP、6 = TCP、51 = AH）。TTL 減到 0 時 router 會丟棄 packet 並回覆 <b>ICMP Time Exceeded</b>。</p></details>
 <details class="q"><summary>Q8. 要將同一段直播送俾 network 內 200 部已報名的機，用邊種 traffic 最好？點解？</summary><p>Multicast。Sender 只需送一份，唔會好似 unicast 咁送 200 份，亦唔會好似 broadcast 咁打擾冇報名的機。</p></details>
+<details class="q"><summary>Q9. Limited broadcast（255.255.255.255）同 directed broadcast 有乜分別？Cisco IOS 預設容唔容許轉發 directed broadcast？</summary><p>Limited broadcast 針對本地 subnet 全部機，router 永遠唔轉發；directed broadcast 針對指定 subnet（host bits 全 1）。為防 Smurf 攻擊，Cisco IOS 預設 <code>no ip directed-broadcast</code> 唔會轉發。</p></details>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
-<li>IP：L3、connectionless、冇 ack；其他 L3：ICMP、IPsec</li>
-<li>Protocol field：1 ICMP、6 TCP、17 UDP、89 OSPF；TTL 防 loop</li>
-<li>Unicast 一個、broadcast 全部、multicast 有興趣的</li>
-<li>位值：128 64 32 16 8 4 2 1</li>
-<li>IPv4 = 32 bits = 4 octets，每個 0–255</li>
-<li>Mask：1 = network、0 = host，一定連續</li>
-<li>Host bits 全 0 = network address；全 1 = broadcast；中間先可以派</li>
+<li>IP：L3、connectionless、冇 ack；header <b>20–60 bytes</b>（IHL = 5–15，options 0–40B）；其他 L3：ICMP、IPsec</li>
+<li>Header 重點：ToS = 6-bit DSCP + 2-bit ECN；Fragmentation 靠 ID / Flags（DF、MF）/ Offset；TTL=0 回 ICMP Time Exceeded</li>
+<li>Protocol field：1 ICMP、6 TCP、17 UDP、47 GRE、50 ESP、51 AH、88 EIGRP、89 OSPF</li>
+<li>Unicast 一個、broadcast 全部（limited 255.255.255.255 vs directed；預設 <code>no ip directed-broadcast</code>）、multicast 有興趣的</li>
+<li>位值：128 64 32 16 8 4 2 1；IPv4 = 32 bits = 4 octets（每個 0–255）</li>
+<li>Bitwise AND：<code>IP AND Mask = Network ID</code>；mask 連續 1 = network、0 = host</li>
+<li>Host bits 全 0 = network address；全 1 = directed broadcast；中間先可以派</li>
 <li>同 subnet 直接送，唔同 subnet 交俾 default gateway</li>
 <li>/8 255.0.0.0、/16 255.255.0.0、/24 255.255.255.0、/27 .224、/18 255.255.192.0、/13 255.248.0.0</li>
+<li>驗證：<code>ipconfig /all</code>、<code>ip addr</code>、<code>show ip interface</code>、<code>show ip route connected</code></li>
 </ul></div>
 </main>
 </body>

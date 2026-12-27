@@ -49,13 +49,17 @@
 
 SW1(config)#<b>ip dhcp snooping</b>
 SW1(config)#<b>ip dhcp snooping vlan 10</b>
+SW1(config)#<b>no ip dhcp snooping information option</b>
 SW1(config)#<b>interface f0/1</b>
 SW1(config-if)#<b>ip dhcp snooping trust</b>
+SW1(config)#<b>interface f0/5</b>
+SW1(config-if)#<b>ip dhcp snooping limit rate 15</b>
 
 SW1#<b>show ip dhcp snooping</b>
-SW1#<b>show ip dhcp snooping binding</b></code></pre>
-<p>同時佢會建立 <b>binding table</b>，記住每個 client 的 MAC、IP、VLAN、port，之後俾 DAI 用。</p>
-<div class="box warn"><span class="label">⚠️ 常見錯誤</span><p>(1) 漏咗其中一個指令，功能冇生效。(2) 開咗但<b>冇設 trusted port</b>，連真 server 的回覆都丟，全部人攞唔到 IP。通往 server 沿途每部 switch 的 <b>uplink / trunk</b> 都要 trust。(3) Trust 咗接用戶的 port，等於冇做。</p></div>
+SW1#<b>show ip dhcp snooping binding</b>
+SW1#<b>show ip dhcp snooping statistics</b></code></pre>
+<p>同時佢會建立 <b>binding table</b>，記住每個 client 的 MAC、IP、VLAN、port，之後俾 DAI 用。喺 untrusted port 加 <code>ip dhcp snooping limit rate &lt;pps&gt;</code> 可以限制每秒 DHCP 封包數（防 DHCP starvation 攻擊，超速會 err-disabled）；用 <code>show ip dhcp snooping statistics</code> 查丟咗幾多封包。</p>
+<div class="box warn"><span class="label">⚠️ Option 82 同常見錯誤</span><p>(1) <b>Option 82 陷阱</b>：開咗 DHCP snooping，Cisco switch default 會喺封包插入 <b>Option 82</b>（Relay Agent Information）並將 <code>giaddr</code> 設成 <code>0.0.0.0</code>。IOS DHCP server 或 relay 見到有 Option 82 但 <code>giaddr=0.0.0.0</code> 會當作異常而<b>丟棄</b>，令全部 client 攞唔到 IP！如果部 switch 唔係做 relay，記住打 <code>no ip dhcp snooping information option</code>。(2) 漏咗 global 或 vlan 其中一個指令，功能冇生效。(3) <b>冇設 trusted port</b>，連真 server 的回覆都丟；通往 server 沿途每部 switch 的 <b>uplink / trunk</b> 都要 trust。(4) Trust 咗接用戶的 port，等於冇做。</p></div>
 
 <h2>3. Dynamic ARP Inspection (DAI)</h2>
 <h3>ARP spoofing 點運作</h3>
@@ -82,7 +86,18 @@ SW1#<b>show ip arp inspection</b></code></pre>
 </ul>
 <pre class="plain"><code>SW1(config)#<b>arp access-list STATIC-HOSTS</b>
 SW1(config-arp-nacl)#<b>permit ip host 10.10.10.50 mac host 0050.7966.6801</b>
-SW1(config)#<b>ip arp inspection filter STATIC-HOSTS vlan 10</b></code></pre>
+SW1(config)#<b>ip arp inspection filter STATIC-HOSTS vlan 10</b>
+! Add "static" at the end to skip DHCP snooping table fallback
+
+SW1(config)#<b>ip arp inspection validate src-mac dst-mac ip</b>
+SW1(config)#<b>interface f0/5</b>
+SW1(config-if)#<b>ip arp inspection limit rate 30</b>
+SW1(config)#<b>errdisable recovery cause arp-inspection</b></code></pre>
+<ul>
+<li><b><code>filter ... [static]</code></b>：唔加 <code>static</code>（default）時，ARP ACL 冇符合會<b>繼續查</b> DHCP snooping binding table；加咗 <code>static</code> 就唔再查 binding table，冇符合 ARP ACL 即刻<b>丟棄</b></li>
+<li><b>進階驗證（<code>validate</code>）</b>：可檢查 Ethernet header 同 ARP body 入面的 <code>src-mac</code>、<code>dst-mac</code> 是否一致，以及 <code>ip</code> 有冇異常地址（例如 <code>0.0.0.0</code>、<code>255.255.255.255</code>、multicast IP）</li>
+<li><b>Rate limit</b>：Untrusted port <b>default 上限係 15 pps</b>（trusted port 冇限）；超速會即時 <b>err-disabled</b>，可用 <code>ip arp inspection limit rate &lt;pps&gt;</code> 調校，並開 <code>errdisable recovery cause arp-inspection</code> 自動恢復</li>
+</ul>
 <div class="box note"><span class="label">📝 Slide 更正</span><p>Slide 話接 static IP 設備的 port 要 trust。咁樣嗰部機可以隨便做 ARP spoofing。ARP ACL 先係兩全其美。</p></div>
 
 <h2>4. 802.1X Identity-Based Networking</h2>
@@ -118,6 +133,20 @@ SW1(config-if)#<b>switchport port-security violation restrict</b></code></pre>
 <tr><td><b>Sticky</b></td><td><code>switchport port-security mac-address sticky</code></td><td>自動學並寫入 <b>running-config</b>，要 <b>copy run start</b> 先保留</td></tr>
 </table>
 <p>1,000 部機要鎖定，冇可能逐個打 MAC，<b>sticky</b> 就係為咗咁。</p>
+<h3>IP phone + PC 同 Aging</h3>
+<pre class="plain"><code>! Voice + Data VLAN: allow 1 MAC per VLAN (or simply maximum 2 / 3)
+SW1(config-if)#<b>switchport port-security maximum 2</b>
+SW1(config-if)#<b>switchport port-security maximum 1 vlan access</b>
+SW1(config-if)#<b>switchport port-security maximum 1 vlan voice</b>
+
+! Auto-age learned MACs (absolute vs inactivity)
+SW1(config-if)#<b>switchport port-security aging time 60</b>
+SW1(config-if)#<b>switchport port-security aging type inactivity</b>
+SW1(config-if)#<b>switchport port-security aging static</b></code></pre>
+<ul>
+<li><b>IP phone 後面接 PC</b>：同一個 port 有 voice 同 access 兩個 MAC（部分電話開機時會短暫喺 access VLAN 出現），default <code>maximum 1</code> 會即刻 err-disabled，要設 <code>maximum 2</code>（或按 VLAN 分開設 <code>maximum 1 vlan access</code> / <code>voice</code>）</li>
+<li><b>Aging</b>：Default 唔會自動清走已學 MAC。設 <code>aging time</code>（分鐘）加 <code>aging type absolute</code>（到鐘必清）或 <code>inactivity</code>（閒置夠鐘先清）；加 <code>aging static</code> 先會連 static MAC 都套用</li>
+</ul>
 <h3>Violation modes</h3>
 <div class="box exam"><span class="label">⭐ 考試重點</span>
 <table>
@@ -149,12 +178,15 @@ SW1(config)#<b>errdisable recovery interval 600</b></code></pre>
 <p>一塊壞 NIC 或者一個 loop，已經可以令 broadcast 淹晒個 VLAN。Storm control 量度入嚟的 <b>broadcast、multicast、unicast</b>，超過設定比例就擋。</p>
 <pre class="plain"><code>SW1(config)#<b>interface g1/0/5</b>
 SW1(config-if)#<b>storm-control broadcast level 5.00</b>
+SW1(config-if)#<b>storm-control multicast level bps 10m</b>
+SW1(config-if)#<b>storm-control unicast level pps 1k</b>
 SW1(config-if)#<b>storm-control action shutdown</b>
 
 SW1#<b>show storm-control broadcast</b>
 Interface   Filter State   Upper    Lower    Current
 Gi1/0/5     Forwarding     5.00%    5.00%    0.12%</code></pre>
 <ul>
+<li>門檻可以按 <b>bandwidth 百分比</b>（如 <code>5.00</code>）、<b><code>bps</code></b>（bits per second，如 <code>10m</code>）或者 <b><code>pps</code></b>（packets per second，如 <code>1k</code>）設定，分別套落 <code>broadcast</code>、<code>multicast</code> 或 <code>unicast</code></li>
 <li>冇設 action（default）：broadcast 升過 5%，就將個 port 的 broadcast <b>全部擋住</b>，跌返落去先放行。Port 一直 up，其他 traffic 照行</li>
 <li><code>action shutdown</code>：個 port 變 <b>err-disabled</b>，流量跌返都<b>唔會</b>自己恢復。要 <code>shutdown</code>、<code>no shutdown</code>，或者設 <code>errdisable recovery cause storm-control</code></li>
 <li><code>action trap</code>：發 SNMP trap</li>
@@ -165,7 +197,7 @@ Gi1/0/5     Forwarding     5.00%    5.00%    0.12%</code></pre>
 <h2>7. RA guard</h2>
 <p>IPv6 hosts 靠 router 的 <b>Router Advertisement (RA)</b> 知道 gateway。有人喺用戶 port 發假 RA，全部人就會經佢出街。角色同 IPv4 的 <b>rogue DHCP server</b> 一樣，所以都係喺 switch 擋。</p>
 <pre class="plain"><code>SW1(config)#<b>ipv6 nd raguard policy HOSTS</b>
-SW1(config-nd-raguard)#<b>device-role host</b>
+SW1(config-nd-raguard)#<b>device-role host</b>       ! default role is host
 SW1(config)#<b>ipv6 nd raguard policy ROUTER</b>
 SW1(config-nd-raguard)#<b>device-role router</b>
 
@@ -174,7 +206,12 @@ SW1(config-if-range)#<b>ipv6 nd raguard attach-policy HOSTS</b>
 SW1(config)#<b>interface g1/0/24</b>
 SW1(config-if)#<b>ipv6 nd raguard attach-policy ROUTER</b>
 
+! Can also attach directly to a whole VLAN
+SW1(config)#<b>vlan configuration 10</b>
+SW1(config-vlan-config)#<b>ipv6 nd raguard attach-policy HOSTS</b>
+
 SW1#<b>show ipv6 nd raguard policy</b></code></pre>
+<p><code>device-role</code> 的 default 係 <b><code>host</code></b>（唔寫都係丟所有 RA）。除咗逐個 interface 套用，亦可以用 <code>vlan configuration &lt;id&gt;</code> 一次套落成個 VLAN，再喺真 router 嗰個 port 單獨套 <code>ROUTER</code> policy。</p>
 <div class="box exam"><span class="label">⭐ 考試重點：RA guard 的 device role</span>
 <table>
 <tr><th>Role</th><th>效果</th><th>用喺</th></tr>
@@ -203,18 +240,15 @@ SW1#<b>show ipv6 nd raguard policy</b></code></pre>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
-<li>Snooping：global + vlan + trust uplink；丟 untrusted port 的 server 回覆</li>
-<li>DAI：<code>ip arp inspection vlan x</code>，靠 snooping table；static IP 設備用 ARP ACL</li>
+<li>Snooping：global + vlan + trust uplink；丟 untrusted port 的 server 回覆；防 Option 82（<code>giaddr=0.0.0.0</code>）被拒要打 <code>no ip dhcp snooping information option</code>；<code>limit rate</code> 限速</li>
+<li>DAI：<code>ip arp inspection vlan x</code>，靠 snooping table；<code>filter ... static</code> 唔再查 snooping table；<code>validate src-mac dst-mac ip</code>；default 限速 <b>15 pps</b>（超速 err-disabled）</li>
 <li>Gratuitous ARP = 冇人問自己講；用嚟做 MITM</li>
 <li>802.1X：supplicant（PC）→ authenticator（switch）→ authentication server（RADIUS）</li>
-<li>Port security：先 <code>mode access</code>，再 <code>switchport port-security</code></li>
-<li>Default：max 1、shutdown</li>
-<li>Protect 靜靜丟；restrict 丟 + 記錄；shutdown 關 port</li>
-<li>Sticky → running-config → 要 save</li>
-<li>恢復：拔走 → <code>shutdown</code> → <code>no shutdown</code></li>
-<li>冇用的 port 一律 shutdown</li>
-<li>Storm control：<code>storm-control broadcast level 5</code>；action shutdown = err-disabled</li>
-<li>RA guard：用戶 port = host（丟 RA）；真 router = router</li>
+<li>Port security：先 <code>mode access</code>，再 <code>switchport port-security</code>；default max 1、shutdown；IP phone + PC 用 <code>maximum 2</code> 或 <code>vlan access/voice</code>；支援 <code>aging time/type/static</code></li>
+<li>Protect 靜靜丟；restrict 丟 + 記錄；shutdown 關 port；sticky → running-config → 要 save</li>
+<li>恢復：拔走 → <code>shutdown</code> → <code>no shutdown</code>，或 <code>errdisable recovery cause ...</code>；冇用的 port 一律 shutdown</li>
+<li>Storm control：支援百分比、<code>bps</code>、<code>pps</code>（broadcast / multicast / unicast）；action shutdown = err-disabled</li>
+<li>RA guard：default role 係 <code>host</code>（丟 RA），真 router 用 <code>router</code>；可套落 interface 或 <code>vlan configuration</code></li>
 </ul></div>
 </main>
 </body>

@@ -50,7 +50,14 @@
 <li>Request 都用 broadcast，因為可能有幾部 server 俾咗 offer，要一次過通知晒邊個中選</li>
 </ul>
 </div>
-<p>IP 係<b>租</b>（lease）的。Cisco default 租 <b>1 日</b>：過咗 50% 會向原 server 續租，過咗 87.5% 仲未續到就向任何 server 問。</p>
+<p>IP 係<b>租</b>（lease）的。Cisco default 租 <b>1 日</b>：過咗 <b>50%（T1）</b>會用 <b>unicast</b> 向原 server 續租（Renew）；過咗 <b>87.5%（T2）</b>仲未續到就改用 <b>broadcast</b> 向任何 server 問（Rebind）。</p>
+<table>
+<tr><th>其他 DHCP 訊息</th><th>作用</th></tr>
+<tr><td><b>DHCPNAK</b></td><td>Server 拒絕 client 的 Request（例如 client 搬去第二個 subnet 仲想續舊 IP，或 lease 已失效），client 要重新由 Discover 開始</td></tr>
+<tr><td><b>DHCPRelease</b></td><td>Client 主動交還 IP（例如行 <code>ipconfig /release</code>）</td></tr>
+<tr><td><b>DHCPDecline</b></td><td>Client 收到 IP 後自己發 <b>GARP</b> 檢查，發現有人用緊，就送 Decline 通知 server 撞咗 IP</td></tr>
+<tr><td><b>DHCPInform</b></td><td>Client 已有 static IP，只係向 DHCP server 問其他參數（如 DNS）</td></tr>
+</table>
 <div class="box tip"><span class="label">💡 見到 169.254.x.x</span><p>Windows 或 macOS 搵唔到 DHCP server，就會自己揀一個 <code>169.254.0.0/16</code> 的地址（APIPA / link-local）。所以一見到 169.254 開頭，就知係 <b>DHCP 失敗</b>，唔使再估。</p></div>
 
 <h2>3. Cisco router 做 DHCP server</h2>
@@ -67,9 +74,15 @@ R1(dhcp-config)#<b>dns-server 10.10.20.10</b></code></pre>
 <tr><td><code>dns-server</code></td><td>派俾 client 的 DNS server</td></tr>
 <tr><td><code>domain-name</code>、<code>lease</code></td><td>可選：domain 名、租期</td></tr>
 </table>
-<pre class="plain"><code>R1#<b>show ip dhcp pool</b>        ! total, leased and excluded addresses
+<pre class="plain"><code>! static binding (reserve a fixed IP for one host)
+R1(config)#<b>ip dhcp pool Printer_Static</b>
+R1(dhcp-config)#<b>host 10.10.10.50 255.255.255.0</b>
+R1(dhcp-config)#<b>client-identifier 01aa.bbcc.ddee.ff</b>
+
+R1#<b>show ip dhcp pool</b>        ! total, leased and excluded addresses
 R1#<b>show ip dhcp binding</b>     ! which IP was given to which MAC
 R1#<b>show ip dhcp conflict</b>    ! addresses found already in use</code></pre>
+<p>做 static binding 時，Windows 及大部分 Ethernet client 的 <code>client-identifier</code> 係 <b><code>01</code></b>（代表 Ethernet）加 MAC address；部分系統（如某些 Linux / IOS client）亦可能用 <code>hardware-address &lt;MAC&gt;</code>。</p>
 <div class="box warn"><span class="label">⚠️ 常見錯誤</span><p>(1) 冇 exclude server、printer 或者另一部 router 的 static IP，之後撞 IP。(2) <code>default-router</code> 寫錯，client 攞到 IP、同 subnet 通，但去唔到外面。(3) 以為 <code>excluded-address</code> 喺 pool 入面打。</p></div>
 
 <h2>4. External DHCP server 同 relay agent</h2>
@@ -79,8 +92,24 @@ R1#<b>show ip dhcp conflict</b>    ! addresses found already in use</code></pre>
 
 R1(config)#<b>interface f0/1</b>
 R1(config-if)#<b>ip helper-address 10.10.20.10</b></code></pre>
-<div class="box exam"><span class="label">⭐ 考試重點：放喺邊個 interface</span><p><code>ip helper-address</code> 要放喺<b>收到 client broadcast 嗰個 interface</b>（client 的 default gateway），唔係向住 server 嗰個。用 L3 switch 的話，就放喺嗰個 VLAN 的 <b>SVI</b>。</p></div>
-<p>Router 會喺 packet 寫低自己收 broadcast 嗰個 interface 的 IP，server 靠佢知道應該由<b>邊個 pool</b> 派。</p>
+<div class="box exam"><span class="label">⭐ 考試重點：Relay 改寫機制與 <code>giaddr</code></span>
+<ul>
+<li><code>ip helper-address</code> 要放喺<b>收到 client broadcast 嗰個 interface</b>（client 的 default gateway），唔係向住 server 嗰個。用 L3 switch 就放喺該 VLAN 的 <b>SVI</b>；用 Router-on-a-Stick（ROAS）就放喺對應 <b>subinterface</b>（例如 <code>g0/0.20</code>）。同一個 interface 可打多條 <code>ip helper-address</code> 同時轉發去主/備兩部 DHCP server</li>
+<li><b>Packet 改寫</b>：Relay 收到 broadcast 後，將 <b>Source IP</b> 由 <code>0.0.0.0</code> 改為 relay interface IP；<b>Destination IP</b> 由 <code>255.255.255.255</code> 改為 helper 的 <b>unicast</b> server IP；並將 client 入口 interface 的 IP 寫入 DHCP payload 的 <b><code>giaddr</code></b></li>
+<li><b><code>giaddr</code> 兩大用途</b>：(1) Server 靠佢決定由<b>邊個 pool</b> 派 IP；(2) Server 用佢做<b>回程地址</b>（將 Offer / Ack 送返去 relay）</li>
+<li><b>ACL 留意 UDP port</b>：Client↔Relay 用 UDP 68↔67，但 <b>Relay↔Server 雙方都用 UDP 67（67↔67）</b></li>
+</ul>
+</div>
+<div class="box exam"><span class="label">⭐ 考試重點：<code>ip helper-address</code> 預設轉發的 8 個 UDP 協定</span>
+<p>打咗 <code>ip helper-address</code> 唔只轉發 DHCP，Cisco IOS 預設會一併轉發以下 <b>8 個 UDP broadcast</b>，可用 global 指令 <code>ip forward-protocol udp &lt;port&gt;</code>（或 <code>no</code>）加減：</p>
+<table>
+<tr><th>協定</th><th>UDP Port</th><th>協定</th><th>UDP Port</th></tr>
+<tr><td><b>Time</b></td><td>37</td><td><b>BOOTP / DHCP Server</b></td><td>67</td></tr>
+<tr><td><b>TACACS</b></td><td>49</td><td><b>BOOTP / DHCP Client</b></td><td>68</td></tr>
+<tr><td><b>DNS</b></td><td>53</td><td><b>TFTP</b></td><td>69</td></tr>
+<tr><td><b>NetBIOS-NS</b>（Name Service）</td><td>137</td><td><b>NetBIOS-DGM</b>（Datagram）</td><td>138</td></tr>
+</table>
+</div>
 
 <h2>5. Cisco router 做 DHCP client</h2>
 <p>Router 通常用 static IP。例外：細 office 冇買 static public IP，由 <b>ISP 經 DHCP</b> 派一個 public IP 俾 router 的 outside interface，再用 NAT 俾內部上網。</p>
@@ -94,7 +123,7 @@ Temp  sub net mask: 255.255.255.0
    DHCP Lease server: 203.0.113.1, state: Bound
    Lease: 86400 secs,  Renewal: 43200 secs,  Rebind: 75600 secs
 Temp default-gateway addr: 203.0.113.1</code></pre>
-<p>Router 會自動用收到的 default gateway 加一條 default route。</p>
+<p>Router 會自動用收到的 default gateway 加一條 <b>AD = 254</b> 的 default route（<code>S* 0.0.0.0/0 [254/0] via ...</code>）。喺 IOS client 上亦可用 <code>release dhcp f0/0</code> 同 <code>renew dhcp f0/0</code> 手動釋放及重攞租約。</p>
 
 <h2>6. 排錯清單</h2>
 <table>
@@ -113,7 +142,8 @@ Temp default-gateway addr: 203.0.113.1</code></pre>
 <tr><td>Server</td><td><code>show ip dhcp binding</code></td><td>派咗邊個 IP 俾邊個 MAC</td></tr>
 <tr><td>Server</td><td><code>show ip dhcp pool</code></td><td>派咗幾多、仲有冇剩</td></tr>
 <tr><td>Server</td><td><code>show ip dhcp conflict</code></td><td>邊個 IP 已經有人用緊：可能係人手設定，亦可能係第二部 DHCP server 派咗同一段。搵到用緊嗰部機、解決咗先好 <code>clear ip dhcp conflict *</code></td></tr>
-<tr><td>Server</td><td><code>show run | section dhcp</code></td><td><code>network</code>、<code>default-router</code>、excluded-address 啱唔啱</td></tr>
+<tr><td>Server</td><td><code>show run | section dhcp</code></td><td><code>network</code>、<code>default-router</code>、excluded-address，以及有冇誤打 <code>no service dhcp</code></td></tr>
+<tr><td>Server</td><td><code>debug ip dhcp server events</code> / <code>packet</code></td><td>即時睇 server 收唔收到 Discover、<code>giaddr</code> 對唔對到 pool、有冇派錯</td></tr>
 <tr><td>Relay</td><td><code>show ip interface g0/1</code></td><td>「Helper address is …」有冇、IP 啱唔啱</td></tr>
 <tr><td>Relay</td><td><code>ping 10.10.20.10 source g0/1</code></td><td>Server 有冇 route 返嚟 client subnet</td></tr>
 <tr><td>Client（IOS）</td><td><code>show dhcp lease</code></td><td>攞咗乜、由邊部 server 攞</td></tr>
@@ -123,6 +153,15 @@ Temp default-gateway addr: 203.0.113.1</code></pre>
 <li>Server 揀 pool 的方法：直接收到的 request，用<b>收到嗰個 interface</b> 的 subnet 對 <code>network</code>；經 relay 來的，用 relay 填入去的 <b>giaddr</b></li>
 <li><code>ip helper-address</code> 要設喺<b>向住 clients</b> 嗰個 interface 或 SVI，唔係向住 server 嗰個</li>
 </ul>
+<div class="box exam"><span class="label">⭐ 考試重點：IOS DHCP 五大排錯陷阱（Topic 1.7）</span>
+<ol>
+<li><b><code>no service dhcp</code> 陷阱</b>：IOS 預設開啟 <code>service dhcp</code>。一旦關咗，會<b>同時殺死 DHCP server 同 DHCP relay agent</b>——就算 <code>ip helper-address</code> 設得幾啱都唔會轉發</li>
+<li><b>Pool <code>network</code> / mask 同 <code>giaddr</code> 唔夾</b>：Server 收到 relay packet 後，如果冇任何 pool 的 network/mask 包含該 <code>giaddr</code>，就唔會派 IP（開 <code>debug ip dhcp server packet</code> 即見）</li>
+<li><b>DHCP Snooping + Option 82（<code>giaddr=0.0.0.0</code>）陷阱</b>：Switch 開咗 DHCP Snooping 後，預設會喺 Discover 插入 <b>Option 82</b>，同時 <code>giaddr</code> 仍係 <b><code>0.0.0.0</code></b>。上游 Cisco relay 見到「有 Option 82 但 <code>giaddr=0.0.0.0</code>」會當異常而<b>丟棄</b>。解法：喺 switch 打 <code>no ip dhcp snooping information option</code>，或喺 relay router 打 <code>ip dhcp relay information trust-all</code></li>
+<li><b>Conflict detection（雙重防撞）</b>：Server 派 IP 前預設會先發 <b>2 個 ICMP ping</b> 測試；client 攞到 IP 後會發 <b>GARP</b>，若撞 IP 就回 <b>DHCP Decline</b> 俾 server 標記 conflict</li>
+<li><b>Relay ↔ Server 之間的 ACL</b>：要放行 <b>UDP 67 ↔ UDP 67</b> 雙向（唔好只放 68→67）</li>
+</ol>
+</div>
 <h3>例題：搵兩個錯</h3>
 <pre class="plain"><code>R1#<b>show running-config | section dhcp</b>
 ip dhcp excluded-address 10.10.10.1 10.10.10.10
@@ -148,15 +187,13 @@ Printer      10.10.20.9  255.255.255.0   (typed in by hand)</code></pre>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
-<li>DORA；server UDP 67、client UDP 68</li>
-<li>Server：<code>excluded-address</code>（global）→ <code>ip dhcp pool</code> → <code>network</code>、<code>default-router</code>、<code>dns-server</code></li>
-<li>Relay：<code>ip helper-address</code> 喺向住 clients 的 interface 或 SVI</li>
-<li>Client：<code>ip address dhcp</code>、<code>show dhcp lease</code></li>
-<li><code>show ip dhcp binding</code> 邊個攞咗乜；<code>show ip dhcp pool</code> 用量</li>
-<li>169.254 = DHCP 失敗</li>
-<li>Lease 1 日；50% 續租、87.5% rebind</li>
-<li>Server、network 設備用 static</li>
-<li>Server：binding、pool、conflict；relay：helper-address 喺 client 嗰邊；client：<code>show dhcp lease</code></li>
+<li>DORA；其他訊息：NAK、Release、Decline、Inform；server UDP 67、client UDP 68（Relay↔Server 用 <b>UDP 67↔67</b>）</li>
+<li>Server：<code>excluded-address</code>（global）→ <code>ip dhcp pool</code> → <code>network</code>、<code>default-router</code>、<code>dns-server</code>；static binding 用 <code>host</code> + <code>client-identifier 01&lt;MAC&gt;</code></li>
+<li>Relay：<code>ip helper-address</code> 喺向住 clients 的 interface / SVI / ROAS subinterface；改 Src→relay IP、Dst→helper unicast、填 <b><code>giaddr</code></b>；預設轉發 <b>8 個 UDP</b>（37 Time、49 TACACS、53 DNS、67/68 DHCP、69 TFTP、137/138 NetBIOS，用 <code>ip forward-protocol udp</code> 控制）</li>
+<li>Client（IOS）：<code>ip address dhcp</code>（自動裝 <b>AD 254</b> default route）、<code>show dhcp lease</code>、<code>release dhcp</code> / <code>renew dhcp</code></li>
+<li><code>show ip dhcp binding</code>、<code>show ip dhcp pool</code>、<code>show ip dhcp conflict</code>、<code>debug ip dhcp server events</code> / <code>packet</code></li>
+<li>169.254 = DHCP 失敗；Lease 1 日：<b>T1 50% unicast</b> 續租、<b>T2 87.5% broadcast</b> rebind</li>
+<li>排錯陷阱：<code>no service dhcp</code>（同時停 server + relay）、pool/<code>giaddr</code> 唔夾、<b>Snooping Option 82 + <code>giaddr=0.0.0.0</code></b>（<code>no ip dhcp snooping information option</code> 或 <code>ip dhcp relay information trust-all</code>）、防撞（Server 2 ping / Client GARP + Decline）</li>
 </ul></div>
 </main>
 </body>

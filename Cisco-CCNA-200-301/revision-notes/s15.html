@@ -97,20 +97,41 @@ R1#<b>copy running-config startup-config</b></code></pre>
 <p>Switch 差唔多，但通常要撳住機面的 <b>Mode</b> 掣入 switch loader。每個型號有少少唔同，要查 Cisco 文件。</p>
 
 <h2>5. 備份、還原、升級</h2>
-<pre class="plain"><code>R1#<b>copy flash tftp</b>                   ! back up the IOS image
+<pre class="plain"><code>R1#<b>dir flash:</b>                        ! list files and free space
+R1#<b>show boot</b>                         ! verify boot variable
+R1#<b>copy flash tftp</b>                   ! back up the IOS image
 R1#<b>copy running-config tftp</b>          ! back up the configuration
 R1#<b>copy startup-config usb0:</b>         ! usbflash0: on Catalyst 9000
 
 R1#<b>copy tftp flash</b>                   ! new IOS image into Flash
-R1(config)#<b>boot system flash:&lt;new-image.bin&gt;</b></code></pre>
-<p>語法係 <code>copy &lt;由邊度&gt; &lt;去邊度&gt;</code>。升級 IOS：由 software.cisco.com 下載 → copy 入 Flash → 刪走舊 image，或者用 <code>boot system</code> 指定新的 → save → <code>reload</code> → 用 <code>show version</code> 確認。</p>
+R1(config)#<b>boot system flash:&lt;new-image.bin&gt;</b>
+R1#<b>delete flash:&lt;old-image.bin&gt;</b>      ! free space if needed</code></pre>
+<p>語法係 <code>copy &lt;由邊度&gt; &lt;去邊度&gt;</code>。傳統升級（<b>Bundle Mode</b>）：由 software.cisco.com 下載 <code>.bin</code> → copy 入 Flash → 用 <code>verify</code> 核對 hash → 用 <code>boot system flash:&lt;new-image.bin&gt;</code> 指定新的（或刪走舊 image）→ save → <code>reload</code> → 用 <code>show version</code> 同 <code>show boot</code> 確認。</p>
+<h3>IOS XE：Install Mode 對 Bundle Mode</h3>
+<p>現代 IOS XE（例如 Catalyst 9000）有兩種開機模式，Cisco 建議用 <b>Install Mode</b>：</p>
+<div class="box exam"><span class="label">⭐ 考試重點：Bundle Mode 對 Install Mode</span>
+<table>
+<tr><th></th><th>Bundle Mode（傳統）</th><th>Install Mode（現代建議）</th></tr>
+<tr><td>開機檔案</td><td>單一 <code>.bin</code> 壓縮大檔</td><td>解壓後的 <code>packages.conf</code> + 多個 <code>.pkg</code></td></tr>
+<tr><td>Boot 變數</td><td><code>boot system flash:&lt;image.bin&gt;</code></td><td><code>boot system flash:packages.conf</code></td></tr>
+<tr><td>優點</td><td>簡單、單一檔案</td><td>開機快、慳 RAM、支援更細緻升級</td></tr>
+</table>
+</div>
+<pre class="plain"><code>! IOS XE Install Mode (extracts .pkg, updates packages.conf)
+SW1#<b>install add file flash:cat9k_iosxe.17.09.SPA.bin activate commit</b>
+
+! Remove old inactive .pkg files after verifying the new version
+SW1#<b>install remove inactive</b></code></pre>
 <div class="box exam"><span class="label">⭐ 考試重點：Merge 定 replace</span>
 <table>
 <tr><th>Copy 去</th><th>結果</th></tr>
 <tr><td><b>running-config</b></td><td><b>Merge</b>：新的加入，相同的蓋過，舊有而新檔冇提及的<b>仍然保留</b></td></tr>
 <tr><td><b>startup-config</b></td><td><b>Replace</b>：成份取代，reload 之後生效</td></tr>
 </table>
-<p>所以想乾淨換一份設定：先 factory reset，將新設定 copy 入 <b>startup-config</b>，再 reload。</p>
+<p>所以想乾淨換一份設定：可以 copy 入 <b>startup-config</b> 再 reload；或者想<b>唔使 reload</b> 就即時成份取代（甚至設定自動 rollback 防鎖機），用 <b><code>configure replace</code></b>：</p>
+<pre class="plain"><code>R1#<b>configure replace flash:backup.cfg force</b>
+R1#<b>configure replace flash:new.cfg revert trigger timer 5</b></code></pre>
+<p>第二行會做原子替換（atomic replace）：5 分鐘內唔打 <code>configure confirm</code> 就會自動還原舊設定。</p>
 </div>
 
 <h2>6. SCP 同 SFTP：安全咁搬檔案</h2>
@@ -120,9 +141,10 @@ R1(config)#<b>boot system flash:&lt;new-image.bin&gt;</b></code></pre>
 <tr><th></th><th>TFTP</th><th>FTP</th><th>SCP</th><th>SFTP</th></tr>
 <tr><td>Port</td><td>UDP 69</td><td>TCP 21（control）、20（data）</td><td><b>TCP 22</b></td><td><b>TCP 22</b></td></tr>
 <tr><td>登入</td><td>冇</td><td>有，明文</td><td><b>有，加密</b></td><td><b>有，加密</b></td></tr>
-<tr><td>功能</td><td>讀、寫</td><td>列目錄、刪除、改名</td><td>只係 copy</td><td>列目錄、刪除、改名</td></tr>
+<tr><td>功能</td><td>讀、寫</td><td>讀、寫、列目錄、刪除、改名</td><td>只係 copy</td><td>讀、寫、列目錄、刪除、改名</td></tr>
 </table>
 </div>
+<p>角色要分清：IOS XE 可以開啟內置 <b>SCP server</b>（<code>ip scp server enable</code>），等管理員電腦由外面 push / pull 檔案；而當設備自己做 <b>client</b> 主動 <code>copy</code> 時，<b>SCP 同 SFTP</b> 兩種都支援。</p>
 <h3>Router 做 SCP server：由管理員電腦 copy 入去</h3>
 <pre class="plain"><code>! SSH must already work: hostname, domain name, RSA key
 R1(config)#<b>username admin2 privilege 15 secret Flackbox2</b>
@@ -133,15 +155,17 @@ R1(config)#<b>ip scp server enable</b>
 
 $ <b>scp -O new-image.bin admin2@10.0.0.1:flash:/new-image.bin</b></code></pre>
 <p>用戶一定要 <b>privilege 15</b>。新版 OpenSSH 的 <code>scp</code> 改咗用 SFTP，IOS XE 的 SCP server 未必識，所以加 <code>-O</code> 用返 SCP。</p>
-<h3>Router 做 client：自己去攞或者備份</h3>
+<h3>Router 做 SCP / SFTP client：自己去攞或者備份</h3>
 <pre class="plain"><code>R1#<b>copy running-config scp://backup@10.0.0.50/r1.cfg</b>
 R1#<b>copy scp://backup@10.0.0.50/new-image.bin flash:</b>
 
-R1(config)#<b>ip ssh source-interface g0/0</b>          ! needed for SFTP
+R1(config)#<b>ip ssh source-interface g0/0</b>     ! optional (for ACL/AAA)
+R1#<b>copy running-config sftp://backup@10.0.0.50/r1.cfg</b>
 R1#<b>copy sftp://backup@10.0.0.50/new-image.bin flash:</b>
 
+R1#<b>verify /sha512 flash:new-image.bin</b>
 R1#<b>verify /md5 flash:new-image.bin</b></code></pre>
-<p>升級前一定要 <code>verify</code>：計出來的 hash 同 software.cisco.com 上面的<b>一樣</b>，先好 <code>reload</code>。</p>
+<p>升級前一定要 <code>verify</code>：現代 Cisco image 多用 <b><code>verify /sha512</code></b>（舊 image 用 <code>verify /md5</code>），計出來的 hash 同 software.cisco.com 上面的<b>一樣</b>，先好 <code>reload</code>。</p>
 <table>
 <tr><th>徵狀</th><th>查</th></tr>
 <tr><td>Connection refused</td><td>SSH 未設好，或者 VTY 唔准 SSH</td></tr>
@@ -169,10 +193,11 @@ R1#<b>verify /md5 flash:new-image.bin</b></code></pre>
 <li><code>config-register</code>（config mode）、<code>confreg</code>（ROMMON）</li>
 <li>Recovery：2142 → copy start run → enable secret → 2102 → copy run start → <code>no shutdown</code></li>
 <li>Factory reset：<code>write erase</code> + <code>reload</code>；switch 加 <code>delete flash:vlan.dat</code></li>
-<li>去 running = merge；去 startup = replace</li>
-<li>TFTP UDP 69 冇登入；FTP TCP 21/20 有登入；安全用 SCP / SFTP</li>
-<li><code>show version</code>：IOS version、uptime、memory、config register</li>
-<li>SCP / SFTP = SSH TCP 22；<code>ip scp server enable</code> + <code>aaa authorization exec</code> + privilege 15；<code>verify /md5</code></li>
+<li>去 running = merge；去 startup = replace；唔 reload 直接替換/回滾用 <code>configure replace</code></li>
+<li>IOS XE：Bundle Mode（單一 <code>.bin</code>）vs Install Mode（<code>packages.conf</code> + <code>.pkg</code>，<code>install add file ... activate commit</code> + <code>install remove inactive</code>）</li>
+<li>Flash 檢查：<code>dir flash:</code>、<code>delete flash:</code>、<code>show boot</code>；<code>show version</code> 睇 IOS、uptime、memory、config register</li>
+<li>TFTP UDP 69 冇登入；FTP TCP 21/20 有登入；安全用 SCP / SFTP（SSH TCP 22）</li>
+<li>IOS XE 可做 SCP server（<code>ip scp server enable</code> + <code>aaa authorization exec</code> + priv 15）或 SCP / SFTP client；升級前 <code>verify /sha512</code>（或 <code>/md5</code>）</li>
 </ul></div>
 </main>
 </body>

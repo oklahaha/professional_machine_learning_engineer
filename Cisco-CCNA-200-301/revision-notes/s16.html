@@ -54,32 +54,52 @@ L   10.0.0.1/32 is directly connected, FastEthernet0/0</code></pre>
 <h2>3. 拆解 show ip route</h2>
 <pre class="plain"><code>R1#<b>show ip route</b>
 Codes: L - local, C - connected, S - static, R - RIP, B - BGP
-       D - EIGRP, O - OSPF, IA - OSPF inter area, ...
+       D - EIGRP, EX - EIGRP external, O - OSPF, IA - OSPF inter area
+       E1 - OSPF external type 1, E2 - OSPF external type 2, ...
 Gateway of last resort is 203.0.113.2 to network 0.0.0.0
 
-S*  0.0.0.0/0 [1/0] via 203.0.113.2
-C   10.0.0.0/24 is directly connected, FastEthernet0/0
-L   10.0.0.1/32 is directly connected, FastEthernet0/0
-S   10.1.0.0/24 [1/0] via 10.0.0.2
-R   10.1.1.0/24 [120/2] via 10.0.0.2, 00:00:16, FastEthernet0/0</code></pre>
+S*    0.0.0.0/0 [1/0] via 203.0.113.2
+      10.0.0.0/8 is variably subnetted, 4 subnets, 2 masks
+C        10.0.0.0/24 is directly connected, FastEthernet0/0
+L        10.0.0.1/32 is directly connected, FastEthernet0/0
+S        10.1.0.0/24 [1/0] via 10.0.0.2
+R        10.1.1.0/24 [120/2] via 10.0.0.2, 00:00:16, FastEthernet0/0
+      203.0.113.0/24 is variably subnetted, 2 subnets, 2 masks
+C        203.0.113.0/30 is directly connected, GigabitEthernet0/1
+L        203.0.113.1/32 is directly connected, GigabitEthernet0/1</code></pre>
 <div class="box exam"><span class="label">⭐ 考試重點：每一部分叫乜（topic 3.1）</span>
-<p>以最後一行為例：</p>
+<p>以 <code>R 10.1.1.0/24</code> 一行為例：</p>
 <table>
 <tr><th>部分</th><th>名稱</th><th>意思</th></tr>
-<tr><td><code>R</code></td><td>Routing protocol code</td><td>由 RIP 學到</td></tr>
+<tr><td><code>R</code></td><td>Routing protocol code</td><td>由 RIP 學到（其他常見：<code>O IA</code> OSPF inter-area、<code>O E1</code>/<code>O E2</code> OSPF external、<code>D EX</code> EIGRP external）</td></tr>
 <tr><td><code>10.1.1.0</code></td><td>Prefix</td><td>目的 network</td></tr>
 <tr><td><code>/24</code></td><td>Network mask</td><td>255.255.255.0</td></tr>
 <tr><td><code>120</code></td><td><b>Administrative distance</b></td><td>呢個來源有幾可信（越細越好）</td></tr>
 <tr><td><code>2</code></td><td><b>Metric</b></td><td>路徑成本（越細越好）</td></tr>
 <tr><td><code>via 10.0.0.2</code></td><td>Next hop</td><td>交俾邊部 router</td></tr>
-<tr><td><code>00:00:16</code></td><td>Age</td><td>幾耐之前收到更新</td></tr>
+<tr><td><code>00:00:16</code></td><td>Age</td><td>RIP 係幾耐之前收到定期更新；OSPF / EIGRP 係條 route 學到或最後改動後留喺 RIB 的時間</td></tr>
 <tr><td><code>FastEthernet0/0</code></td><td>Exit interface</td><td>由邊個 interface 送出</td></tr>
 </table>
-<p>方括號係 <b>[AD/metric]</b>。Static route 係 <code>[1/0]</code>。<code>S*</code> 的星號代表 candidate default route。</p>
+<p>方括號係 <b>[AD/metric]</b>。Static route 係 <code>[1/0]</code>。<code>S*</code> 的星號代表 candidate default route；如果冇設 default route，頂部會顯示 <code>Gateway of last resort is not set</code>。</p>
 </div>
+<div class="box warn"><span class="label">⚠️ 考試陷阱：is variably subnetted 唔係真正 route</span><p>上面 <code>10.0.0.0/8 is variably subnetted, 4 subnets, 2 masks</code> 係 <b>classful parent heading</b>，只用嚟幫下面縮排的 child routes 分組，<b>本身唔係一條可以轉發 packet 的 /8 route</b>。做 longest prefix match 考題時，千祈唔好將呢行當成 <code>10.0.0.0/8</code> 去配對，一定要睇縮排入面的實際 child routes。</p></div>
 
 <h2>4. Static routes</h2>
-<pre class="plain"><code>ip route &lt;destination network&gt; &lt;subnet mask&gt; &lt;next hop IP&gt;</code></pre>
+<pre class="plain"><code>! Next-hop IP only (causes recursive lookup)
+ip route &lt;destination network&gt; &lt;subnet mask&gt; &lt;next hop IP&gt;
+
+! Exit-interface only (recommended on P2P serial, NOT Ethernet)
+ip route &lt;destination network&gt; &lt;subnet mask&gt; &lt;exit interface&gt;
+
+! Fully-specified (both exit interface and next-hop IP)
+ip route &lt;destination network&gt; &lt;subnet mask&gt; &lt;exit int&gt; &lt;next hop&gt;</code></pre>
+<h3>Next-hop、Exit-interface 同 Fully-specified</h3>
+<ul>
+<li><b>Next-hop only</b>（例如 <code>ip route 10.1.0.0 255.255.255.0 10.0.0.2</code>）：router 查到呢條 route 後，仲要<b>再查多一次</b> routing table 先知點去 <code>10.0.0.2</code>（由邊個 interface 送出），呢個步驟叫 <b>recursive route lookup</b></li>
+<li><b>Exit-interface only</b>（例如 <code>ip route 10.1.0.0 255.255.255.0 GigabitEthernet0/0</code>）：跳過 recursive lookup；喺 <code>show ip route</code> 會顯示 <code>S 10.1.0.0/24 is directly connected, GigabitEthernet0/0</code>，但唔好俾字面呃到——佢的 <b>AD 仍然係 1，唔係 0</b></li>
+<li><b>Fully-specified</b>（例如 <code>ip route 10.1.0.0 255.255.255.0 GigabitEthernet0/0 10.0.0.2</code>）：同時寫明出口 interface 同 next-hop IP，既免卻 recursive lookup，喺 Ethernet 上又知道下一跳的 L3 位址，係 multi-access link 最佳寫法之一</li>
+</ul>
+<div class="box warn"><span class="label">⚠️ Ethernet 用 Exit-interface 的兩大陷阱</span><p>只寫 exit-interface 適合 point-to-point serial link；放喺 <b>Ethernet</b> 等 multi-access 介面會有兩個問題：(1) Router 以為整個目的 subnet 就喺本地，會對<b>每一個</b>目的 IP 都發 ARP，要靠對面 router 開咗 <b>Proxy ARP</b> 先通，兼會塞爆 ARP cache；(2) 只要本機連去 switch 的 port 仍然 <code>up/up</code>，就算對面 next-hop router 死咗，條 static route 都<b>唔會由 table 消失</b>，直接令 floating static failover 失效。</p></div>
 <h3>例題：四部 router 連成一條線</h3>
 <pre class="plain"><code>10.0.1.0/24                                           10.1.2.0/24
 10.0.2.0/24
@@ -157,7 +177,7 @@ R1(config)#<b>ip route 10.1.0.0 255.255.0.0 10.0.3.2</b></code></pre>
 <table>
 <tr><th>徵狀</th><th>原因</th><th>點查</th></tr>
 <tr><td>Route <b>冇出現</b>喺 table</td><td>Next hop 去唔到，或者 exit interface down</td><td><code>show ip interface brief</code></td></tr>
-<tr><td>同上，但 interface 係 up</td><td>有同一個 prefix、<b>AD 更低</b>的 route 喺度（floating static 平時就係咁）</td><td><code>show ip route 10.1.2.0</code></td></tr>
+<tr><td>同上，但 interface 係 up</td><td>Next hop IP 打錯／recursive lookup 搵唔到去 next hop 的路；或者有同一個 prefix、<b>AD 更低</b>的 route 喺度（floating static 平時就係咁）</td><td><code>show ip route 10.1.2.0</code>、<code>show ip route &lt;next-hop&gt;</code></td></tr>
 <tr><td>Route 喺度，但 ping 冇回覆</td><td>最常見係對面<b>冇 return route</b>；亦可能係 ACL、firewall，或者對方熄咗</td><td>去對面睇 <code>show ip route</code></td></tr>
 <tr><td>有啲 host 通，有啲唔通</td><td>Mask 打錯，或者有條<b>更長的 prefix</b> 帶咗去第二度</td><td>Longest prefix match</td></tr>
 <tr><td>Traceroute 不停重複兩部 router</td><td><b>Routing loop</b>：兩邊的 next hop 互指</td><td>兩邊的 <code>show ip route</code></td></tr>
@@ -171,7 +191,8 @@ ip route 10.1.2.0 255.255.255.0 10.0.3.2 115
 
 R1#<b>show ip route static</b>
 S        10.1.2.0/24 [115/0] via 10.0.3.2</code></pre>
-<p>Table 入面係 AD <b>115</b> 嗰條後備，即係 AD 1 的主 route <b>裝唔到</b>：10.0.9.2 去唔到。查連去 10.0.9.0 嗰個 interface，或者係咪打錯咗 next hop。IPv6 static route 一樣咁查，見 <a href="s30.html">Section 30</a>。</p>
+<p>Table 入面係 AD <b>115</b> 嗰條後備，即係 AD 1 的主 route <b>裝唔到</b>：10.0.9.2 去唔到。查連去 10.0.9.0 嗰個 interface，或者係咪打錯咗 next hop。</p>
+<div class="box note"><span class="label">📝 IPv6 Static Route 排錯重點</span><p>IPv6 static route（<code>ipv6 route</code>）排錯邏輯相同，要特別留意三點：(1) Default route 係 <code>::/0</code>，host route 係 <code>/128</code>；(2) 用 <b>link-local address</b>（<code>FE80::…</code>）做 next-hop 時，<b>必須同時指定 exit interface</b>（例如 <code>ipv6 route ::/0 g0/1 FE80::2</code>），否則無法轉發；(3) 檢查有冇開 <code>ipv6 unicast-routing</code>。詳情見 <a href="s30.html">Section 30</a>。</p></div>
 
 <h2>自我測驗 Self-test</h2>
 <details class="q"><summary>Q1. 你設定 <code>ip address 172.16.5.1 255.255.255.0</code> 同 <code>no shutdown</code>，link 係 up。Routing table 會多咗邊兩條？</summary><p>C 172.16.5.0/24 同 L 172.16.5.1/32。</p></details>
@@ -186,10 +207,10 @@ S        10.1.2.0/24 [115/0] via 10.0.3.2</code></pre>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
-<li>C = 成個 subnet；L = 自己 IP /32；S = static；R RIP；D EIGRP；O OSPF；B BGP</li>
-<li>[AD/metric]；static 係 [1/0]</li>
-<li><code>ip route network mask next-hop</code></li>
-<li>Host route = /32；default = 0.0.0.0/0；gateway of last resort</li>
+<li>C = 成個 subnet；L = 自己 IP /32；S = static；R RIP；D/D EX EIGRP；O/O IA/O E1/O E2 OSPF；B BGP</li>
+<li>[AD/metric]；static 係 [1/0]；<code>is variably subnetted</code> 只係 parent 標題，<b>唔係</b>真實 /8 route</li>
+<li>三種 static 寫法：next-hop（會 recursive lookup）、exit-interface（仍係 AD 1；Ethernet 依賴 Proxy ARP 兼影響 failover）、fully-specified（exit-int + next-hop）</li>
+<li>Host route = /32（IPv6 <code>/128</code>）；default = 0.0.0.0/0（IPv6 <code>::/0</code>）；IPv6 link-local next-hop 必配 exit interface</li>
 <li>Longest prefix match 先過一切</li>
 <li>2 個 /24 = /23、4 個 = /22、8 個 = /21、16 個 = /20（起點要對齊）</li>
 <li>Prefix 同 AD 都一樣的兩條 static → load balance；AD 唔同 → 高嗰條做後備</li>

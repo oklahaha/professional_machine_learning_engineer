@@ -36,7 +36,7 @@
 <table>
 <tr><th>部分</th><th>意思</th></tr>
 <tr><td>seq no</td><td>序號，可選（<code>service sequence-numbers</code>）</td></tr>
-<tr><td>Time stamp</td><td>發生時間，所以要設 NTP</td></tr>
+<tr><td>Time stamp</td><td>發生時間（用 <code>service timestamps log datetime msec localtime show-timezone</code> 開啟）。前綴符號：<b><code>*</code></b> = 時鐘未同步；<b><code>.</code></b> = 曾經同步但失去 NTP；<b>冇符號</b> = 已同 NTP 同步</td></tr>
 <tr><td><b>Facility</b></td><td>邊個模組報告，例如 LINK、OSPF、SYS</td></tr>
 <tr><td><b>Severity</b></td><td>0–7</td></tr>
 <tr><td><b>Mnemonic</b></td><td>事件的短代號</td></tr>
@@ -48,31 +48,46 @@
 <tr><td><b>0</b></td><td>Emergency</td><td>系統用唔到</td></tr>
 <tr><td><b>1</b></td><td>Alert</td><td>要即刻處理</td></tr>
 <tr><td><b>2</b></td><td>Critical</td><td>嚴重，例如硬件錯誤</td></tr>
-<tr><td><b>3</b></td><td>Error</td><td>錯誤</td></tr>
+<tr><td><b>3</b></td><td>Error</td><td>錯誤（例：<code>%LINK-3-UPDOWN</code> 實體 link 狀態改變）</td></tr>
 <tr><td><b>4</b></td><td>Warning</td><td>警告</td></tr>
-<tr><td><b>5</b></td><td>Notice</td><td>正常但值得留意（interface up / down）</td></tr>
+<tr><td><b>5</b></td><td>Notice</td><td>正常但值得留意（例：<code>%LINEPROTO-5-UPDOWN</code>、<code>%LINK-5-CHANGED</code>、<code>%OSPF-5-ADJCHG</code>）</td></tr>
 <tr><td><b>6</b></td><td>Informational</td><td>一般資訊</td></tr>
 <tr><td><b>7</b></td><td>Debug</td><td>Debug 指令的 output</td></tr>
 </table>
 <p>口訣：<b>E</b>very <b>A</b>wesome <b>C</b>isco <b>E</b>ngineer <b>W</b>ill <b>N</b>eed <b>I</b>ce cream <b>D</b>aily。</p>
 </div>
+<h3>常見 Syslog Facilities 同 Priority（Topic 5.6）</h3>
+<div class="box exam"><span class="label">⭐ 考試重點：常見 Cisco Facilities</span>
+<table>
+<tr><th>Facility</th><th>邊個模組</th><th>Facility</th><th>邊個模組</th></tr>
+<tr><td><code>LINK</code></td><td>實體介面狀態（up / down / admin down）</td><td><code>LINEPROTO</code></td><td>Layer 2 line protocol 狀態</td></tr>
+<tr><td><code>SYS</code></td><td>系統事件（reload、設定改動）</td><td><code>OSPF</code> / <code>IP</code></td><td>OSPF 鄰居 / IP 協定事件</td></tr>
+<tr><td><code>SPANTREE</code></td><td>Spanning Tree（STP）事件</td><td><code>SEC_LOGIN</code></td><td>登入成功或失敗審計</td></tr>
+<tr><td><code>CDP</code></td><td>CDP 鄰居 / duplex mismatch</td><td><code>SW_MATM</code></td><td>MAC address flapping</td></tr>
+<tr><td><code>PORT_SECURITY</code></td><td>Port security 違規</td><td><code>PM</code></td><td>Port Manager（例如 err-disable）</td></tr>
+</table>
+<p>送去 external syslog server 時，Cisco 預設 RFC facility 係 <b><code>local7</code></b>（可用 <code>logging facility local0</code> 至 <code>local7</code> 改，方便 server 分類）。Syslog 封包開頭的 Priority 值計算公式：<b><code>&lt;PRI&gt; = Facility × 8 + Severity</code></b>（例：<code>local7</code> 編號 23、Error 3 → <code>23 × 8 + 3 = 187</code>）。</p>
+</div>
 
 <h2>2. 記錄去邊度</h2>
 <table>
 <tr><th>位置</th><th>Default</th><th>設定</th></tr>
-<tr><td><b>Console</b></td><td><b>開</b>，全部 level</td><td><code>logging console &lt;level&gt;</code> / <code>no logging console</code></td></tr>
-<tr><td><b>VTY</b>（Telnet、SSH）</td><td><b>睇唔到</b></td><td><code>logging monitor &lt;level&gt;</code>，再喺 session 打 <code>terminal monitor</code>。想睇 debug，level 要係 7</td></tr>
-<tr><td><b>Buffer</b>（RAM）</td><td>開</td><td><code>logging buffered &lt;level&gt;</code>，用 <code>show logging</code> 睇</td></tr>
-<tr><td><b>External server</b></td><td>關</td><td><code>logging 10.0.0.100</code> + <code>logging trap &lt;level&gt;</code></td></tr>
+<tr><td><b>Console</b></td><td><b>開</b>，level <b>7</b>（debugging）</td><td><code>logging console &lt;level&gt;</code> / <code>no logging console</code></td></tr>
+<tr><td><b>VTY</b>（Telnet、SSH）</td><td><b>睇唔到</b>（monitor level default <b>7</b>）</td><td><code>logging monitor &lt;level&gt;</code>，再喺 session 打 <code>terminal monitor</code>。想睇 debug，level 要係 7</td></tr>
+<tr><td><b>Buffer</b>（RAM）</td><td>開，level <b>7</b>（debugging）</td><td><code>logging buffered &lt;level&gt;</code>，用 <code>show logging</code> 睇</td></tr>
+<tr><td><b>External server</b></td><td>關；<code>logging trap</code> default <b>6</b>（informational）</td><td><code>logging host 10.0.0.100</code>（舊語法 <code>logging 10.0.0.100</code>）+ <code>logging trap &lt;level&gt;</code> + <code>logging source-interface</code></td></tr>
 </table>
-<pre class="plain"><code>R1(config)#<b>no logging console</b>
+<pre class="plain"><code>R1(config)#<b>service timestamps log datetime msec localtime show-timezone</b>
+R1(config)#<b>no logging console</b>
 R1(config)#<b>logging monitor 6</b>
 R1(config)#<b>logging buffered debugging</b>
-R1(config)#<b>logging 10.0.0.100</b>
-R1(config)#<b>logging trap debugging</b>
+R1(config)#<b>logging host 10.0.0.100</b>      ! legacy: logging 10.0.0.100
+R1(config)#<b>logging source-interface Loopback0</b>
+R1(config)#<b>logging facility local7</b>
+R1(config)#<b>logging trap informational</b>         ! default level 6 (0-6)
 
 R1#<b>show logging</b></code></pre>
-<div class="box exam"><span class="label">⭐ 考試重點</span><p>設定某個 level，會記錄<b>嗰級同更嚴重</b>（數字更細）的。Level 3 → 0、1、2、3；level 7 → 全部。可以用數字或名稱。</p></div>
+<div class="box exam"><span class="label">⭐ 考試重點</span><p>設定某個 level，會記錄<b>嗰級同更嚴重</b>（數字更細）的。Level 3 → 0、1、2、3；level 7 → 全部。可以用數字或名稱。留意 <code>logging trap</code> default 係 <b>6（informational）</b>，唔同 console / buffered / monitor 的 default 7！傳統 syslog 用明文 <b>UDP 514</b>，需要加密時可用 <b>TLS over TCP 6514</b>。</p></div>
 <ul>
 <li>Buffer 喺 RAM，<b>reload 就冇</b>，所以要送去 external server 長期保存</li>
 <li><b>SIEM</b>（Security Information and Event Management）唔單止收 log，仲會分析、將唔同設備的事件<b>關聯</b>埋一齊</li>
@@ -87,19 +102,22 @@ R1#<b>show logging</b></code></pre>
 
 <h2>3. SNMP</h2>
 <p><b>Simple Network Management Protocol</b> 係監察 network 的 open standard。</p>
-<pre class="plain"><code>              Get / Set   UDP 161
-[ Manager / NMS ] ----------------------&gt; [ Agent on router ]
-                  &lt;----------------------
-              Trap        UDP 162           MIB: what can be read</code></pre>
+<pre class="plain"><code>           Get / GetNext / GetBulk / Set  UDP 161
+[ Manager ] ------------------------------------&gt; [ Agent (router) ]
+            &lt;------------------------------------
+           Trap / Inform (ACK)            UDP 162   MIB + OIDs</code></pre>
 <table>
 <tr><th>名詞</th><th>意思</th></tr>
 <tr><td><b>Manager</b>（NMS）</td><td>收集同整理資料的 server</td></tr>
 <tr><td><b>Agent</b></td><td>行喺 router、switch 上面的 SNMP 軟件</td></tr>
-<tr><td><b>MIB</b></td><td>Management Information Base，所有可以查的變數；兩邊要有同一份先識講</td></tr>
-<tr><td><b>Get</b></td><td>Manager <b>拉</b>資料，例如流量</td></tr>
-<tr><td><b>Set</b></td><td>Manager <b>改</b>設備設定</td></tr>
-<tr><td><b>Trap</b></td><td>Agent <b>主動</b>通知，例如 HSRP 轉換；冇確認</td></tr>
-<tr><td><b>Inform</b></td><td>同 trap 一樣，但 manager 要回覆確認</td></tr>
+<tr><td><b>MIB</b></td><td>Management Information Base，樹狀結構列出所有可以查的變數；兩邊要有同一份先識講</td></tr>
+<tr><td><b>OID</b>（Object Identifier）</td><td>MIB 樹入面每個變數獨一無二的階層數字路徑，例如 <code>1.3.6.1.2.1.1.3.0</code>（<code>sysUpTime</code>；<code>1.3.6.1.2.1</code> 係標準 MIB-2）</td></tr>
+<tr><td><b>Get</b></td><td>Manager <b>拉</b>單一指定 OID 的數值</td></tr>
+<tr><td><b>GetNext</b></td><td>Manager 順序讀<b>下一個 OID</b>，用嚟逐項掃描成張表（MIB walk）</td></tr>
+<tr><td><b>GetBulk</b></td><td><b>v2c 新增</b>：一次請求攞大量連續 OID，慳來回封包，適合讀大型 interface / routing table</td></tr>
+<tr><td><b>Set</b></td><td>Manager <b>改</b>設備設定（要 <code>rw</code>）</td></tr>
+<tr><td><b>Trap</b></td><td>Agent <b>主動</b>經 <b>UDP 162</b> 通知，例如 HSRP 轉換；<b>冇確認</b></td></tr>
+<tr><td><b>Inform</b></td><td><b>v2c 新增</b>：同 trap 一樣用 <b>UDP 162</b> 主動通知，但 manager 必須回覆 <b>ACK 確認</b>，冇收到會重傳</td></tr>
 </table>
 <div class="box exam"><span class="label">⭐ 考試重點：三個版本</span>
 <table>
@@ -110,11 +128,11 @@ R1#<b>show logging</b></code></pre>
 </table>
 </div>
 <h3>SNMPv2c 設定</h3>
-<pre class="plain"><code>R1(config)#<b>snmp-server community Flackbox1 ro</b>
-R1(config)#<b>snmp-server community Flackbox2 rw</b>
+<pre class="plain"><code>R1(config)#<b>snmp-server community Flackbox1 ro 10</b>  ! limit to ACL 10
+R1(config)#<b>snmp-server community Flackbox2 rw 10</b>
 R1(config)#<b>snmp-server host 10.0.0.100 version 2c Flackbox1</b>
 R1(config)#<b>snmp-server enable traps config</b></code></pre>
-<p>Slide 冇寫 <code>version 2c</code>。唔寫的話，IOS default 送 <b>SNMPv1</b> trap，只收 v2c 的 NMS 就會睇唔到。</p>
+<p>Slide 冇寫 <code>version 2c</code>。唔寫的話，IOS default 送 <b>SNMPv1</b> trap，只收 v2c 的 NMS 就會睇唔到。喺 <code>ro</code> / <code>rw</code> 後面加 <b>ACL</b>（如 <code>10</code>），可以限制只准 NMS 的 IP 查詢。</p>
 <p><b>ro</b> = 只可以讀；<b>rw</b> = 可以改。好多設備 default 係 <code>public</code>（ro）同 <code>private</code>（rw），攻擊者第一個就試呢兩個，一定要改。</p>
 <h3>SNMPv3 設定</h3>
 <div class="box exam"><span class="label">⭐ 考試重點：Security levels</span>
@@ -126,7 +144,10 @@ R1(config)#<b>snmp-server enable traps config</b></code></pre>
 </table>
 </div>
 <pre class="plain"><code>R1(config)#<b>snmp-server group Flackbox-group v3 priv</b>
-R1(config)#<b>snmp-server user Flackbox-user Flackbox-group v3 auth sha AUTHPASSWORD priv aes 128 PRIVPASSWORD</b></code></pre>
+R1(config)#<b>snmp-server user Flackbox-user Flackbox-group v3 auth sha AUTHPASSWORD priv aes 128 PRIVPASSWORD</b>
+R1(config)#<b>snmp-server host 10.0.0.100 version 3 priv Flackbox-user</b>
+! For reliable Inform instead of Trap:
+! snmp-server host 10.0.0.100 informs version 3 priv Flackbox-user</code></pre>
 <ul>
 <li>設定喺 <b>group</b>，user 屬於 group。NMS 要有一樣的 user</li>
 <li>揀 <b>SHA</b>（好過 MD5）同 <b>AES</b>（好過 DES / 3DES）</li>
@@ -152,21 +173,19 @@ R1(config)#<b>snmp-server user Flackbox-user Flackbox-group v3 auth sha AUTHPASS
 <details class="q"><summary>Q3. 你 SSH 入 router 開咗 debug，但乜都見唔到。點解？</summary><p>VTY default 唔顯示，要打 <code>terminal monitor</code>。如果仲係冇，睇 <code>show logging</code> 的 monitor level：debug 係 severity 7，好似上面咁設咗 <code>logging monitor 6</code> 就會隔走，要改做 <code>logging monitor debugging</code>。</p></details>
 <details class="q"><summary>Q4. 公司政策要求 SNMP 有認證兼加密。用邊個 version 同 level？</summary><p>SNMPv3 authPriv（keyword <code>priv</code>）。</p></details>
 <details class="q"><summary>Q5. Trap 同 get 的分別？</summary><p>Get 係 manager 主動問；trap 係 agent 有事時主動通知。</p></details>
-<details class="q"><summary>Q6. Router reload 之後 <code>show logging</code> 舊記錄全部冇晒。點樣避免？</summary><p>Buffer 喺 RAM。設定 <code>logging &lt;server IP&gt;</code> 送去 external syslog server。</p></details>
+<details class="q"><summary>Q6. Router reload 之後 <code>show logging</code> 舊記錄全部冇晒。點樣避免？</summary><p>Buffer 喺 RAM。設定 <code>logging host &lt;server IP&gt;</code>（舊語法 <code>logging &lt;IP&gt;</code>）送去 external syslog server。</p></details>
 <details class="q"><summary>Q7. SNMPv3 group 冇指定任何 view。NMS 可以讀、寫啲乜？</summary><p>可以讀全部 MIB，唔可以寫任何嘢。</p></details>
 <details class="q"><summary>Q8. Severity 0 同 7 叫乜？邊個最嚴重？</summary><p>0 Emergency，最嚴重；7 Debug。</p></details>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
-<li>0 Emerg、1 Alert、2 Crit、3 Err、4 Warn、5 Notice、6 Info、7 Debug</li>
-<li>設 n → 記錄 0 至 n</li>
-<li><code>%FACILITY-SEV-MNEMONIC: text</code></li>
-<li>Console 開、VTY 要 <code>terminal monitor</code>、buffer <code>show logging</code>、server <code>logging IP</code> + <code>logging trap</code></li>
-<li><code>logging synchronous</code> 唔俾 log 打斷</li>
-<li>Syslog UDP 514；SNMP 161；trap 162</li>
-<li>SNMP v1 / v2c community 明文；v3 user + auth + priv</li>
-<li>ro 讀、rw 寫；唔好用 public / private</li>
-<li>MIB = 變數庫；NMS = manager；SIEM = 安全分析</li>
+<li>0 Emerg、1 Alert、2 Crit、3 Err（<code>%LINK-3-UPDOWN</code>）、4 Warn、5 Notice（<code>%LINEPROTO-5-UPDOWN</code> / <code>%LINK-5-CHANGED</code>）、6 Info、7 Debug；設 n → 記錄 0 至 n</li>
+<li><code>%FACILITY-SEV-MNEMONIC: text</code>；常見 facility：<code>LINK</code>、<code>LINEPROTO</code>、<code>SPANTREE</code>、<code>SEC_LOGIN</code>、<code>CDP</code>、<code>SW_MATM</code>、<code>PORT_SECURITY</code>、<code>PM</code>；<code>logging facility local7</code>；<code>&lt;PRI&gt; = Fac×8 + Sev</code></li>
+<li><code>service timestamps log datetime msec localtime show-timezone</code>；前綴 <code>*</code> 未同步、<code>.</code> 失同步、冇符號 = NTP 同步</li>
+<li>Console / buffered / monitor default level <b>7</b>；external server（<code>logging host &lt;IP&gt;</code> + <code>logging source-interface</code>）<code>logging trap</code> default level <b>6</b>；VTY 要 <code>terminal monitor</code>；<code>logging synchronous</code> 唔打斷打字</li>
+<li>Syslog UDP 514（TLS 用 TCP 6514）；SNMP Get/GetNext/GetBulk/Set UDP 161；Trap / Inform（v2c+ 有 ACK）UDP 162</li>
+<li>SNMP v1 / v2c community 明文（加 <code>ro &lt;ACL&gt;</code> 限來源，唔好用 public / private）；v3 user + auth + priv（<code>snmp-server host ... version 3 priv</code>）</li>
+<li>MIB = 變數庫、OID = 階層數字路徑（如 <code>1.3.6.1.2.1...</code>）；NMS = manager；SIEM = 安全分析</li>
 </ul></div>
 </main>
 </body>

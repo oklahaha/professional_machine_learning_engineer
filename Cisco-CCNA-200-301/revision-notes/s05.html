@@ -10,19 +10,20 @@
 <div class="overview">
   <h3>🎯 本節重點 (Learning outcomes)</h3>
   <ul>
-    <li>解釋 Layer 4 點樣用 port number 分開同一條線上的多個 sessions</li>
+    <li>解釋 Layer 4 點樣用 port number 分開同一條線上的多個 sessions，並記住 IANA 三段 port 範圍</li>
     <li>比較 TCP 同 UDP：connection、sequencing、reliability、flow control、overhead</li>
-    <li>寫得出 TCP three-way handshake 的三個 messages</li>
-    <li>認得 TCP header 同 UDP header 的主要 fields</li>
+    <li>寫得出 TCP three-way handshake、four-way termination（half-close），同 6 個 control flags</li>
+    <li>計到 expectational ACK（<code>ACK = Seq + payload</code>），並明白 sliding window、MSS（1460B）同重傳機制</li>
+    <li>認得 TCP header（20–60 bytes）同 UDP header（8 bytes）的主要 fields</li>
     <li>背熟常用 application 的 port number，同埋用 TCP 定 UDP</li>
   </ul>
   <h3>⭐ 考試必溫 Top-5</h3>
   <ol>
     <li>TCP 四個特性：<b>connection oriented、sequencing、reliable (acknowledgment)、flow control</b>；UDP 四樣都冇</li>
-    <li>Three-way handshake：<b>SYN → SYN-ACK → ACK</b></li>
-    <li>Header size：TCP 最少 <b>20 bytes</b>，UDP <b>8 bytes</b></li>
-    <li>即時的 voice 同 video 用 UDP，因為等重傳冇意思</li>
-    <li>Port：FTP 21、SSH 22、Telnet 23、SMTP 25、DNS 53（TCP + UDP）、TFTP 69、HTTP 80、SNMP 161、HTTPS 443</li>
+    <li>建立：<b>SYN → SYN-ACK → ACK</b>；結束：<b>FIN → ACK → FIN → ACK</b>；異常中斷：<b>RST</b></li>
+    <li>Header size：TCP <b>20–60 bytes</b>（冇 options 係 20B），UDP <b>8 bytes</b>；標準 <b>MSS = 1460 bytes</b></li>
+    <li>IANA ports：Well-Known <b>0–1023</b>、Registered <b>1024–49151</b>、Dynamic/Ephemeral <b>49152–65535</b></li>
+    <li>常考 Port：FTP 20/21、SSH/SFTP 22、Telnet 23、SMTP 25、TACACS+ 49、DNS 53（TCP+UDP）、TFTP 69、HTTP 80、POP3 110、IMAP 143、SNMP 161、BGP 179、HTTPS 443、RADIUS 1812/1813、RDP 3389</li>
   </ol>
 </div>
 
@@ -37,12 +38,19 @@
 <p><b>Destination port</b> 話俾對方知，資料要交俾邊個 upper-layer protocol（例如 HTTP 用 80、SMTP 用 25）。<b>Source port</b> 由 sender 隨機揀一個未用緊的（ephemeral port），對方回覆時就用佢做 destination。</p>
 <pre class="plain"><code>PC 10.10.10.10                          Server 203.0.113.5
    |                                             |
-   |  SRC 1500  DST 80   -----------------------&gt; |  request
-   | &lt;-----------------------  SRC 80  DST 1500   |  reply
+   |  SRC 50001  DST 80  ----------------------&gt; |  request
+   | &lt;----------------------  SRC 80  DST 50001  |  reply
    |                                             |</code></pre>
 <div class="box exam"><span class="label">⭐ 考試重點：回程的 port 會對調</span>
-<p>去程係 SRC 1500、DST 80；回程就係 SRC 80、DST 1500。<mark class="k">Source 同 destination port 的組合用嚟追蹤 session</mark>。喺 ACL 同 firewall 題，成日就係考呢個方向問題。</p>
+<p>去程係 SRC 50001、DST 80；回程就係 SRC 80、DST 50001。<mark class="k">Source 同 destination port 的組合用嚟追蹤 session</mark>。喺 ACL 同 firewall 題，成日就係考呢個方向問題。</p>
 </div>
+<h3>IANA Port 範圍（16-bit：0–65535）</h3>
+<table>
+<tr><th>範圍</th><th>名稱</th><th>用途</th></tr>
+<tr><td><b>0 – 1023</b></td><td>Well-Known Ports</td><td>系統同標準服務（HTTP 80、SSH 22、DNS 53 等），由 IANA 分配</td></tr>
+<tr><td><b>1024 – 49151</b></td><td>Registered Ports</td><td>廠商或特定軟件向 IANA 註冊的服務（例如 RADIUS 1812、RDP 3389）</td></tr>
+<tr><td><b>49152 – 65535</b></td><td>Dynamic / Private / Ephemeral</td><td>Client 系統臨時隨機揀做 source port，session 完即釋放</td></tr>
+</table>
 <h3>例題：同一部 PC 開三個連線</h3>
 <table>
 <tr><th>Session</th><th>Source</th><th>Destination</th><th>用途</th></tr>
@@ -69,7 +77,16 @@
   |  -------------- ACK --------------&gt;  |   "Yes."
   |  ============== data ==============  |</code></pre>
 <div class="box tip"><span class="label">💡 點解要三步</span><p>每一邊都要證實兩件事：我送出去的對方收到，對方送的我又收到。SYN 同 SYN-ACK 證實咗去程，SYN-ACK 同 ACK 證實咗回程。兩步的話，receiver 唔知自己的 SYN 有冇到。</p></div>
-<h3>3.2 TCP header</h3>
+<h3>3.2 Four-way termination（優雅斷線）同 Half-close</h3>
+<p>TCP 係 full-duplex，兩個方向要各自關閉，所以正常斷線需要四步（<b>FIN → ACK → FIN → ACK</b>）：</p>
+<pre class="plain"><code>Client                                 Server
+  |  -------------- FIN --------------&gt;  |   "I am done sending"
+  |  &lt;------------- ACK ---------------  |   Half-close: Server
+  |  &lt;============= data ==============  |   can still send data
+  |  &lt;------------- FIN ---------------  |   "I am done too"
+  |  -------------- ACK --------------&gt;  |   Connection closed</code></pre>
+<p>Client 送出 <code>FIN</code> 並收到 Server 的 <code>ACK</code> 後，進入 <b>half-close</b> 狀態：Client 唔再送 data，但 Server 仍然可以將剩低的 data 送完，先至發自己的 <code>FIN</code>。（如果 Server 當時冇資料要送，亦可將 <code>ACK</code> 同 <code>FIN</code> 合併成一個 <code>FIN-ACK</code>。）</p>
+<h3>3.3 TCP header（20–60 bytes）同 6 個 Control Flags</h3>
 <pre class="plain"><code>Bit 0                         15 16                         31
 +------------------------------+------------------------------+
 |       Source Port (16)       |     Destination Port (16)    |
@@ -82,9 +99,25 @@
 +--------+----------+----------+------------------------------+
 |         Checksum (16)        |          Urgent (16)         |
 +------------------------------+------------------------------+
-|                 Options (0 or 32, if any)                   |
+|           Options (0-40 bytes, padded to 32-bit)            |
 +-------------------------------------------------------------+</code></pre>
-<p>冇 options 時係 <b>20 bytes</b>（5 行 × 4 bytes）。頭一行係 source port，跟住係 destination port。</p>
+<p>TCP header 總長度係 <b>20–60 bytes</b>：冇 options 時係 <b>20 bytes</b>（5 行 × 4 bytes）；<code>HLen</code>（Data Offset，4 bits）以 4-byte word 計，值由 5（20B）到 15（60B），所以 Options 最多可加 <b>40 bytes</b>（pad 到 32-bit 邊界）。</p>
+<table>
+<tr><th>Flag（Code bit）</th><th>意思與排錯重點</th></tr>
+<tr><td><b>SYN</b></td><td>Synchronize：建立連線，同步初始 Sequence Number</td></tr>
+<tr><td><b>ACK</b></td><td>Acknowledgment：確認 Acknowledgment Number 有效（第一個 SYN 外幾乎每個 segment 都有）</td></tr>
+<tr><td><b>FIN</b></td><td>Finish：優雅結束單向資料傳送（graceful termination）</td></tr>
+<tr><td><b>RST</b></td><td><b>Reset：強制即時中斷連線</b>。排錯見到 <code>RST</code>，常見原因係目標 port 冇 service 監聽（Connection refused）、firewall 主動斷線，或對面異常重啟唔認得個 session</td></tr>
+<tr><td><b>PSH</b></td><td>Push：叫 receiver 即刻將 buffer 的資料交俾 application，唔使等儲滿（常見於 SSH/Telnet 互動輸入）</td></tr>
+<tr><td><b>URG</b></td><td>Urgent：標示 Urgent Pointer 有效，入面有緊急資料需要優先處理</td></tr>
+</table>
+<h3>3.4 Sliding Window、Expectational ACK、MSS 同重傳</h3>
+<ul>
+  <li><b>Expectational ACK（前瞻式確認）</b>：Receiver 回覆的 ACK number 代表<b>下一個期望收到的 byte 編號</b>：<code>ACK = Seq + payload length</code>。例：收到 <code>Seq = 1001</code>、載荷 1460 bytes，就回 <code>ACK = 2461</code>。留意：<code>SYN</code> 同 <code>FIN</code> 雖然冇 payload，但各佔 <b>1 個 sequence number</b>（例如 <code>SYN Seq=100</code> 會收到 <code>ACK=101</code>）。</li>
+  <li><b>Sliding Window（滑動視窗）</b>：Sender 唔使送一個就等一個 ACK，可以連續送出 Window size 容許的 bytes；每收到新 ACK，視窗向右滑動。若 receiver buffer 開始滿，可以縮細 Window（甚至回 <code>Window = 0</code> 暫停 sender）做 flow control。</li>
+  <li><b>MSS（Maximum Segment Size）</b>：單個 TCP segment 最多載幾多 application data。喺標準 Ethernet（MTU 1500B）減去 20B IPv4 header 同 20B TCP header，預設 <b>MSS = 1460 bytes</b>，喺 handshake 嘅 <code>SYN</code> / <code>SYN-ACK</code> options 內協商。</li>
+  <li><b>重傳機制（Retransmission）</b>：① <b>RTO（Retransmission Timeout）</b>——等超時仲未收到 ACK 就重傳；② <b>Fast Retransmit（3 個 Duplicate ACKs）</b>——如果中間漏咗一段，後面陸續到達嘅 segments 會令 receiver 連續回 3 個相同編號的 duplicate ACK，sender 唔使等 RTO 超時就即刻補送漏咗嗰段。</li>
+</ul>
 
 <h2>4. UDP（User Datagram Protocol）</h2>
 <p>UDP 係 <b>best effort</b>：冇 handshake、冇 sequencing、冇 acknowledgment、冇 flow control。需要 error detection 同 recovery 的話，就由 upper layer 自己做。</p>
@@ -104,7 +137,7 @@
 <tr><td>Sequencing</td><td>有</td><td>冇</td></tr>
 <tr><td>Acknowledgment、重傳</td><td>有</td><td>冇</td></tr>
 <tr><td>Flow control</td><td>有（window）</td><td>冇</td></tr>
-<tr><td>Header</td><td>20 bytes 起</td><td>8 bytes</td></tr>
+<tr><td>Header</td><td>20–60 bytes</td><td>8 bytes</td></tr>
 <tr><td>適合</td><td>一個 byte 都唔可以錯：web、email、檔案、SSH</td><td>即時：voice、video；或者一問一答的小查詢</td></tr>
 </table>
 <div class="box tip"><span class="label">💡 點解打電話唔用 TCP</span><p>講電話時漏咗 20 ms 聲音，耳仔幾乎聽唔出。如果用 TCP 重傳，嗰 20 ms 遲咗半秒先到，插返入去已經冇意思，仲會令後面全部延遲。</p></div>
@@ -113,40 +146,64 @@
 <div class="box exam"><span class="label">⭐ 考試重點：要背熟</span>
 <table>
 <tr><th>Protocol</th><th>Port</th><th>TCP / UDP</th><th>用途</th></tr>
-<tr><td>FTP</td><td>21（control）</td><td>TCP</td><td>傳檔案，要登入</td></tr>
-<tr><td>SSH</td><td>22</td><td>TCP</td><td>加密遙距 CLI</td></tr>
+<tr><td>FTP</td><td><b>20</b>（data）/ <b>21</b>（control）</td><td>TCP</td><td>傳檔案，要登入（active mode 用 20 傳 data）</td></tr>
+<tr><td>SSH / SFTP / SCP</td><td><b>22</b></td><td>TCP</td><td>加密遙距 CLI、安全傳檔案</td></tr>
 <tr><td>Telnet</td><td>23</td><td>TCP</td><td>明文遙距 CLI</td></tr>
-<tr><td>SMTP</td><td>25</td><td>TCP</td><td>寄 email</td></tr>
-<tr><td>DNS</td><td>53</td><td><b>TCP 同 UDP</b></td><td>名轉 IP。一般查詢用 UDP</td></tr>
+<tr><td>SMTP</td><td>25</td><td>TCP</td><td>寄 email（server 之間 / client 寄出）</td></tr>
+<tr><td><b>TACACS+</b></td><td><b>49</b></td><td>TCP</td><td>Cisco AAA（認證、授權、稽核，全封包加密）</td></tr>
+<tr><td>DNS</td><td>53</td><td><b>TCP 同 UDP</b></td><td>一般查詢用 <b>UDP</b>；<b>TCP 53</b> 用於 <b>Zone transfer（AXFR/IXFR）</b> 同 <b>&gt;512 bytes 被截斷的回應</b>（例如 DNSSEC）</td></tr>
+<tr><td>DHCP</td><td>67（server）/ 68（client）</td><td>UDP</td><td>自動派 IP</td></tr>
 <tr><td>TFTP</td><td>69</td><td>UDP</td><td>簡單傳檔案，冇登入</td></tr>
-<tr><td>HTTP</td><td>80</td><td>TCP</td><td>Web</td></tr>
-<tr><td>SNMP</td><td>161</td><td>UDP</td><td>監察設備</td></tr>
-<tr><td>HTTPS</td><td>443</td><td>TCP</td><td>加密 web</td></tr>
+<tr><td>HTTP</td><td>80</td><td>TCP</td><td>明文 Web</td></tr>
+<tr><td><b>POP3</b></td><td><b>110</b></td><td>TCP</td><td>收 email（通常下載後由 server 刪除）</td></tr>
+<tr><td>NTP</td><td>123</td><td>UDP</td><td>時間同步</td></tr>
+<tr><td><b>IMAP</b></td><td><b>143</b></td><td>TCP</td><td>收 email（信件留喺 server 同步多裝置）</td></tr>
+<tr><td>SNMP</td><td>161 / 162（trap）</td><td>UDP</td><td>監察設備同告警</td></tr>
+<tr><td><b>BGP</b></td><td><b>179</b></td><td>TCP</td><td>Internet / ISP 之間外部路由協定</td></tr>
+<tr><td>HTTPS</td><td>443</td><td>TCP</td><td>加密 Web（TLS）</td></tr>
+<tr><td>Syslog</td><td>514</td><td>UDP</td><td>集中收集日誌</td></tr>
+<tr><td><b>RADIUS</b></td><td><b>1812</b>（auth）/ <b>1813</b>（acct）</td><td>UDP</td><td>開放標準 AAA（舊 port 1645 / 1646）</td></tr>
+<tr><td><b>RDP</b></td><td><b>3389</b></td><td>TCP（亦可用 UDP）</td><td>Windows 遠端桌面</td></tr>
 </table>
-<p>Slide 冇列，但其他章會用到：DHCP UDP 67（server）/ 68（client）、NTP UDP 123、SNMP trap UDP 162、Syslog UDP 514。</p>
 </div>
-<p>記法：FTP 同 TFTP 都係傳檔案，但 <b>T</b>FTP 的 T 係 <b>Trivial</b>，簡單到冇登入、冇 TCP。</p>
+<p>記法：FTP 同 TFTP 都係傳檔案，但 <b>T</b>FTP 的 T 係 <b>Trivial</b>，簡單到冇登入、冇 TCP。AAA 兩兄弟：<b>TACACS+ 用 TCP 49</b>，<b>RADIUS 用 UDP 1812/1813</b>（記住 TCP 對應 TACACS+ 嘅 T）。</p>
+
+<h2>7. 驗證指令</h2>
+<p>想睇設備目前開緊邊啲 TCP/UDP 連線同監聽緊邊個 port，可以用以下指令：</p>
+<pre class="plain"><code>! Cisco IOS: check active TCP sessions (ports, states)
+R1#<b>show tcp brief</b>
+TCB       Local Address         Foreign Address         (state)
+64A12B08  10.1.1.1.22           10.1.1.100.51422        ESTAB
+
+! Windows / macOS: numeric active connections &amp; listening ports
+C:\&gt; <b>netstat -an</b>
+
+! Linux: show listening TCP/UDP sockets with process names
+$ <b>ss -tulnp</b></code></pre>
 
 <h2>自我測驗 Self-test</h2>
-<details class="q"><summary>Q1. 寫出 TCP three-way handshake 的三個 messages，同埋每個由邊個送出。</summary><p>Client 送 SYN；server 回 SYN-ACK；client 回 ACK。之後先開始傳 data。</p></details>
-<details class="q"><summary>Q2. PC 用 source port 51000 連去 web server 的 HTTPS。Server 回覆的 segment，source 同 destination port 係乜？</summary><p>Source 443，destination 51000。回程會對調。</p></details>
+<details class="q"><summary>Q1. 寫出 TCP three-way handshake 同 four-way termination 的步驟。</summary><p>建立：Client 送 SYN → Server 回 SYN-ACK → Client 回 ACK。結束：一邊送 FIN → 對方回 ACK（進入 half-close）→ 對方送 FIN → 回 ACK。</p></details>
+<details class="q"><summary>Q2. PC 用 source port 51000 連去 web server 的 HTTPS。Server 回覆的 segment，source 同 destination port 係乜？51000 屬於邊段 IANA port 範圍？</summary><p>Source 443，destination 51000（回程對調）。51000 屬於 Dynamic / Ephemeral 範圍（49152–65535）。</p></details>
 <details class="q"><summary>Q3. 邊個 protocol 冇 flow control、冇 acknowledgment、header 得 8 bytes？</summary><p>UDP。</p></details>
 <details class="q"><summary>Q4. 點解 VoIP 用 UDP？</summary><p>即時聲音唔可以等重傳，TCP 的 handshake、acknowledgment 同重傳會增加 delay 同 overhead。漏少少聲音影響好細。</p></details>
 <details class="q"><summary>Q5. 同一部 PC 開兩個 browser tab 去同一個網站。Server 靠乜分開兩個 session？</summary><p>兩個 session 的 source IP、destination IP、destination port 都一樣，靠唔同的 source port 分開。</p></details>
-<details class="q"><summary>Q6. TCP 邊個 header field 負責 flow control？邊個負責排次序？</summary><p>Window 負責 flow control；sequence number 負責排次序。</p></details>
-<details class="q"><summary>Q7. 邊個常用 protocol 同時用 TCP 同 UDP？Port 係幾多？</summary><p>DNS，port 53。</p></details>
-<details class="q"><summary>Q8. TFTP 同 FTP 各用邊個 transport protocol 同 port？</summary><p>TFTP 用 UDP 69；FTP 用 TCP 21（control）。</p></details>
+<details class="q"><summary>Q6. TCP 邊個 header field 負責 flow control？如果收到 <code>Seq = 2000</code>、payload 1000 bytes，receiver 會回 ACK 幾多？</summary><p>Window 負責 flow control。Expectational ACK = 2000 + 1000 = <b>3000</b>（下一個期望收到的 byte）。</p></details>
+<details class="q"><summary>Q7. DNS 幾時會由 UDP 53 轉用 TCP 53？</summary><p>做 Zone transfer（AXFR / IXFR），或者回應大過 512 bytes 被截斷（例如 DNSSEC）時會用 TCP 53。</p></details>
+<details class="q"><summary>Q8. TACACS+、RADIUS、SFTP、BGP、RDP 各用邊個 transport protocol 同 port？</summary><p>TACACS+：TCP 49；RADIUS：UDP 1812/1813（舊 1645/1646）；SFTP：TCP 22；BGP：TCP 179；RDP：TCP 3389。</p></details>
+<details class="q"><summary>Q9. 排錯捉封包時見到 Server 回覆 TCP <code>RST</code> flag，代表乜？</summary><p>連線被強制中斷，常見係目標 port 冇開 service（Connection refused）、firewall 主動攔截，或對方 session 失效。</p></details>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
-<li>L4 = TCP / UDP + port number；PDU 係 segment</li>
-<li>Session multiplexing：source port + destination port 分開 sessions；回程對調</li>
-<li>TCP：connection、sequencing、ack 同重傳、flow control（window）；header 20 bytes</li>
-<li>Handshake：SYN、SYN-ACK、ACK</li>
-<li>UDP：best effort，乜都冇；header 8 bytes（source port、destination port、length、checksum）</li>
+<li>L4 = TCP / UDP + port number；PDU 係 segment；回程 source / dest port 對調</li>
+<li>IANA ports：0–1023 Well-Known、1024–49151 Registered、49152–65535 Ephemeral</li>
+<li>TCP：connection、sequencing、ack 同重傳（RTO / 3 dup ACKs）、flow control（window）；header <b>20–60 bytes</b>；MSS <b>1460B</b></li>
+<li>建立：SYN → SYN-ACK → ACK；結束：FIN → ACK → FIN → ACK（half-close）；6 flags：SYN、ACK、FIN、RST（強制斷線）、PSH、URG</li>
+<li>Expectational ACK = Seq + payload length（SYN 同 FIN 各佔 1 seq）</li>
+<li>UDP：best effort，乜都冇；header <b>8 bytes</b>（source port、destination port、length、checksum）</li>
 <li>即時 → UDP；唔可以錯 → TCP</li>
-<li>21 FTP、22 SSH、23 Telnet、25 SMTP、53 DNS、69 TFTP、80 HTTP、161 SNMP、443 HTTPS</li>
-<li>UDP 嗰批：TFTP 69、SNMP 161、DHCP 67/68、NTP 123、Syslog 514；DNS 53 兩樣都有</li>
+<li>TCP ports：20/21 FTP、22 SSH/SFTP/SCP、23 Telnet、25 SMTP、49 TACACS+、80 HTTP、110 POP3、143 IMAP、179 BGP、443 HTTPS、3389 RDP</li>
+<li>UDP ports：67/68 DHCP、69 TFTP、123 NTP、161/162 SNMP、514 Syslog、1812/1813 RADIUS（舊 1645/1646）；DNS 53 TCP（zone transfer/&gt;512B）+ UDP</li>
+<li>驗證：<code>show tcp brief</code>（IOS）、<code>netstat -an</code>（Win/Mac）、<code>ss -tulnp</code>（Linux）</li>
 </ul></div>
 </main>
 </body>

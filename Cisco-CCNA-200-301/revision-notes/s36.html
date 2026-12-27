@@ -11,20 +11,20 @@
   <h3>🎯 本節重點 (Learning outcomes)</h3>
   <ul>
     <li>比較 on-premises、colo、cloud</li>
-    <li>講出 NIST 五個 essential characteristics</li>
-    <li>分清 IaaS、PaaS、SaaS：邊部分你管，邊部分 provider 管</li>
-    <li>分清 public、private、community、hybrid cloud</li>
-    <li>比較 Type 1、Type 2 hypervisor 同 container，解釋 VRF</li>
+    <li>講出 NIST 五個 essential characteristics、IaaS/PaaS/SaaS 同 deployment models</li>
+    <li>深入掌握 <b>Hypervisor（Type 1 / Type 2）</b>嘅硬件抽象、VM 生命週期（Snapshot、vMotion、HA）同整合利弊</li>
+    <li>深入理解 <b>Containers</b>（共用 OS kernel、namespaces、cgroups、Images/Volumes、Docker/containerd、Kubernetes）</li>
+    <li>解釋 <b>Virtual Switch（vSwitch / vDS → 802.1Q trunk）</b>同四種 <b>Container Networking</b> 模式</li>
   </ul>
-  <h3>⭐ 考試必溫 Top-5</h3>
+  <h3>⭐ 考試必溫 Top-5（Topic 1.2）</h3>
   <ol>
-    <li><b>Hypervisor</b> 令一部實體 server 行多部獨立 VM</li>
-    <li><b>Type 1</b> 直接行喺硬件（ESXi、Hyper-V、KVM）；<b>Type 2</b> 行喺 host OS 上面（VirtualBox、VMware Workstation）</li>
-    <li><b>VM</b> 每部有自己的 OS：GB 級、開機要分鐘、隔離較高</li>
-    <li><b>Container</b> 共用 host 的 OS：MB 級、秒速開、隔離較低，例如 Docker</li>
-    <li>Container 將 application 同 <b>dependencies</b> 包埋一齊，搬去另一部 OS kernel 同 CPU 類型夾的機，行起嚟都一樣</li>
+    <li><b>Hypervisor</b> 抽象硬件（vCPU/vRAM/vDisk/vNIC），令一部實體機行多部獨立 VM，支援 Snapshot、Live Migration（vMotion）同 HA</li>
+    <li><b>Type 1（bare metal）</b>：ESXi、<b>Hyper-V、KVM</b>；<b>Type 2（hosted）</b>：VirtualBox、VMware Workstation</li>
+    <li><b>VM</b> 每部有獨立 guest OS（可混裝 Windows/Linux、GB 級、分鐘開、強隔離）；<b>Container</b> <b>共用 Host OS kernel</b>（namespaces 隔離 + cgroups 限資源、MB 級、秒開）</li>
+    <li><b>Image</b>（唯讀範本）→ <b>Container</b>（短暫運行實例）+ <b>Volume</b>（持久儲存）；大規模用 <b>Kubernetes</b> 編排</li>
+    <li><b>vSwitch / vDS</b> 連接 VM vNIC 去實體 switch（需設 <b>802.1Q trunk</b>）；Container 網絡分 <b>Bridge、Host、Overlay（VXLAN）、None</b></li>
   </ol>
-  <p><b>⏭️ v2.0 冇列出：</b>第 1–4 節（cloud）同第 6 節（VRF 等）。只溫<b>第 5 節</b>（hypervisor、VM、container）就夠。</p>
+  <p><b>⏭️ v2.0 冇列出：</b>第 1–4 節（cloud）同第 6 節（VRF、virtual router/NFV、firewall contexts）。Topic 1.2 只溫<b>第 5 節</b>（hypervisor、VM、container、vSwitch 同 container networking）就夠。</p>
 </div>
 
 <h2>1. 傳統部署</h2>
@@ -39,7 +39,7 @@
 
 <h2>2. 咩先叫 cloud</h2>
 <p>「放喺第二度的 IT 服務」唔係正確定義：colo 都喺第二度但唔係 cloud，而 private cloud 可以喺自己大廈。要符合 <b>NIST</b> 五個特徵：</p>
-<div class="box exam"><span class="label">📘 課程重點：Essential characteristics</span>
+<div class="box note"><span class="label">📘 課程重點：Essential characteristics</span>
 <table>
 <tr><th>特徵</th><th>意思</th></tr>
 <tr><td><b>On-demand self-service</b></td><td>自己喺網頁就開到，<b>唔使等人處理</b></td></tr>
@@ -51,10 +51,10 @@
 </div>
 
 <h2>3. Service models</h2>
-<div class="box exam"><span class="label">📘 課程重點：邊個管邊層</span>
+<div class="box note"><span class="label">📘 課程重點：邊個管邊層</span>
 <table>
 <tr><th>層</th><th>On-prem</th><th>Colo</th><th>IaaS</th><th>PaaS</th><th>SaaS</th></tr>
-<tr><td>Data</td><td>你</td><td>你</td><td>你</td><td>你</td><td>Provider</td></tr>
+<tr><td>Data</td><td>你</td><td>你</td><td>你</td><td>你</td><td><b>你（Customer）</b></td></tr>
 <tr><td>Applications</td><td>你</td><td>你</td><td>你</td><td>你</td><td>Provider</td></tr>
 <tr><td>Operating system</td><td>你</td><td>你</td><td><b>你</b></td><td><b>Provider</b></td><td>Provider</td></tr>
 <tr><td>Hypervisor</td><td>你</td><td>你</td><td>Provider</td><td>Provider</td><td>Provider</td></tr>
@@ -77,7 +77,7 @@
 <tr><td><b>Community</b></td><td>有<b>共同需要</b>的一組機構</td><td>最少見，例如政府部門</td></tr>
 <tr><td><b>Hybrid</b></td><td>兩種或以上<b>連埋一齊</b></td><td>例如平時 private，高峰 <b>cloud burst</b> 去 public</td></tr>
 </table>
-<div class="box warn"><span class="label">⚠️ Private cloud ≠ on-premises</span><p>分別喺五個特徵。傳統 on-prem 要開 ticket，等幾個 team 人手設定；private cloud 係部門自己喺 web portal 撳掣，全自動開好。Provider 賣的 "dedicated server" 亦唔算真 private cloud，因為 network 仍然共用。</p></div>
+<div class="box warn"><span class="label">⚠️ Private cloud ≠ on-premises</span><p>分別喺 NIST 五個特徵。傳統 on-prem 要開 ticket，等幾個 team 人手設定；private cloud 係部門自己喺 web portal 撳掣，全自動開好。Provider 賣的 "dedicated server" 亦唔算真 private cloud，因為佢<b>欠缺 NIST cloud 核心特徵</b>（冇 on-demand self-service、rapid elasticity 同 resource pooling）。</p></div>
 <h3>好處</h3>
 <ul>
 <li>大額 <b>CapEx 變成細額 OpEx</b>，唔使為高峰期長期養住設備</li>
@@ -85,8 +85,8 @@
 <li>決定時仍然要計長遠 <b>TCO</b>。大部分公司係 on-prem 同 cloud 混用，唔係二選一</li>
 </ul>
 
-<h2>5. Server virtualization</h2>
-<p>以前一部 server 行一個 application，使用率約 <b>15%</b>，但電、冷氣、位置照計。幾個 application 塞入同一個 OS 又會互相拖累。<b>Hypervisor</b> 令一部實體 server 行多部獨立 <b>VM</b>，各有自己的 OS。</p>
+<h2>5. Server Virtualization、Containers 同虛擬網絡（Topic 1.2 必溫）</h2>
+<p>以前一部實體 server 行一個 application，CPU 使用率往往得 <b>15%</b>，但電、冷氣、機櫃位照計；將幾個 application 硬塞入同一個 OS 又會因為函式庫衝突或當機互相拖累。<b>Virtualization</b> 解決咗呢個矛盾。</p>
 <pre class="plain"><code> Type 1 (bare metal)      Type 2                 Containers
 
  | VM | VM | VM |         | VM | VM |            | App | App | App |
@@ -94,52 +94,110 @@
  |  Hypervisor  |         | Hypervisor |         | Container engine |
  |   Hardware   |         |  Host OS   |         |     Host OS      |
                           |  Hardware  |         |     Hardware     |</code></pre>
-<div class="box exam"><span class="label">⭐ 考試重點</span>
+
+<h3>5.1 Hypervisor 嘅角色、分類與 VM 生命週期</h3>
+<p><b>Hypervisor（VMM）</b>係一層軟件/韌體，負責<b>硬件抽象（hardware abstraction）同資源排程</b>：將實體 CPU、RAM、磁碟同網卡切成多份虛擬硬件（<b>vCPU、vRAM、vDisk、vNIC</b>），分配俾每部獨立運作嘅 <b>Virtual Machine（VM）</b>，並維持強隔離（一部 VM 當機唔會拖死同機其他 VM）。</p>
+<ul>
+  <li><b>Type 1（Bare-Metal）分類陷阱</b>：<b>VMware ESXi、Linux KVM、Microsoft Hyper-V</b> 全部歸類為 <b>Type 1</b>！（雖然 Hyper-V 係喺 Windows Server 啟用，但開啟後 Hyper-V hypervisor 會直接接管底層硬件，原有 Windows 變成特權管理分區；KVM 係 Linux kernel 內建模組，令 Linux 直接變成 bare-metal hypervisor。）</li>
+  <li><b>Type 2（Hosted）</b>：裝喺現有桌面 OS 上面（如 VMware Workstation、Oracle VirtualBox），多一層 host OS overhead，主要用嚟開發、做 lab 同個人測試。</li>
+  <li><b>VM 生命週期與高階管理</b>（大型集群常配合中央管理平台如 <b>VMware vCenter</b>）：
+    <ul>
+      <li><b>Snapshot（快照）</b>：記低某刻磁碟同記憶體狀態，升級出事即刻 rollback（唔係長期 backup）。</li>
+      <li><b>Cloning / Template</b>：用範本幾分鐘內複製多部一致嘅 VM。</li>
+      <li><b>Live Migration（如 VMware vMotion）</b>：靠共享儲存（SAN/NAS），喺<b>唔停機</b>情況下將運行中嘅 VM 搬去另一部實體 host 做硬件維護。</li>
+      <li><b>High Availability（HA）</b>：一部實體 host 死機，集群自動喺其他正常 host 重啟佢原本啲 VM。</li>
+      <li><b>Overcommitment（資源超配）</b>：分配總 vCPU / vRAM 可以大過實體上限（假設唔會全部 VM 同時 100% 滿載）。</li>
+    </ul>
+  </li>
+</ul>
+<div class="box warn"><span class="label">⚠️ Server Consolidation 嘅好處 vs 風險</span><p><b>好處</b>：硬件利用率暴升、慳電/冷氣/空間、部署快、易做災難復原。<b>風險</b>：① <b>SPOF（單點故障）</b>——一部實體機壞會影響上面全部 VM，所以生產環境一定要配 HA cluster；② <b>Noisy Neighbor</b>——某部 VM 搶爆 CPU/磁碟 I/O 拖慢同機鄰居；③ <b>VM Sprawl</b>——開機太易導致大量無人管嘅殭屍 VM，浪費授權同擴大安全攻擊面。</p></div>
+
+<h3>5.2 Containers 深入剖析</h3>
+<p>Container 唔會虛擬化成部電腦，而係喺<b>共用同一個 Host OS kernel</b> 之上，用作業系統內核機制隔離每個獨立應用（user-space 檔案系統、函式庫同執行環境全部包埋一齊）：</p>
+<ul>
+  <li><b>Linux 兩大底層機制</b>：<b>Namespaces</b>（隔離每隻 container 睇到嘅 PID、network interface、mount/filesystem、hostname 等視角）+ <b>cgroups（Control Groups）</b>（限制每隻 container 最多用幾多 CPU、RAM、I/O，防止 noisy neighbor）。</li>
+  <li><b>OS Kernel 相容性</b>：Hypervisor 可以喺同一部實體機同時行 Windows Server 同多款 Linux（異質 guest OS）；Container 共用 host kernel，所以 Linux container 必須跑喺 Linux kernel 上（喺 Windows/macOS 跑 Linux container 其實係背後自動起咗部輕量 Linux VM）。</li>
+  <li><b>安全邊界（Security Boundary）</b>：VM 經由 hypervisor 硬件級隔離，邊界較厚；Container 共用同一個 kernel，一旦 kernel 有漏洞，突破隔離（container escape）影響全機嘅風險較高。</li>
+  <li><b>Image vs Container vs Volume</b>：
+    <ul>
+      <li><b>Image（映像檔）</b>：唯讀（read-only）分層範本，由 <b>Dockerfile</b> 建置，存放喺 <b>Registry</b>（如 Docker Hub 或私有 registry）。</li>
+      <li><b>Container（容器）</b>：Image 的運行實例，本質係 <b>ephemeral（短暫/可隨時丟棄重建）</b>，寫入容器層嘅資料刪機就冇。</li>
+      <li><b>Volume</b>：掛載外部持久儲存（persistent storage），container 重建或升級後資料依然保留。</li>
+    </ul>
+  </li>
+  <li><b>Runtime、Orchestration 同實戰部署</b>：常見 runtime 有 <b>Docker</b> 同 <b><code>containerd</code></b>；大規模生產環境用 <b>Kubernetes（K8s）</b> 做編排（自動排程、self-healing、auto-scaling、rolling update）。現實中好常見 <b>Containers 跑喺 VM 入面</b>（兼享 VM 嘅多租戶隔離/vMotion 同 Container 嘅快速部署）。Cisco IOS-XE 路由器/交換器亦支援 <b>App Hosting / IOx</b>，可直接喺網通設備上行輕量 Docker container（例如監控或封包分析 agent）。</li>
+</ul>
+<div class="box exam"><span class="label">⭐ 考試重點：Type 1 vs Type 2 vs Container</span>
 <table>
-<tr><th></th><th>Type 1 hypervisor</th><th>Type 2 hypervisor</th><th>Container</th></tr>
-<tr><td>行喺</td><td>直接喺硬件</td><td>Host OS 上面</td><td>Host OS 上面的 engine</td></tr>
-<tr><td>每個有自己 OS？</td><td>有</td><td>有</td><td><b>冇，共用</b></td></tr>
-<tr><td>大細、開機</td><td>GB，分鐘</td><td>GB，分鐘</td><td><b>MB，秒</b></td></tr>
-<tr><td>隔離程度</td><td>高</td><td>高</td><td>較低</td></tr>
-<tr><td>用途</td><td>Data center、cloud</td><td>自己部電腦做測試</td><td>Microservices、CI/CD</td></tr>
-<tr><td>例子</td><td>VMware ESXi、Hyper-V、KVM</td><td>VMware Workstation、VirtualBox</td><td><b>Docker</b></td></tr>
+<tr><th></th><th>Type 1 Hypervisor</th><th>Type 2 Hypervisor</th><th>Container</th></tr>
+<tr><td>行喺</td><td>直接喺硬件（Bare metal）</td><td>Host OS 上面（Hosted）</td><td>Host OS 上面的 container engine</td></tr>
+<tr><td>OS 結構</td><td>每部 VM 獨立 Guest OS（可混用 Win/Linux）</td><td>每部 VM 獨立 Guest OS</td><td><b>共用 Host OS kernel</b>（獨立 user-space + dependencies）</td></tr>
+<tr><td>隔離技術與強度</td><td>硬件虛擬化 + Hypervisor（<b>高</b>）</td><td>Hypervisor + Host OS（較高）</td><td>Linux <b>namespaces + cgroups</b>（較低，共用 kernel）</td></tr>
+<tr><td>大細、開機速度</td><td>GB 級，分鐘</td><td>GB 級，分鐘</td><td><b>MB 級，秒速</b></td></tr>
+<tr><td>用途</td><td>Data center、企業生產、Cloud</td><td>個人電腦測試、Lab</td><td>Microservices、CI/CD、雲原生應用</td></tr>
+<tr><td>代表例子</td><td><b>VMware ESXi、Hyper-V、KVM</b></td><td>VMware Workstation、VirtualBox</td><td><b>Docker、containerd</b>（編排：<b>Kubernetes</b>）</td></tr>
 </table>
 </div>
-<p>Container 將 application 同佢的 <b>dependencies</b>（libraries 等）包埋一齊，所以搬去另一部機都行得一樣，前提係 OS kernel 同 CPU 類型要夾。</p>
 
-<h2>6. Network virtualization</h2>
+<h3>5.3 虛擬網絡：Virtual Switch（vSwitch / vDS）同 Container Networking</h3>
+<p>實體 host 上面幾十部 VM 同 container 點樣駁出實體網絡？靠 Hypervisor 內建嘅 <b>Virtual Switch（vSwitch）</b> 或跨多部 host 統一管理嘅 <b>Distributed Virtual Switch（vDS）</b>：</p>
+<pre class="plain"><code>+---------------------------------------+
+|  [VM1 VLAN 10]       [VM2 VLAN 20]    |
+|      vNIC                vNIC         |
+|        \                  /           |
+|     [  Virtual Switch (vSwitch)  ]    |
+|                  | pNIC               |
++------------------|--------------------+
+                   | 802.1Q Trunk (VLAN 10, 20)
+          [ Physical Switch ]</code></pre>
+<p>VM 的 <b>vNIC</b> 駁入 vSwitch 嘅 port group（決定所屬 VLAN），再經實體網卡 <b>pNIC</b> 接去實體 switch。因為同一部實體 host 上嘅 VM 通常分屬多個唔同 VLAN，實體 switch 接 host 嘅 port 必須設成 <b>802.1Q trunk</b>（設定與排錯見 <a href="s21.html">Section 21</a>）。</p>
+<div class="box exam"><span class="label">⭐ 考試重點：四種 Container Networking 模式</span>
+<table>
+<tr><th>模式</th><th>運作方式</th><th>適用場景</th></tr>
+<tr><td><b>Bridge（預設）</b></td><td>喺 host 建立內部虛擬網橋（如 <code>docker0</code>），每隻 container 攞私有 IP，經 <b>NAT / Port Mapping</b>（如 <code>-p 8080:80</code>）對外通訊</td><td>單機獨立運行多個 containers，最常見</td></tr>
+<tr><td><b>Host</b></td><td>Container 唔用獨立 network namespace，直接共用 host 嘅 IP 同 ports（冇 NAT overhead）</td><td>追求極致低延遲，但要注意唔可以撞 port</td></tr>
+<tr><td><b>Overlay（如 VXLAN）</b></td><td>喺多部實體機之間建立虛擬隧道，令跨 host 的 containers 睇落喺同一個 L2/L3 網段</td><td><b>Kubernetes / Swarm</b> 多節點集群通訊</td></tr>
+<tr><td><b>None</b></td><td>完全停用網絡介面（只有 loopback）</td><td>最高安全隔離或純離線批次處理</td></tr>
+</table>
+</div>
+
+<h2>6. Network virtualization（v2.0 冇列出）</h2>
 <table>
 <tr><th>技術</th><th>做乜</th></tr>
-<tr><td><b>Virtual switch</b></td><td>Host 入面連接 VMs 的 switch。Host 去實體 switch 用 <b>trunk</b>，載多個 VLAN</td></tr>
-<tr><td><b>Virtual router / firewall</b></td><td>以 VM 形式行，例如 CSR 1000V</td></tr>
-<tr><td><b>Firewall contexts</b></td><td>一部 ASA 分成幾個獨立 firewall，各有設定</td></tr>
+<tr><td><b>Virtual router / firewall（NFV）</b></td><td>以 VM 形式行網絡功能，例如 Cisco CSR 1000V / Catalyst 8000V</td></tr>
+<tr><td><b>Firewall contexts</b></td><td>一部實體 firewall 分成幾個獨立虛擬 firewall，各有設定</td></tr>
 <tr><td><b>VRF</b>（Virtual Routing and Forwarding）</td><td>一部 router 分成幾張獨立 <b>routing table</b></td></tr>
 </table>
-<div class="box exam"><span class="label">📘 課程重點：VRF</span><p>兩個客戶都用 <b>10.0.2.0/24</b>，一張 routing table 放唔到。Provider 的 PE router 將客戶 A 的 interfaces 放入 VRF-A，客戶 B 放入 VRF-B，<b>IP 重疊都冇問題</b>，亦互相見唔到。<b>VLAN 喺 L2 分隔，VRF 喺 L3 分隔。</b></p></div>
+<div class="box note"><span class="label">📘 課程重點：VRF</span><p>兩個客戶都用 <b>10.0.2.0/24</b>，一張 routing table 放唔到。Provider 的 PE router 將客戶 A 的 interfaces 放入 VRF-A，客戶 B 放入 VRF-B，<b>IP 重疊都冇問題</b>，亦互相見唔到。<b>VLAN 喺 L2 分隔，VRF 喺 L3 分隔。</b></p></div>
 <p><b>Virtualization</b>：一部實體機變<b>多部</b>虛擬機（慳錢、有彈性）。<b>Clustering</b>：多部實體機變<b>一個</b>系統（redundancy、performance）。方向啱啱相反。</p>
 
 <h2>自我測驗 Self-test</h2>
 <details class="q"><summary>Q1. 公司租 VM，自己裝 Linux 同 patch。係邊個 service model？</summary><p>IaaS，因為 OS 由客戶管。</p></details>
 <details class="q"><summary>Q2. 「按使用量收費」同「唔使打電話俾 provider 就開到 server」，各係邊個 NIST 特徵？</summary><p>Measured service；on-demand self-service。</p></details>
-<details class="q"><summary>Q3. 用 Microsoft 365 收發 email 係咩 model？你仲要管乜？</summary><p>SaaS。基礎設施到 application 都由 provider 管，你只管自己點樣用（用戶、權限、內容）。</p></details>
-<details class="q"><summary>Q4. Container 同 VM 最大的結構分別？</summary><p>VM 每部有自己的 guest OS；container 共用 host OS，只包 application 同 dependencies，所以細好多、快好多。</p></details>
-<details class="q"><summary>Q5. VirtualBox 裝喺 Windows laptop 上面，係 Type 1 定 Type 2？</summary><p>Type 2。</p></details>
-<details class="q"><summary>Q6. 一間 service provider 有兩個客戶都用 192.168.1.0/24。用咩技術喺同一部 router 分開？</summary><p>VRF。</p></details>
-<details class="q"><summary>Q7. 網店平時用自己的 private cloud，雙十一期間自動借用 AWS。係邊種 deployment model？呢個動作叫乜？</summary><p>Hybrid cloud；cloud bursting。</p></details>
-<details class="q"><summary>Q8. Colo 同 IaaS 差喺邊？</summary><p>Colo 只提供地方、電、冷氣、保安，server 係你買；IaaS 的硬件同 hypervisor 都係 provider 的，你只租 VM。</p></details>
+<details class="q"><summary>Q3. 用 Microsoft 365 收發 email 係咩 model？邊樣仍然由客戶（你）負責？</summary><p>SaaS。基礎設施到 application 都由 provider 管，但 <b>Data（數據內容）</b>、用戶帳號同權限永遠由客戶負責。</p></details>
+<details class="q"><summary>Q4. Container 同 VM 最大的結構分別？Linux 用邊兩個機制隔離同限制 container？</summary><p>VM 每部有獨立 guest OS；container <b>共用 Host OS kernel</b>，只包 application 同 user-space dependencies。Linux 靠 <b>namespaces</b> 做隔離、<b>cgroups</b> 限制 CPU/RAM/I/O 資源。</p></details>
+<details class="q"><summary>Q5. VirtualBox、VMware ESXi、Linux KVM 同 Microsoft Hyper-V 各自係 Type 1 定 Type 2？</summary><p>ESXi、KVM、Hyper-V 全部屬於 <b>Type 1（bare metal）</b>；VirtualBox 屬於 <b>Type 2（hosted）</b>。</p></details>
+<details class="q"><summary>Q6. 要幫運行緊 15 部重要 VM 的實體 ESXi host 換壞掉的風扇，點樣做到零停機？需要邊種儲存架構配合？</summary><p>用 <b>Live Migration（vMotion）</b> 喺唔關機情況下將運行中嘅 VM 遷移去集群入面另一部實體 host；前提係多部 host 連去共享儲存（SAN / NAS）。</p></details>
+<details class="q"><summary>Q7. 一部實體 host 上面行緊 VLAN 10 同 VLAN 20 嘅 VMs，經 vSwitch 同 pNIC 駁去實體 Cisco switch。實體 switch 個 port 要點設？</summary><p>必須設成 <b>802.1Q trunk</b>（容許 VLAN 10 同 20 通過），否則只得單一 access VLAN 通到。</p></details>
+<details class="q"><summary>Q8. Docker container 刪咗再重建，點解資料庫資料會唔見咗？點樣解決？另外，多部 host 上嘅 containers 想跨機直連要用邊種網絡模式？</summary><p>因為 container 本身係 <b>ephemeral</b>（短暫可丟棄），要將資料掛載去 <b>Volume</b>（持久儲存）。跨多部實體 host 通訊要用 <b>Overlay 網絡（例如 VXLAN）</b>。</p></details>
+<details class="q"><summary>Q9. 一間 service provider 有兩個客戶都用 192.168.1.0/24。用咩技術喺同一部 router 分開？</summary><p>VRF（L3 獨立 routing table）。</p></details>
+<details class="q"><summary>Q10. Colo 同 IaaS 差喺邊？點解 Dedicated Server 唔算真 Private Cloud？</summary><p>Colo 只提供地方、電、冷氣、保安，server 係你買；IaaS 的硬件同 hypervisor 都係 provider 的，你只租 VM。Dedicated server 欠缺 NIST cloud 特徵（on-demand self-service、rapid elasticity、resource pooling）。</p></details>
 
 <h2>一頁總結 Cheat sheet</h2>
-<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
-<li>Type 1 bare metal（ESXi、KVM、Hyper-V）；Type 2 喺 OS 上（VirtualBox、Workstation）</li>
-<li>Container：共用 OS、Docker、秒速開</li>
+<div class="box exam"><span class="label">⭐ 考前速記（Topic 1.2 必溫）</span><ul>
+<li><b>Hypervisor</b>：抽象硬件（vCPU/vRAM/vDisk/vNIC）、資源排程、隔離；支援 Snapshot、Cloning、<b>Live Migration（vMotion）</b>、HA、overcommitment、vCenter 中央管理</li>
+<li><b>Type 1（bare metal）</b>：ESXi、<b>KVM、Hyper-V</b>；<b>Type 2（hosted）</b>：VirtualBox、VMware Workstation</li>
+<li>整合風險：SPOF（靠 HA 解決）、Noisy Neighbor、VM Sprawl</li>
+<li><b>Container</b>：<b>共用 Host OS kernel</b>（Linux <b>namespaces</b> 隔離 + <b>cgroups</b> 限資源）、MB 級、秒速開、安全邊界比 VM 薄；Linux container 需 Linux kernel</li>
+<li><b>Image</b>（Dockerfile 建置、唯讀、放 Registry）→ <b>Container</b>（ephemeral）+ <b>Volume</b>（持久資料）；Runtime：Docker / <code>containerd</code>；編排：<b>Kubernetes</b>；Cisco IOS-XE 支援 <b>App Hosting / IOx</b></li>
+<li><b>vSwitch / vDS</b>：VM vNIC → vSwitch → pNIC → 實體 switch（<b>802.1Q trunk</b> 載多 VLAN）</li>
+<li><b>Container 網絡</b>：<b>Bridge</b>（預設 <code>docker0</code> + NAT）、<b>Host</b>（共用 host IP/port）、<b>Overlay</b>（VXLAN 跨主機）、<b>None</b>（純 loopback）</li>
 </ul></div>
-<div class="box exam"><span class="label">📘 課程速記（v2.0 冇列出）</span><ul>
-<li>五特徵：self-service、elasticity、network access、pooling、measured</li>
-<li>IaaS：你由 OS 起；PaaS：你管 app + data；SaaS：乜都唔使管</li>
-<li>Public、private（一間）、community（一群）、hybrid（混合、bursting）</li>
-<li>CapEx = 買；OpEx = 月費</li>
-<li>VRF = 多張 routing table；context = 多個 firewall</li>
-<li>Virtualization 一變多；clustering 多變一</li>
+<div class="box note"><span class="label">📘 課程速記（v2.0 冇列出）</span><ul>
+<li>NIST 五特徵：self-service、elasticity、network access、pooling、measured</li>
+<li>IaaS：你由 OS 起；PaaS：你管 app + data；SaaS：你仍然管 <b>Data</b>、用戶同權限</li>
+<li>Public、private（一間）、community（一群）、hybrid（混合、cloud bursting）；CapEx = 買、OpEx = 月費</li>
+<li>VRF = 多張 routing table（L3 分隔）；context = 多個 firewall；Virtualization 一變多、clustering 多變一</li>
 </ul></div>
 </main>
 </body>

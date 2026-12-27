@@ -33,13 +33,14 @@
 
 Echo request   SRC 10.0.0.1   DST 10.1.0.1   ----&gt;
 Echo reply     SRC 10.1.0.1   DST 10.0.0.1   &lt;----</code></pre>
-<div class="box exam"><span class="label">⭐ 考試重點：三種結果</span>
+<div class="box exam"><span class="label">⭐ 考試重點：常見結果符號</span>
 <table>
 <tr><th>符號</th><th>意思</th><th>常見原因</th></tr>
 <tr><td><code>!!!!!</code></td><td>成功</td><td>—</td></tr>
 <tr><td><code>.!!!!</code></td><td>第一個 timeout，之後成功</td><td><b>正常</b>：第一個 packet 等 ARP</td></tr>
 <tr><td><code>.....</code></td><td>2 秒內冇 reply</td><td>冇 route、對方冇開機、回程有問題、firewall 靜靜丟咗</td></tr>
-<tr><td><code>UUUUU</code></td><td>Destination unreachable</td><td>中途 router 主動拒絕，例如被 <b>ACL</b> 擋</td></tr>
+<tr><td><code>UUUUU</code></td><td>Destination unreachable</td><td>中途 router <b>冇 route</b> 去目的地，或者被 <b>ACL</b> 主動擋咗</td></tr>
+<tr><td><code>MMMMM</code></td><td>Could not fragment</td><td>開咗 <code>df-bit</code>（Don't Fragment），但 packet 大過沿途 <b>MTU</b>（收到 ICMP Type 3 Code 4）</td></tr>
 </table>
 </div>
 <pre class="plain"><code>R1#<b>ping 10.1.0.1</b>
@@ -71,7 +72,7 @@ Source address or interface: <b>10.0.1.1</b>
 ...
 Packet sent with a source address of 10.0.1.1
 .....</code></pre>
-<p>今次失敗，即刻知道問題同 <b>source subnet 10.0.1.0/24</b> 有關，去 R4 檢查回程 route。一行寫法：<code>ping 10.1.2.10 source 10.0.1.1</code>。</p>
+<p>今次失敗，即刻知道問題同 <b>source subnet 10.0.1.0/24</b> 有關，去 R4 檢查回程 route。一行寫法：<code>ping 10.1.2.10 source 10.0.1.1</code>。如果要測沿途 <b>Path MTU</b>，可加大小同 <code>df-bit</code>：<code>ping 10.1.2.10 size 1500 df-bit</code>（如果中途有 link MTU 細過 1500，例如 GRE/IPsec tunnel，就會回 <code>M</code>）。</p>
 <div class="box warn"><span class="label">⚠️ 常見錯誤</span><p>由 router ping 通就報「network 冇問題」。Router 的 source IP 同用戶唔同，回程 route 同 ACL 都可能唔同。測試用戶問題，就要用<b>用戶嗰邊的 source</b>。</p></div>
 
 <h2>3. Traceroute</h2>
@@ -88,8 +89,16 @@ R1#<b>traceroute 10.1.2.10</b>
   2 10.1.0.1 36 msec 36 msec 40 msec
   3  *  *  *
   4  *  *  *</code></pre>
-<p>第二個例子：去到 <b>10.1.0.1</b> 之後就冇回應，所以由嗰部 router（同佢下一跳）開始查。撳 <b>Ctrl-Shift-6</b> 停止。如果只係中間一個 hop 出 <code>* * *</code>，後面仲有回應，就只係嗰部 router 唔回覆，唔係斷咗。</p>
-<div class="box note"><span class="label">📝 用咩 protocol</span><p>Slide 用 ICMP echo 解釋。實際上 <b>Windows</b> 的 <code>tracert</code> 用 ICMP；<b>Cisco IOS 同 Linux</b> 的 <code>traceroute</code> default 送 <b>UDP</b>，回來的仍然係 ICMP。Firewall 只放行 ICMP 時，兩者結果可以唔同。</p></div>
+<p>第二個例子：去到 <b>10.1.0.1</b> 之後就冇回應，所以由嗰部 router（同佢下一跳）開始查。撳 <b>Ctrl-Shift-6</b> 停止。如果只係中間一個 hop 出 <code>* * *</code>，後面仲有回應，就只係嗰部 router 唔回覆，唔係斷咗。想指定 source（類似 extended ping）可以用 <b>extended traceroute</b>：<code>traceroute 10.1.2.10 source 10.0.1.1</code>。</p>
+<table>
+<tr><th>Traceroute 符號</th><th>意思（對應 ICMP Type 3 Code）</th></tr>
+<tr><td><code>*</code></td><td>該次 probe timeout（冇回覆）</td></tr>
+<tr><td><code>!N</code></td><td>Network unreachable（Code 0：router 冇 route）</td></tr>
+<tr><td><code>!H</code></td><td>Host unreachable（Code 1：最後一跳搵唔到 host）</td></tr>
+<tr><td><code>!P</code></td><td>Protocol unreachable（Code 2：對方唔支援該 protocol）</td></tr>
+<tr><td><code>!A</code></td><td>Administratively prohibited（Code 13：被 ACL / firewall 明確擋咗）</td></tr>
+</table>
+<div class="box note"><span class="label">📝 用咩 protocol 同點樣結束</span><p><b>Cisco IOS 同 Linux</b> 的 <code>traceroute</code> default 送 <b>UDP</b>（由高 port 33434 遞增），中途回 ICMP Time Exceeded，到達最終目的地時因為對方冇開該 UDP port，會回 <b>ICMP Port Unreachable（Type 3 Code 3）</b>作為結束。<b>Windows</b> 的 <code>tracert</code> 則送 <b>ICMP Echo Request</b>，去到終點回 <b>ICMP Echo Reply</b> 結束。Firewall 只放行 ICMP 時，兩者結果可以唔同。</p></div>
 
 <h2>4. 每一層用咩工具</h2>
 <table>
@@ -119,24 +128,41 @@ R1#<b>traceroute 10.1.2.10</b>
 </table>
 <pre class="plain"><code>SW1(config)#<b>monitor session 1 source interface g1/0/3 both</b>
 SW1(config)#<b>monitor session 1 destination interface g1/0/24</b>
+! add "encapsulation replicate" to preserve 802.1Q VLAN tags
 
 R1#<b>monitor capture CAP interface g0/0/1 both</b>
 R1#<b>monitor capture CAP match ipv4 any any</b>
 R1#<b>monitor capture CAP start</b>
 R1#<b>monitor capture CAP stop</b>
 R1#<b>show monitor capture CAP buffer brief</b>
+R1#<b>show monitor capture CAP buffer detailed</b>
 R1#<b>monitor capture CAP export tftp://10.0.0.100/cap.pcap</b></code></pre>
-<div class="box exam"><span class="label">⭐ 考試重點：見到乜 → 係乜</span>
+<div class="box warn"><span class="label">⚠️ SPAN 兩大注意事項</span><p>(1) <b>Destination port</b>（接 Wireshark 部機）唔會再做正常 switch forwarding，只會接收複製過來的 traffic。(2) 預設 SPAN 會剝走 802.1Q tag；如果要保留 trunk 上的 VLAN tag 嚟排錯，destination 要加 <b><code>encapsulation replicate</code></b>。</p></div>
+<div class="box exam"><span class="label">⭐ 考試重點：Packet Capture 見到乜 → 係乜（Topic 2.4）</span>
 <table>
 <tr><th>Capture 入面</th><th>意思</th></tr>
 <tr><td><b>ARP request</b> 重複，冇 reply</td><td>對方唔喺呢個 segment：線、VLAN、IP 錯，或者關咗機</td></tr>
+<tr><td><b>ARP 問緊遠端 subnet IP</b> / 唔存在的 gateway</td><td>Client 的 <b>subnet mask 設得太短</b>（誤當遠端係同 subnet），或者 <b>default gateway 設錯</b></td></tr>
+<tr><td>Ethernet header <b>802.1Q tag 錯 / 冇 tag</b></td><td>Trunk 嘅 VLAN 設定唔夾，或者 <b>Native VLAN mismatch</b></td></tr>
 <tr><td>SYN → SYN-ACK → ACK</td><td>TCP 通，去查 application</td></tr>
 <tr><td><b>SYN 重複</b>，冇回應</td><td>去程或者回程丟咗：routing，或者 firewall / ACL <b>靜靜丟棄</b></td></tr>
 <tr><td>SYN → <b>RST</b></td><td>被<b>拒絕</b>：通常係去到部機，但嗰個 <b>port 冇開</b>。中途的 firewall 都可以代佢回 RST</td></tr>
-<tr><td>ICMP destination unreachable</td><td>Router 冇 route，或者 ACL 擋咗（administratively prohibited）</td></tr>
-<tr><td>DHCP Discover 重複，冇 Offer</td><td>只知道收唔到回覆。可能去唔到 server（relay、VLAN），亦可能 server 收到但 pool 派晒，或者 Offer 返嚟時俾 DHCP snooping 丟咗。喺 server 嗰邊再睇（Section 23）</td></tr>
-<tr><td>DNS query 有，response 冇</td><td>只知道收唔到回覆。可能去唔到 server、server 冇開 DNS service，或者回程被擋。先 ping server，再試第二部 DNS server</td></tr>
+<tr><td>IP <code>DF=1</code> 後收到 <b>ICMP Type 3 Code 4</b></td><td><b>MTU / Fragmentation 問題</b>（Fragmentation Needed）：packet 大過沿途 MTU，用 <code>ping &lt;dst&gt; size 1500 df-bit</code> 驗證會出 <code>M</code></td></tr>
+<tr><td>同一 packet 重複出現、<b>TTL 逐次減 1</b>，再出 ICMP Time Exceeded</td><td><b>Routing loop</b>（packet 喺幾部 router 之間兜圈直到 TTL=0）</td></tr>
+<tr><td><b>單方向 flow</b>（只捉到去程，見唔到回程）</td><td><b>Asymmetric routing</b>（去回行唔同路徑；若經 stateful firewall 會因見唔到完整交握而擋走）</td></tr>
+<tr><td>TCP <b><code>ZeroWindow</code></b></td><td>接收端 buffer 滿咗叫對方停一停（host / application 效能樽頸，唔一定係 network 斷）</td></tr>
+<tr><td>DHCP Discover 重複，冇 Offer</td><td>收唔到回覆：可能去唔到 server（relay、VLAN），亦可能 pool 派晒或被 DHCP snooping 丟咗（見 <a href="s23.html">Section 23</a>）</td></tr>
+<tr><td>DNS query 有，response 冇</td><td>收唔到回覆：去唔到 server、service 冇開或回程被擋。先 ping server，再試第二部 DNS server</td></tr>
 <tr><td>好多 TCP retransmission</td><td>掉 packet：塞車、duplex mismatch、線壞</td></tr>
+</table>
+<h4>常見 ICMP Type 3（Destination Unreachable）Code</h4>
+<table>
+<tr><th>Code</th><th>名稱</th><th>典型原因</th></tr>
+<tr><td><b>0</b></td><td>Network Unreachable</td><td>Router 冇 route 去目的地 subnet</td></tr>
+<tr><td><b>1</b></td><td>Host Unreachable</td><td>最後一跳搵唔到該 host（例如 ARP 失敗）</td></tr>
+<tr><td><b>3</b></td><td>Port Unreachable</td><td>對方該 UDP port 冇開（亦係 UDP traceroute 到達終點嘅回覆）</td></tr>
+<tr><td><b>4</b></td><td>Fragmentation Needed &amp; DF Set</td><td>Packet 大過沿途 MTU 且 <code>DF=1</code></td></tr>
+<tr><td><b>13</b></td><td>Administratively Prohibited</td><td>被 ACL / Firewall 主動拒絕</td></tr>
 </table>
 </div>
 <h3>例題：係 routing 定 firewall？</h3>
@@ -147,7 +173,31 @@ R1#<b>monitor capture CAP export tftp://10.0.0.100/cap.pcap</b></code></pre>
 4    8.100  10.1.1.10   10.2.2.20    ICMP echo request
 5    8.112  10.2.2.20   10.1.1.10    ICMP echo reply</code></pre>
 <p>Ping 有來有回，即係兩個方向的 <b>routing 都冇問題</b>。但 TCP 443 連 RST 都冇，即係有嘢<b>丟咗</b>佢：查沿路的 ACL 同 firewall，連 server 自己的 firewall。</p>
-<p>想知<b>當時</b>發生過乜，睇 <code>show logging</code>：有冇 interface up / down、OSPF neighbor 斷咗。讀法見 <a href="s34.html">Section 34</a>。</p>
+
+<h2>6. 睇 <code>show logging</code> 輸出（Topic 2.4）</h2>
+<p>用 <code>show logging</code> 可以睇設備記錄低嘅歷史事件；如果係經 <b>SSH / Telnet</b> 遠端連入去，預設畫面唔會即時彈出 syslog，要打 <b><code>terminal monitor</code></b> 先會實時顯示（Console 預設開咗）。Syslog 格式同 severity level 詳見 <a href="s34.html">Section 34</a>。</p>
+<pre class="plain"><code>SW1#<b>show logging</b>
+%LINK-3-UPDOWN: Interface Gi0/1, changed state to down
+%LINEPROTO-5-UPDOWN: Line protocol on Gi0/1, changed state to down
+%CDP-4-NATIVE_VLAN_MISMATCH: Native VLAN mismatch on Gi0/24 (1),
+  with SW2 Gi0/24 (99).
+%PM-4-ERR_DISABLE: psecure-violation error detected on Gi0/5,
+  putting Gi0/5 in err-disable state
+%SW_MATM-4-MACFLAP_NOTIF: Host 0050.56ab.1234 in vlan 10 is
+  flapping between port Gi0/1 and port Gi0/2
+%OSPF-5-ADJCHG: Process 1, Nbr 2.2.2.2 on Gi0/0 from FULL to DOWN,
+  Neighbor Down: Dead timer expired</code></pre>
+<div class="box exam"><span class="label">⭐ 考試重點：常見 Syslog 訊息 → 第一步查乜</span>
+<table>
+<tr><th>Syslog 訊息</th><th>意思與第一步</th></tr>
+<tr><td><code>%LINK-3-UPDOWN</code></td><td><b>L1</b> 實體狀態變動：查網線、SFP、對端電源或 <code>shutdown</code></td></tr>
+<tr><td><code>%LINEPROTO-5-UPDOWN</code></td><td><b>L2</b> protocol 狀態變動：查 encapsulation、keepalive、clock rate 或上層連結</td></tr>
+<tr><td><code>%CDP-4-NATIVE_VLAN_MISMATCH</code></td><td>Trunk 兩端 <b>native VLAN 唔同</b>：核對 <code>switchport trunk native vlan</code></td></tr>
+<tr><td><code>%PM-4-ERR_DISABLE</code></td><td>Port 觸發安全或錯誤保護進入 <b>err-disabled</b>：睇後面原因（如 <code>psecure-violation</code>、<code>bpduguard</code>）並用 <code>show interfaces status err-disabled</code></td></tr>
+<tr><td><code>%SW_MATM-4-MACFLAP_NOTIF</code></td><td>同一個 MAC 不停喺兩個 port 之間跳動：典型 <b>Layer 2 loop</b>（查 STP 或誤接迴路）</td></tr>
+<tr><td><code>%OSPF-5-ADJCHG</code></td><td>OSPF neighbor 狀態改變（如 FULL → DOWN）：查 link 斷、Hello/Dead timer、MTU 或 ACL 擋 OSPF</td></tr>
+</table>
+</div>
 
 <h2>自我測驗 Self-test</h2>
 <details class="q"><summary>Q1. R1 ping 新設定的 R2，見到 <code>.!!!!</code>。要唔要排錯？</summary><p>唔使。第一個 packet 等 ARP 而 timeout，屬正常。</p></details>
@@ -162,16 +212,16 @@ R1#<b>monitor capture CAP export tftp://10.0.0.100/cap.pcap</b></code></pre>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
-<li><code>!</code> 得、<code>.</code> 冇人應、<code>U</code> 有人拒絕</li>
+<li><code>!</code> 得、<code>.</code> 冇人應、<code>U</code> 冇 route 或被 ACL 擋、<code>M</code> 超出 MTU 唔可分片</li>
 <li>Default：5 個、100 bytes、timeout 2 秒</li>
 <li><code>.!!!!</code> 正常（ARP）</li>
 <li>Router 發的 packet，source = 出口 interface</li>
-<li><code>ping x.x.x.x source y.y.y.y</code> 測回程</li>
-<li>Traceroute：TTL 遞增 + ICMP Time Exceeded；IOS 用 UDP、Windows 用 ICMP</li>
-<li><code>* * *</code> → 由最後有回應的 hop 開始查</li>
-<li>Ctrl-Shift-6 停止</li>
-<li>Gateway → 遠端 IP → FQDN → port，逐步 test</li>
-<li>Capture：SYN 冇回應 = 被丟；RST = 被拒絕，多數係 port 冇開；ARP 冇 reply = L1/L2</li>
+<li><code>ping x.x.x.x source y.y.y.y</code> 測回程；<code>size 1500 df-bit</code> 測 Path MTU</li>
+<li>Traceroute：TTL 遞增 + ICMP Time Exceeded；IOS 用 UDP（終點回 <b>ICMP Type 3 Code 3</b>）、Windows 用 ICMP（終點回 Echo Reply）；支援 <code>source</code>；符號 <code>!N</code> / <code>!H</code> / <code>!P</code> / <code>!A</code></li>
+<li><code>* * *</code> → 由最後有回應的 hop 開始查；Ctrl-Shift-6 停止</li>
+<li>SPAN destination port 唔做正常 forwarding，保留 VLAN tag 要加 <code>encapsulation replicate</code>；EPC 用 <code>show monitor capture CAP buffer detailed</code></li>
+<li>Capture：ARP 問遠端 = mask 過短；802.1Q tag 錯 = VLAN/native mismatch；ICMP Type 3 Code 0/1/3/4/13；TTL 遞減重複 = routing loop；單向 = asymmetric；TCP ZeroWindow = buffer 滿</li>
+<li><code>show logging</code>（SSH 要開 <code>terminal monitor</code>）：認得 <code>LINK-3-UPDOWN</code>、<code>LINEPROTO-5-UPDOWN</code>、<code>NATIVE_VLAN_MISMATCH</code>、<code>ERR_DISABLE</code>、<code>MACFLAP_NOTIF</code>、<code>OSPF-5-ADJCHG</code></li>
 </ul></div>
 </main>
 </body>

@@ -33,9 +33,9 @@
 <tr><th></th><th>Hub</th><th>Switch</th></tr>
 <tr><td>OSI layer</td><td>Layer 1</td><td>Layer 2（同 Layer 1）</td></tr>
 <tr><td>識唔識 MAC address</td><td>唔識</td><td>識，有 MAC address table</td></tr>
-<tr><td>Duplex</td><td><b>Half</b>：唔可以同時收同發</td><td>實際上都係 <b>full</b>：同時收發</td></tr>
+<tr><td>Duplex</td><td><b>Half</b>：唔可以同時收同發</td><td>實際上都係 <b>full</b>：同時收發（若設成 half-duplex 仍會用 CSMA/CD）</td></tr>
 <tr><td>Collision domain</td><td>全部 host 共用<b>一個</b></td><td><b>每個 port 一個</b></td></tr>
-<tr><td>Collision detection</td><td>要，CSMA/CD</td><td>唔需要</td></tr>
+<tr><td>Collision detection</td><td>要，CSMA/CD</td><td>唔需要（full-duplex 時；half-duplex port 仍會行 CSMA/CD）</td></tr>
 <tr><td>收到 frame</td><td>一定 flood 去所有其他 port</td><td>知道位置就只送去嗰個 port</td></tr>
 </table>
 </div>
@@ -43,11 +43,12 @@
 <div class="box warn"><span class="label">⚠️ Security 上的分別</span><p>插喺 hub 的機可以收到所有人的 traffic。Switch 學識 MAC 之後，unicast 只會去目標 port，其他人睇唔到。</p></div>
 
 <h2>2. Switch 點樣運作</h2>
-<div class="box exam"><span class="label">⭐ 考試重點：三個動作</span>
+<div class="box exam"><span class="label">⭐ 考試重點：Switch 的運作動作</span>
 <ol>
 <li><b>Learn</b>：睇 frame 的 <b>source MAC</b>，將「MAC ↔ 入口 port」記入 MAC address table</li>
-<li><b>Forward</b>：睇 <b>destination MAC</b>，table 有記錄就只送去嗰個 port</li>
-<li><b>Flood</b>：destination 係 broadcast，或者係 table 冇的 unicast（<b>unknown unicast</b>），就送去<b>除咗入口之外</b>所有 port</li>
+<li><b>Forward</b>：睇 <b>destination MAC</b>，table 有記錄（且唔係同一個入口 port）就只送去嗰個 port</li>
+<li><b>Flood</b>：destination 係 broadcast、table 冇的 unicast（<b>unknown unicast</b>），或者 <b>multicast</b>（除非開咗 <b>IGMP snooping</b>，否則一樣 flood），就送去同一個 VLAN 入面<b>除咗入口之外</b>所有 port</li>
+<li><b>Filter / Drop</b>：如果 <b>source MAC 同 destination MAC 喺同一個 port</b>（例如嗰個 port 後面接住一部 hub），switch 唔會送返出去，直接過濾丟棄</li>
 </ol>
 </div>
 <h3>逐步例子：兩部 switch</h3>
@@ -73,8 +74,8 @@
 </table>
 <div class="box tip"><span class="label">💡 留意兩點</span><p>(1) 一個 port 可以對應<b>多個</b> MAC，例如 Switch 2 的 Port 24，因為後面係另一部 switch。(2) 4.4.4 從來冇送過嘢，所以兩部 switch 都唔識佢。Switch <b>只會由 source 學</b>，被人搵唔會令佢出現喺 table。</p></div>
 <p>收到 flood 的機，如果 destination MAC 唔係自己，網卡會直接<b>丟棄</b>個 frame。</p>
-<h3>Aging</h3>
-<p>MAC address table 的 dynamic entry default <b>300 秒</b>冇見過 traffic 就會刪走，咁設備搬咗去第二個 port，舊記錄就唔會永遠留低。查看指令：</p>
+<h3>Aging 同 MAC Flapping</h3>
+<p>MAC address table 的 dynamic entry default <b>300 秒</b>冇見過 traffic 就會刪走；<b>每當再收到來自該 source MAC 的 frame，計時器就會重設為 300 秒</b>。如果同一個 MAC 突然喺<b>另一個 port</b> 出現，switch 唔會等 300 秒，而係<b>即時覆寫</b>指向新 port——咁設備搬位先唔會斷線。但若見到同一個 MAC 不停喺兩個 port 之間來回跳動（<b>MAC flapping</b>），通常係 <b>Layer 2 loop</b> 的訊號。查看指令：</p>
 <pre class="plain"><code>Switch1#<b>show mac address-table</b>
           Mac Address Table
 -------------------------------------------
@@ -109,7 +110,7 @@ Vlan    Mac Address       Type        Ports
 <tr><td>Subnet 之間 routing</td><td><b>唔可以</b></td><td>可以</td><td>可以</td></tr>
 <tr><td>Interface 種類</td><td>Ethernet</td><td>通常只有 Ethernet</td><td>Ethernet、Serial、DSL 等</td></tr>
 <tr><td>Port 數目</td><td>多</td><td>多</td><td>少</td></tr>
-<tr><td>轉發 broadcast</td><td>會</td><td>同一 VLAN 內會</td><td><b>Default 唔會</b></td></tr>
+<tr><td>轉發 broadcast</td><td>會</td><td>同一 VLAN 內會，跨 VLAN 唔會</td><td><b>Default 唔會</b></td></tr>
 <tr><td>用喺</td><td>接 end hosts</td><td>大廈內 VLAN 之間</td><td>WAN、Internet 出口</td></tr>
 </table>
 </div>
@@ -118,8 +119,8 @@ Vlan    Mac Address       Type        Ports
 <h2>5. 其他 network components</h2>
 <table>
 <tr><th>類別</th><th>設備</th><th>做乜</th></tr>
-<tr><td>Security</td><td>Cisco ASA <b>firewall</b></td><td>按 rules 放行或者擋 traffic</td></tr>
-<tr><td>Security</td><td>FirePOWER <b>IPS</b></td><td>檢查 traffic 內容，見到攻擊就擋</td></tr>
+<tr><td>Security</td><td>Cisco ASA / <b>Secure Firewall (FTD)</b></td><td>按 rules 放行或者擋 traffic（FTD 整合次世代 firewall 同 IPS）</td></tr>
+<tr><td>Security</td><td>FirePOWER / <b>Secure Firewall IPS</b></td><td>檢查 traffic 內容，見到攻擊就擋</td></tr>
 <tr><td>Wireless</td><td><b>Access Point</b></td><td>將無線設備接入有線 network</td></tr>
 <tr><td>Wireless</td><td><b>Wireless LAN Controller</b></td><td>集中管理好多部 AP</td></tr>
 <tr><td>Collaboration</td><td>Unified Communications Manager、IP phone、TelePresence、Webex</td><td>電話、視像會議</td></tr>
@@ -131,7 +132,7 @@ Vlan    Mac Address       Type        Ports
 <details class="q"><summary>Q1. Switch 啱啱開機。PC2（0002.2222.000B，F0/2）送 frame 俾 PC3。Switch 會記低乜？點樣轉發？</summary><p>記低 0002.2222.000B = F0/2（source）。未識 PC3，所以 flood 去除咗 F0/2 之外所有 port。</p></details>
 <details class="q"><summary>Q2. Table 只有 0001.1111.000A = F0/1。PC4（F0/4）送 frame 俾 PC1。之後 table 有乜？Frame 去邊？</summary><p>加多一條 0004.4444.000D = F0/4。PC1 已知，所以 frame 只送去 F0/1。</p></details>
 <details class="q"><summary>Q3. PC1 收到一個 destination MAC 係 PC3 的 frame，點處理？</summary><p>丟棄。Frame 係 flood 過嚟，唔係俾佢。</p></details>
-<details class="q"><summary>Q4. 24-port switch 插咗 10 部 PC，全部喺同一個 VLAN。幾多個 collision domains？幾多個 broadcast domains？</summary><p>10 個 collision domains（每個用緊的 port 一個），1 個 broadcast domain。</p></details>
+<details class="q"><summary>Q4. 24-port switch 插咗 10 部 PC，全部喺同一個 VLAN。幾多個 collision domains？幾多個 broadcast domains？</summary><p>10 個 collision domains（計法一：每個<b>用緊的 port</b> 一個；若題目問部 switch 本身共有幾多個 port 級別 collision domains，則答 24 個——視乎題目問法），1 個 broadcast domain。</p></details>
 <details class="q"><summary>Q5. 點解 hub 要用 CSMA/CD，full-duplex switch 唔使？</summary><p>Hub 全部機共用一個 collision domain，同時送會撞。Full-duplex 每條線收發分開，只有兩個端點，唔會有 collision。</p></details>
 <details class="q"><summary>Q6. 一個 port 對應住三個 MAC address，係咪有問題？</summary><p>唔一定。後面可能係另一部 switch、hub 或者 access point。</p></details>
 <details class="q"><summary>Q7. PC 192.168.1.10/24 想連 192.168.2.10/24，兩部都接落同一部 Layer 2 switch。通唔通？</summary><p>唔通。唔同 subnet 要有 Layer 3 設備 route；Layer 2 switch 做唔到。</p></details>
@@ -139,11 +140,11 @@ Vlan    Mac Address       Type        Ports
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
-<li>Learn 睇 source；forward 睇 destination；唔識或者 broadcast 就 flood（入口除外）</li>
+<li>Learn 睇 source；forward 睇 destination；unknown unicast、broadcast 同 multicast（除非開咗 IGMP snooping）就 flood（入口除外）；同 port 就 filter/drop</li>
 <li>Hub L1、half duplex、一個 collision domain、CSMA/CD</li>
-<li>Switch L2、full duplex、每 port 一個 collision domain</li>
+<li>Switch L2、full duplex、每 port 一個 collision domain（half-duplex port 仍會行 CSMA/CD）</li>
 <li>Router 每個 interface 一個 broadcast domain，default 唔轉發 broadcast</li>
-<li>MAC table aging default 300 秒；<code>show mac address-table</code></li>
+<li>MAC table aging default 300 秒（收到 frame 即重設）；同 MAC 喺新 port 出現即覆寫（不停跳 = MAC flapping / L2 loop）；<code>show mac address-table</code></li>
 <li>冇送過 traffic 的機唔會出現喺 table</li>
 <li>L3 switch：route VLAN 之間、Ethernet port 多；router：WAN interface、port 少</li>
 <li>Subnet 之間一定要 L3 設備</li>

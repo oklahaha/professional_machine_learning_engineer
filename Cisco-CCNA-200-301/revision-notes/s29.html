@@ -33,10 +33,10 @@
 <h2>2. 三種 NAT</h2>
 <div class="box exam"><span class="label">⭐ 考試重點</span>
 <table>
-<tr><th></th><th>Static NAT</th><th>Dynamic NAT</th><th>PAT（overload）</th></tr>
+<tr><th></th><th>Static NAT</th><th>Dynamic NAT</th><th>Dynamic PAT（overload）</th></tr>
 <tr><td>對應</td><td>永久 <b>1 : 1</b></td><td>臨時 1 : 1，由 pool 派</td><td><b>多 : 1</b></td></tr>
 <tr><td>靠乜分辨</td><td>IP</td><td>IP</td><td><b>IP + port</b></td></tr>
-<tr><td>外面可以主動連入？</td><td><b>可以</b></td><td>唔可以</td><td>唔可以</td></tr>
+<tr><td>外面可以主動連入？</td><td><b>可以</b></td><td>唔可以</td><td>唔可以（除非設 Static PAT）</td></tr>
 <tr><td>30 部 host 要幾多 public IP</td><td>30</td><td>30（同時上網的數目）</td><td><b>1</b></td></tr>
 <tr><td>典型用途</td><td>Web server、mail server</td><td>少用</td><td>所有用戶上網</td></tr>
 </table>
@@ -76,17 +76,25 @@ Pro  Inside global    Inside local   Outside local       Outside global
 tcp  203.0.113.3:80   10.0.1.10:80   203.0.113.20:45849  203.0.113.20:45849
 ---  203.0.113.3      10.0.1.10      ---                 ---</code></pre>
 <p>Static translation <b>雙向</b>：入站時 destination .3 轉成 10.0.1.10；server 主動出去時 source 轉成 .3。最尾 <code>---</code> 嗰行永久存在，就算冇 traffic。</p>
+<h3>Static PAT（Port Forwarding）</h3>
+<p>如果只有一個 public IP，但又想俾 Internet 主動連入內部 server 嘅指定服務（例如 Web 或 Mail），可以只映射<b>特定 TCP / UDP port</b>：</p>
+<pre class="plain"><code>R1(config)#<b>ip nat inside source static tcp 10.0.1.10 80 203.0.113.2 80</b>
+R1(config)#<b>ip nat inside source static tcp 10.0.1.11 25 203.0.113.2 25</b></code></pre>
+<p>同一個 public IP（203.0.113.2）按唔同 port 轉發去唔同內部 server，外面亦可以主動連入。</p>
 
 <h2>5. Dynamic NAT</h2>
 <pre class="plain"><code>R1(config)#<b>interface f2/0</b>
 R1(config-if)#<b>ip nat inside</b>
 R1(config)#<b>ip nat pool Flackbox 203.0.113.4 203.0.113.14 netmask 255.255.255.240</b>
+! Or use prefix-length instead of netmask:
+! ip nat pool Flackbox 203.0.113.4 203.0.113.14 prefix-length 28
 R1(config)#<b>access-list 1 permit 10.0.2.0 0.0.0.255</b>
-R1(config)#<b>ip nat inside source list 1 pool Flackbox</b></code></pre>
+R1(config)#<b>ip nat inside source list 1 pool Flackbox</b>
+! Named ACLs also work: ip nat inside source list NAT-ACL pool Flackbox</code></pre>
 <ol>
 <li>標明 inside 同 outside interface</li>
-<li><b>Pool</b>：可以派的 public IP</li>
-<li><b>ACL</b>：邊啲內部 IP 要轉（permit = 要轉）</li>
+<li><b>Pool</b>：可以派的 public IP，可用 <code>netmask</code> 或 <code>prefix-length</code></li>
+<li><b>ACL</b>：邊啲內部 IP 要轉（permit = 要轉；numbered 或 named ACL 都可以）</li>
 <li>將 ACL 同 pool <b>綁埋</b></li>
 </ol>
 <p>第一部出去的機攞 .4，第二部 .5，如此類推。Pool 有 11 個 IP，<b>第 12 部就會失敗</b>，要等前面的 translation timeout。</p>
@@ -98,7 +106,7 @@ R1(config)#<b>ip nat inside source list 1 pool Flackbox</b></code></pre>
 <tr><td>10.0.2.12:<b>49152</b></td><td>203.0.113.4:<b>4098</b></td><td>198.51.100.11:80</td></tr>
 <tr><td>10.0.2.13:<b>49152</b></td><td>203.0.113.4:<b>4099</b></td><td>198.51.100.11:80</td></tr>
 </table>
-<p>兩部機用同一個 source port、去同一部 server、共用同一個 public IP，靠 4098 同 4099 分開。</p>
+<p>兩部機用同一個 source port、去同一部 server、共用同一個 public IP，靠 4098 同 4099 分開。Port number 係 16-bit，每個 public IP 理論上支援約 <b>65,000</b> 個同時連線（TCP 同 UDP 分開計）；ICMP 冇 port，PAT 會改用 <b>ICMP Query ID</b> 分辨邊部機發的 ping。</p>
 <h3>方法一：Pool + overload</h3>
 <pre class="plain"><code>R1(config)#<b>ip nat inside source list 1 pool Flackbox overload</b></code></pre>
 <h3>方法二：用 outside interface 的 IP（最常見）</h3>
@@ -112,7 +120,22 @@ R1(config)#<b>access-list 1 permit 10.0.2.0 0.0.0.255</b>
 R1(config)#<b>ip nat inside source list 1 interface f0/0 overload</b></code></pre>
 <div class="box warn"><span class="label">⚠️ 漏咗 overload</span><p>同一句指令冇 <code>overload</code>，就變成普通 dynamic NAT。得一個 IP 的話，<b>只有第一部機</b>上到網，其他全部失敗。</p></div>
 
-<h2>7. 驗證同排錯</h2>
+<h2>7. NAT 處理次序（Order of Operations）</h2>
+<div class="box exam"><span class="label">⭐ 考試重點：邊個方向先 Routing、邊個先 NAT</span>
+<pre class="plain"><code>Inside --&gt; Outside:
+  Inbound ACL --&gt; [ ROUTING ] --&gt; [ NAT (src) ] --&gt; Outbound ACL
+                  (must exit an outside interface)
+
+Outside --&gt; Inside:
+  Inbound ACL --&gt; [ NAT (dst) ] --&gt; [ ROUTING ] --&gt; Outbound ACL
+                  (translate to private IP first)</code></pre>
+<ul>
+<li><b>Inside → Outside</b>：<b>Routing 先於 NAT</b>。Router 要先查 routing table，確認出口係 <code>ip nat outside</code> 先會將 source IP 轉成 inside global；所以 inside inbound ACL 見到的係<b>內部 private IP</b></li>
+<li><b>Outside → Inside</b>：<b>NAT 先於 Routing</b>。Router 先將 destination 由 inside global 轉返 inside local，再用 private IP 查 routing table 送去內部；所以 outside inbound ACL 見到的係 <b>public IP（inside global）</b></li>
+</ul>
+</div>
+
+<h2>8. 驗證同排錯</h2>
 <table>
 <tr><th>指令</th><th>用途</th></tr>
 <tr><td><code>show ip nat translations</code></td><td>而家的 translation</td></tr>
@@ -120,6 +143,19 @@ R1(config)#<b>ip nat inside source list 1 interface f0/0 overload</b></code></pr
 <tr><td><code>clear ip nat translation *</code></td><td>清走所有 <b>dynamic</b> translation。改 NAT 設定前通常要先清</td></tr>
 <tr><td><code>debug ip nat</code></td><td>即時睇每個 packet 點轉（production 小心用）</td></tr>
 </table>
+<pre class="plain"><code>R1#<b>show ip nat statistics</b>
+Total active translations: 3 (1 static, 2 dynamic; 2 extended)
+Outside interfaces:
+  FastEthernet0/0                        ! verify outside interface
+Inside interfaces:
+  FastEthernet1/0, FastEthernet2/0       ! verify inside interfaces
+Hits: 142  Misses: 5                     ! misses = new/unmatched
+Dynamic mappings:
+-- Inside Source
+[Id: 1] access-list 1 pool Flackbox refcount 2
+ pool Flackbox: netmask 255.255.255.240
+   start 203.0.113.4 end 203.0.113.14
+   type generic, total addresses 11, allocated 1 (9%), misses 0</code></pre>
 <h3>NAT 唔 work，順住查</h3>
 <ol>
 <li><code>show ip nat statistics</code>：inside 同 outside 有冇<b>掉轉</b>或者漏咗標明</li>
@@ -132,7 +168,7 @@ R1(config)#<b>ip nat inside source list 1 interface f0/0 overload</b></code></pr
 <h2>自我測驗 Self-test</h2>
 <details class="q"><summary>Q1. 內部 PC 192.168.1.5 經 NAT 變 203.0.113.9，連去 8.8.8.8。寫出 inside local、inside global、outside local、outside global。</summary><p>192.168.1.5、203.0.113.9、8.8.8.8、8.8.8.8。</p></details>
 <details class="q"><summary>Q2. 公司有 200 個用戶，得一個 public IP。用邊種 NAT？邊個 keyword？</summary><p>PAT；<code>overload</code>。</p></details>
-<details class="q"><summary>Q3. Mail server 要接收 Internet 寄嚟的 email。用邊種 NAT？點解唔用 PAT？</summary><p>Static NAT，因為外面要有固定 IP 主動連入。Dynamic 同 PAT 嘅 translation 由內部先出去先會建立。</p></details>
+<details class="q"><summary>Q3. Mail server 要接收 Internet 寄嚟的 email。用邊種 NAT？點解唔用 Dynamic PAT？</summary><p>Static NAT（或如果得一個 public IP，用 <b>Static PAT / port forwarding</b> 轉發 TCP 25），因為外面要有固定地址主動連入。Dynamic NAT 同 Dynamic PAT（<code>overload</code>）的 translation 要由內部先出去先會建立。</p></details>
 <details class="q"><summary>Q4. 寫指令：pool 叫 FlackboxNAT，100.1.2.3 至 100.1.2.10，mask /27。</summary><p><code>ip nat pool FlackboxNAT 100.1.2.3 100.1.2.10 netmask 255.255.255.224</code>。</p></details>
 <details class="q"><summary>Q5. PAT 之下兩部 PC 啱啱好用同一個 source port。Router 點處理？</summary><p>將其中一個轉成另一個未用的 port，喺 translation table 記低，回程靠呢個 port 分辨。</p></details>
 <details class="q"><summary>Q6. 設完 PAT，只有一部 PC 上到網。最可能漏咗乜？</summary><p><code>overload</code>。</p></details>
@@ -141,13 +177,13 @@ R1(config)#<b>ip nat inside source list 1 interface f0/0 overload</b></code></pr
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
-<li>Static 1:1 永久（server）；dynamic pool 先到先得；PAT 多對一（port）</li>
-<li>Inside / outside = 邊部機；local / global = 由邊度睇</li>
-<li>One-way NAT：outside local = outside global</li>
+<li>Static 1:1 永久（server）；Static PAT（<code>static tcp/udp</code>）轉發單一 port；Dynamic pool 先到先得；Dynamic PAT 多對一（~65k ports，ICMP 用 Query ID）</li>
+<li>Inside / outside = 邊部機；local / global = 由邊度睇；One-way NAT：outside local = outside global</li>
+<li>Order of operations：<b>Inside→Outside 先 Routing 後 NAT</b>；<b>Outside→Inside 先 NAT 後 Routing</b></li>
 <li><code>ip nat inside</code> / <code>ip nat outside</code> 一定要有</li>
-<li>Static：<code>ip nat inside source static LOCAL GLOBAL</code></li>
-<li>Dynamic：pool + ACL + <code>ip nat inside source list 1 pool X</code></li>
-<li>PAT：加 <code>overload</code>；單一 IP 用 <code>interface g0/0 overload</code></li>
+<li>Static：<code>ip nat inside source static LOCAL GLOBAL</code>（Static PAT 加 <code>tcp/udp</code> 同 port）</li>
+<li>Dynamic：pool（<code>netmask</code> 或 <code>prefix-length</code>）+ ACL（numbered/named）+ <code>ip nat inside source list X pool Y</code></li>
+<li>Dynamic PAT：加 <code>overload</code>；單一 IP 用 <code>interface g0/0 overload</code></li>
 <li><code>show ip nat translations</code> / <code>statistics</code>、<code>clear ip nat translation *</code></li>
 </ul></div>
 </main>

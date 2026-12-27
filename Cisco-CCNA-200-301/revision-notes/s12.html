@@ -27,7 +27,7 @@
 </div>
 
 <h2>1. DNS：由名搵 IP</h2>
-<p><b>DNS（Domain Name System）</b>將 <b>FQDN（Fully Qualified Domain Name）</b>，例如 <code>www.cisco.com</code>，resolve 做 IP address。公司通常有內部 DNS server，負責內部 host 的名；佢答唔到，就會轉問 Internet 上的 public DNS server。</p>
+<p><b>DNS（Domain Name System）</b>將 <b>FQDN（Fully Qualified Domain Name）</b>，例如 <code>www.cisco.com</code>，resolve 做 IP address。公司通常有內部 DNS server，負責內部 host 的名；佢答唔到，就會轉問 Internet 上的 public DNS server。普通查詢用 <b>UDP 53</b>；以下情況會改用 <b>TCP 53</b>：(1) 主從 DNS server 之間的 <b>zone transfer（AXFR / IXFR）</b>；(2) 回覆過大被截斷（DNS header 設咗 <b><code>TC=1</code></b>，傳統 UDP 上限 <b>512 bytes</b>），client 會用 TCP 重問。</p>
 <h3>Cisco router 的 DNS 指令</h3>
 <pre class="plain"><code>! DNS client
 R1(config)#<b>ip domain-lookup</b>
@@ -57,8 +57,16 @@ R1(config)#<b>ip host LinuxA 172.23.4.2</b></code></pre>
 <tr><td><b>CNAME</b></td><td>別名 → 另一個名</td></tr>
 <tr><td><b>MX</b></td><td>Domain 的 mail server</td></tr>
 <tr><td><b>NS</b></td><td>邊部係負責呢個 domain 的 name server</td></tr>
-<tr><td><b>PTR</b></td><td>反過來：IP → 名</td></tr>
+<tr><td><b>PTR</b></td><td>反過來：IP → 名（Reverse DNS）</td></tr>
 </table>
+<div class="box exam"><span class="label">⭐ 考試重點：CNAME 鐵律與 PTR 反向查詢（Topic 4.4）</span>
+<ul>
+<li><b>CNAME 唔可以同其他 record 共存於同一個名</b>：所以 <b>zone apex</b>（例如 <code>example.com</code>，本身已有 SOA 同 NS）<b>嚴禁設 CNAME</b></li>
+<li><b>MX 同 NS 絕對唔可以指去 CNAME</b>：必須指去有 <b>A / AAAA</b> record 的真名（亦唔可以直接寫 IP）</li>
+<li><b>PTR 反向查詢</b>：IPv4 將 4 個 octet 倒轉放喺 <b><code>.in-addr.arpa</code></b>（例：<code>203.0.113.10</code> → <code>10.113.0.203.in-addr.arpa</code>）；IPv6 將每個 hex digit（nibble）倒轉放喺 <b><code>.ip6.arpa</code></b></li>
+<li><b>FCrDNS（Forward-Confirmed Reverse DNS）</b>：收信 server 先查 IP → PTR（得名），再正查該名 → A/AAAA（對返同一個 IP），對唔上會拒收或當 spam。查法：<code>nslookup -type=ptr 203.0.113.10</code> 或 <code>dig -x 203.0.113.10</code></li>
+</ul>
+</div>
 <h3>DNS 排錯</h3>
 <div class="box exam"><span class="label">⭐ 考試重點：徵狀 → 查邊個 record</span>
 <table>
@@ -66,9 +74,10 @@ R1(config)#<b>ip host LinuxA 172.23.4.2</b></code></pre>
 <tr><td>用 IP 開到網站，用名唔得</td><td><b>A</b>，或者 <b>CNAME</b> 指去的名</td></tr>
 <tr><td>IPv4 用戶得，IPv6 用戶唔得</td><td><b>AAAA</b></td></tr>
 <tr><td>example.com 得，www.example.com 唔得</td><td>www 的 <b>CNAME</b> 或 A</td></tr>
-<tr><td>網站正常，但<b>收唔到 email</b></td><td><b>MX</b>，再查 mail server 自己的 A</td></tr>
-<tr><td><b>寄出</b>的 email 被拒收</td><td><b>PTR</b>：好多 mail server 會反查寄件 IP</td></tr>
-<tr><td>成個 domain 乜都查唔到</td><td><b>NS</b> 有冇指錯；嗰部 name server 仲答唔答；domain 有冇過期</td></tr>
+<tr><td>網站正常，但<b>收唔到 email</b></td><td><b>MX</b>（確認冇指去 CNAME），再查 mail server 自己的 A</td></tr>
+<tr><td><b>寄出</b>的 email 被拒收</td><td><b>PTR</b> 同 <b>FCrDNS</b>：好多 mail server 會反查寄件 IP</td></tr>
+<tr><td>成個 domain 乜都查唔到</td><td><b>NS delegation / glue record</b> 有冇指錯；嗰部 name server 仲答唔答；domain 有冇過期</td></tr>
+<tr><td>內部同外部查同一個名攞到唔同 IP（或內網連去 public IP 失敗）</td><td><b>Split-horizon（Split）DNS</b>：同一 domain 分 internal / external 兩份 zone，檢查 client 有冇指啱內部 DNS server</td></tr>
 </table>
 </div>
 <pre class="plain"><code>C:\&gt; <b>nslookup www.example.com</b>
@@ -83,15 +92,24 @@ Aliases:  www.example.com
 C:\&gt; <b>nslookup -type=mx example.com</b>
 example.com   MX preference = 10, mail exchanger = mail.example.com
 
+C:\&gt; <b>nslookup www.example.com 8.8.8.8</b>       ! query a specific server
+C:\&gt; <b>nslookup -type=ptr 203.0.113.10</b>        ! reverse DNS lookup
+
 $ <b>dig example.com AAAA +short</b>
-2001:db8:10::80</code></pre>
-<p><b>Aliases</b> 即係 www 係 CNAME，真名係 web01。MX 的 preference <b>細的先用</b>；MX 要指去一個<b>名</b>，唔可以直接寫 IP。</p>
+2001:db8:10::80
+$ <b>dig @8.8.8.8 www.example.com</b>              ! query a specific server
+$ <b>dig -x 203.0.113.10 +short</b>                ! reverse DNS (PTR)</code></pre>
+<p><b>Aliases</b> 即係 www 係 CNAME，真名係 web01。MX 的 preference <b>細的先用</b>。<b>Authoritative vs Non-authoritative answer</b>：見到 <code>Non-authoritative answer</code> <b>唔係錯誤</b>，只係代表答案來自 recursive DNS server 的 <b>cache</b>；直接問該 domain 的 authoritative name server 先會出 authoritative answer。排錯時用 <code>nslookup &lt;host&gt; 8.8.8.8</code> 或 <code>dig @8.8.8.8 &lt;host&gt;</code> 指定另一部 DNS server，就可以即刻判斷係本機/內部 DNS 出事定係公網 record 錯。</p>
 <table>
-<tr><th>回覆</th><th>意思</th></tr>
-<tr><td>Non-existent domain（NXDOMAIN）</td><td>個名唔存在：打錯，或者冇加 record</td></tr>
+<tr><th>回覆 / 徵狀</th><th>意思</th></tr>
+<tr><td><b><code>NXDOMAIN</code></b>（Non-existent domain）</td><td>個名唔存在：打錯字、冇加 record，或問錯 zone</td></tr>
+<tr><td><b><code>NOERROR</code>（0 answers / NODATA）</b></td><td>個名存在，但<b>冇你查嗰種 record type</b>（例如有 A 但冇 AAAA 或 MX）</td></tr>
+<tr><td><b><code>SERVFAIL</code></b></td><td>DNS server 自己出事或搵唔到上游 authoritative NS（例如 upstream 唔通、NS delegation/glue 錯、DNSSEC 失敗）</td></tr>
+<tr><td><b><code>REFUSED</code></b></td><td>DNS server 按 policy 拒絕回答（例如 ACL 唔准你個 subnet 查詢、關閉咗 recursion）</td></tr>
 <tr><td>Request timed out</td><td>收唔到回覆：DNS server 的 IP 錯、部機或者 service 停咗，或者去程 / 回程的 UDP 53 被擋</td></tr>
-<tr><td>攞到<b>舊</b> IP</td><td>Cache 未過期（TTL）。Windows 用 <code>ipconfig /flushdns</code></td></tr>
+<tr><td>攞到<b>舊</b>或奇怪 IP</td><td>(1) Cache 未過期（TTL）；(2) 本地 <b><code>hosts</code> file</b> 覆寫咗 DNS（Linux/macOS：<code>/etc/hosts</code>；Windows：<code>C:\Windows\System32\drivers\etc\hosts</code>，系統預設先查 hosts！）</td></tr>
 </table>
+<p>清除本地 DNS cache：Windows 用 <code>ipconfig /flushdns</code>；macOS 用 <code>sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder</code>；Linux（systemd-resolved）用 <code>resolvectl flush-caches</code>。</p>
 
 <h2>2. ARP：由 IP 搵 MAC</h2>
 <p>Sender 要砌好成個 frame，除咗對方的 IP，仲要對方的 <b>MAC address</b>。<b>ARP（Address Resolution Protocol）</b>就係做呢件事。</p>
@@ -117,9 +135,16 @@ $ <b>dig example.com AAAA +short</b>
 <table>
 <tr><th>系統</th><th>查看 ARP cache</th><th>清除</th></tr>
 <tr><td>Windows</td><td><code>arp -a</code></td><td><code>netsh interface ip delete arpcache</code></td></tr>
-<tr><td>Linux</td><td><code>arp -n</code></td><td><code>ip -s -s neigh flush all</code></td></tr>
+<tr><td>macOS</td><td><code>arp -a</code></td><td><code>sudo arp -d -a</code></td></tr>
+<tr><td>Linux</td><td><code>ip neigh</code>（舊指令 <code>arp -n</code>）</td><td><code>ip -s -s neigh flush all</code></td></tr>
 <tr><td>Cisco router</td><td><code>show arp</code></td><td><code>clear arp-cache</code></td></tr>
 </table>
+<div class="box note"><span class="label">📝 補充：Gratuitous ARP (GARP) 同 Proxy ARP</span>
+<ul>
+<li><b>Gratuitous ARP（GARP）</b>：Host 主動 broadcast 一個「問自己 IP」的 ARP packet（sender IP = target IP）。用途：(1) <b>偵測撞 IP</b>（開機或攞 DHCP IP 後）；(2) 主動更新鄰居 ARP cache 同 switch MAC table（例如 HA firewall / HSRP failover 切換）。</li>
+<li><b>Proxy ARP</b>：當 host 的 <b>subnet mask 設得太短</b>（例如應為 /24 卻設成 /16）或冇設 default gateway，誤以為遠端 IP 同自己喺同一 subnet 而發 ARP 問遠端 IP 時，Cisco router（預設開啟 <code>ip proxy-arp</code>）可以代答自己的 MAC 幫佢轉發。見到 host ARP 緊遠端 IP，正正係 <b>mask 過短</b>的排錯訊號。</li>
+</ul>
+</div>
 
 <h2>3. 目的地喺第二個 subnet</h2>
 <p>Host 送 packet 前，會用自己的 subnet mask 比較目的地：</p>
@@ -213,16 +238,19 @@ $ <b>dig example.com AAAA +short</b>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
-<li>DNS：FQDN → IP，UDP 53（後備 TCP 53）；A = IPv4、AAAA = IPv6、MX = mail、PTR = 反查</li>
+<li>DNS：FQDN → IP，UDP 53；<b>TCP 53</b> 用於 zone transfer（AXFR/IXFR）同 <code>TC=1</code>（&gt;512B 截斷）</li>
+<li>A = IPv4、AAAA = IPv6、MX = mail、PTR = 反查（<code>.in-addr.arpa</code> / <code>.ip6.arpa</code>、FCrDNS）</li>
+<li><b>CNAME</b> 唔可以放喺 zone apex、唔可以同其他 record 共存；<b>MX / NS 嚴禁指去 CNAME</b></li>
+<li>DNS 回覆：<code>NXDOMAIN</code> 冇呢個名、<code>NOERROR</code>（0 answers）冇呢種 type、<code>SERVFAIL</code> server/上游錯、<code>REFUSED</code> 拒答；留意本地 <code>hosts</code> file 同 Split DNS</li>
+<li>清 DNS cache：Win <code>ipconfig /flushdns</code>、macOS <code>dscacheutil -flushcache</code> + <code>killall -HUP mDNSResponder</code>、Linux <code>resolvectl flush-caches</code></li>
 <li><code>ip domain-lookup</code>、<code>ip name-server</code>、<code>ip domain-name</code>、<code>ip dns server</code>、<code>ip host</code></li>
-<li>ARP：IP → MAC；request broadcast、reply unicast</li>
+<li>ARP：IP → MAC；request broadcast、reply unicast；GARP 偵測撞 IP / failover 更新；Proxy ARP 幫過短 mask 代答</li>
 <li>同 subnet ARP 目的地；唔同 subnet ARP default gateway</li>
 <li>Router ARP next hop，或者直接相連的目的地</li>
 <li>IP 端到端唔變；MAC 每跳換</li>
 <li>Router 唔轉發 broadcast，所以 ARP 出唔到自己的 subnet</li>
 <li>第一個 ping 掉包（<code>.!!!!</code>）通常係等 ARP</li>
 <li>Host 收到 frame，destination MAC 唔係自己就丟棄</li>
-<li>CNAME = 別名、NS = 負責的 server；NXDOMAIN = 冇呢個名；timed out = 收唔到 server 回覆</li>
 </ul></div>
 </main>
 </body>

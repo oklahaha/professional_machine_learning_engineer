@@ -68,10 +68,11 @@ SW1(config-if)#<b>switchport mode trunk</b></code></pre>
 <div class="box exam"><span class="label">⭐ 考試重點：RoaS 細節</span>
 <ul>
 <li>Router 靠 frame 的 <b>Dot1Q tag</b> 決定交俾邊個 sub-interface</li>
-<li><code>encapsulation dot1q</code> 後面的數字係 <b>VLAN ID</b>，一定要啱</li>
-<li><code>F0/1.10</code> 的 <b>.10 只係 sub-interface number</b>，唔使同 VLAN 一樣，但習慣上會一樣，易睇好多</li>
-<li>Physical interface <b>冇 IP</b>，但要 <b><code>no shutdown</code></b></li>
-<li>Native VLAN 的 sub-interface 要加 <code>native</code>：<code>encapsulation dot1q 199 native</code></li>
+<li><b>指令次序陷阱</b>：必須<b>先打 <code>encapsulation dot1q &lt;VLAN&gt;</code>，再打 <code>ip address</code></b>；調轉會被 IOS 拒絕</li>
+<li><code>encapsulation dot1q</code> 後面的數字係 <b>VLAN ID</b>，一定要啱；<code>F0/1.10</code> 的 <b>.10 只係 sub-interface number</b>，唔使同 VLAN 一樣，但習慣上會一樣</li>
+<li>Physical interface <b>冇 IP</b>，但要 <b><code>no shutdown</code></b>；所有 sub-interface 會<b>自動繼承</b> parent 的 up/down 狀態，唔使逐個 <code>no shutdown</code></li>
+<li><b>Native VLAN 兩種寫法</b>：(1) 喺 sub-interface 加 <code>native</code>：<code>encapsulation dot1q 199 native</code>；或者 (2) 直接將 Native VLAN 的 IP 設喺 <b>parent physical interface</b> 上面</li>
+<li>驗證 RoaS：用 <b><code>show vlans</code></b> 查看各 sub-interface 對應的 VLAN ID、IP 同 packet counters</li>
 </ul>
 </div>
 <p><b>優點</b>：只用一個 interface。<b>缺點</b>：VLAN 之間的 traffic 喺<b>同一條線上去又落嚟</b>，bandwidth 有爭奪。適合細 network。</p>
@@ -83,10 +84,15 @@ SW1(config-if)#<b>switchport mode trunk</b></code></pre>
                        10.10.100.1        10.10.100.2
 
 SW1(config)#<b>ip routing</b>
+SW1(config)#<b>vlan 10</b>
+SW1(config-vlan)#<b>vlan 20</b>
+SW1(config-vlan)#<b>exit</b>
 SW1(config)#<b>interface vlan 10</b>
 SW1(config-if)#<b>ip address 10.10.10.1 255.255.255.0</b>
+SW1(config-if)#<b>no shutdown</b>
 SW1(config-if)#<b>interface vlan 20</b>
-SW1(config-if)#<b>ip address 10.10.20.1 255.255.255.0</b></code></pre>
+SW1(config-if)#<b>ip address 10.10.20.1 255.255.255.0</b>
+SW1(config-if)#<b>no shutdown</b></code></pre>
 <p>Routing 喺 switch 的 <b>backplane</b> 完成，唔使行出去 router，所以<b>最快</b>。去 WAN 仍然可能要 router（WAN interface、NAT、VPN 等服務）。</p>
 <h3>由 L3 switch 去 WAN router</h3>
 <pre class="plain"><code>SW1(config)#<b>interface FastEthernet 0/1</b>
@@ -101,11 +107,11 @@ R1(config-if)#<b>no shutdown</b>
 R1(config)#<b>ip route 0.0.0.0 0.0.0.0 203.0.113.2</b>
 R1(config)#<b>ip route 10.10.0.0 255.255.0.0 10.10.100.1</b></code></pre>
 <ul>
-<li><code>no switchport</code>：將個 port 由 L2 switchport 變成 <b>routed port</b>，先可以直接設 IP</li>
+<li><code>no switchport</code>：將個 port 由 L2 switchport 變成 <b>routed port</b>，先可以直接設 IP；喺 <b><code>show interfaces status</code></b> 的 VLAN 欄會顯示為 <b><code>routed</code></b></li>
 <li>唔好漏咗 R1 的<b>回程 route</b>：10.10.0.0/16 指返 SW1，一條 summary 包晒所有內部 VLAN</li>
 <li>SW1 的 <code>Null0</code> route 防 <b>routing loop</b>：去一個冇用的 subnet（例如 10.10.30.1），R1 會照 summary 交俾 SW1，SW1 冇呢個 subnet，就會照 default route 交返 R1，不停來回直到 TTL 完。有咗 <code>Null0</code>，SW1 會直接丟棄；真正存在的 VLAN 有更長的 prefix，唔受影響</li>
 </ul>
-<div class="box warn"><span class="label">⚠️ SVI 點解係 down/down</span><p>SVI 要 up，需要：(1) VLAN 真係存在（<code>show vlan brief</code>）；(2) 最少有一個屬於呢個 VLAN 的 port 係 up，而且 STP 係 <b>forwarding</b>（access port，或者 allowed 呢個 VLAN 的 trunk）；(3) SVI 冇 shutdown。</p></div>
+<div class="box warn"><span class="label">⚠️ SVI 點解係 down/down</span><p>SVI 要 up，需要：(1) VLAN 真係存在兼狀態係 <b><code>active</code></b>（唔係 <code>suspend</code>，睇 <code>show vlan brief</code>）；(2) 最少有一個屬於呢個 VLAN 的 port 係 up，而且 STP 係 <b>forwarding</b>（access port，或者 allowed 呢個 VLAN 的 trunk）；(3) SVI 本身有 <b><code>no shutdown</code></b>。</p></div>
 
 <h2>5. 比較</h2>
 <div class="box exam"><span class="label">⭐ 考試重點</span>
@@ -124,9 +130,9 @@ R1(config)#<b>ip route 10.10.0.0 255.255.0.0 10.10.100.1</b></code></pre>
 <tr><th>檢查</th><th>點解</th></tr>
 <tr><td>PC 的 default gateway 啱唔啱</td><td>最常見錯誤</td></tr>
 <tr><td>RoaS：switch port 係咪 trunk，VLAN 有冇 allowed</td><td>否則 tag 去唔到 router</td></tr>
-<tr><td>RoaS：<code>encapsulation dot1q</code> 的 VLAN 號</td><td>寫錯就入錯 sub-interface</td></tr>
-<tr><td>L3 switch：有冇打 <code>ip routing</code></td><td>冇打就唔會 route，<code>show ip route</code> 會係空</td></tr>
-<tr><td>SVI 或 interface 係咪 up/up</td><td><code>show ip interface brief</code></td></tr>
+<tr><td>RoaS：<code>encapsulation dot1q</code> 的 VLAN 號</td><td>寫錯就入錯 sub-interface；用 <code>show vlans</code> 核對</td></tr>
+<tr><td>L3 switch：有冇打 <code>ip routing</code></td><td>冇打就唔會 route；<code>show ip route</code> 唔會出 routing table，只會顯示 <code>Default gateway is ...</code> 同 host-cache 表</td></tr>
+<tr><td>SVI、sub-interface 或 routed port 狀態</td><td><code>show ip interface brief</code>、<code>show interfaces status</code>（routed port 顯示 <code>routed</code>）</td></tr>
 </table>
 
 <h2>自我測驗 Self-test</h2>
@@ -141,12 +147,12 @@ R1(config)#<b>ip route 10.10.0.0 255.255.0.0 10.10.100.1</b></code></pre>
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
 <li>跨 VLAN = 跨 subnet = 一定要 L3</li>
-<li>RoaS：<code>int x.y</code> → <code>encapsulation dot1q VLAN</code> → <code>ip address</code>；physical <code>no shutdown</code>；switch trunk</li>
-<li>L3 switch：<code>ip routing</code>、<code>interface vlan x</code>、<code>ip address</code></li>
-<li>Routed port：<code>no switchport</code></li>
-<li>SVI up 條件：VLAN 存在 + 有 port up 兼 STP forwarding + 冇 shutdown</li>
-<li>PC gateway = 自己 VLAN 的 L3 interface</li>
-<li>外面 router 要有回程 route 去內部 subnets</li>
+<li>RoaS：<code>int x.y</code> → <b>先 <code>encapsulation dot1q VLAN</code> 再 <code>ip address</code></b>；physical <code>no shutdown</code>（sub-if 繼承）；Native 用 <code>native</code> 或設喺 parent；驗證 <code>show vlans</code></li>
+<li>L3 switch：<code>ip routing</code> + 建立 <code>vlan x</code> + <code>interface vlan x</code> → <code>ip address</code> + <code>no shutdown</code></li>
+<li>Routed port：<code>no switchport</code>（<code>show interfaces status</code> 顯示 <code>routed</code>）</li>
+<li>SVI up 條件：VLAN 存在且 <b>active</b>（非 suspend）+ 有 port up 兼 STP forwarding + SVI <code>no shutdown</code></li>
+<li>PC gateway = 自己 VLAN 的 L3 interface；外面 router 要有回程 route 去內部 subnets</li>
+<li>冇開 <code>ip routing</code> 時，<code>show ip route</code> 只會出 <code>Default gateway is ...</code> 同 host-cache，唔係 routing table</li>
 </ul></div>
 </main>
 </body>

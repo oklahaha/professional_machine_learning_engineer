@@ -19,7 +19,7 @@
   </ul>
   <h3>⭐ 考試必溫 Top-5</h3>
   <ol>
-    <li>Default AD：<b>Connected 0、Static 1、eBGP 20、EIGRP 90、OSPF 110、IS-IS 115、RIP 120</b></li>
+    <li>Default AD：<b>Connected 0、Static 1、eBGP 20、EIGRP 90、OSPF 110、IS-IS 115、RIP 120、EIGRP ext 170、iBGP 200</b></li>
     <li>次序：轉發 packet 睇 <b>longest prefix</b>；同一 prefix 先鬥 <b>AD</b>，再鬥 <b>metric</b></li>
     <li>Metric：RIP = hop count；OSPF = cost（bandwidth）；EIGRP = bandwidth + delay；IS-IS = cost（default 全部一樣）</li>
     <li>Floating static = AD 設大過 routing protocol 的 static route，做後備</li>
@@ -83,7 +83,7 @@
 <tr><td>IS-IS</td><td>R4 → R5 → R1</td><td>每條 link cost 一樣，等於數 hops</td></tr>
 </table>
 <h3>ECMP（Equal Cost Multi-Path）</h3>
-<p>幾條路 metric <b>一樣</b>，就<b>全部</b>入 routing table，load balance。所有 IGP default 都會做。<b>EIGRP 係唯一可以做 unequal cost</b> 的（要人手設定）。</p>
+<p>幾條路 metric <b>一樣</b>，就<b>全部</b>入 routing table，load balance。所有 IGP default 都會做，Cisco router 預設最多 <b>4</b> 條等價路徑（<code>maximum-paths 4</code>）。實際轉發時，CEF default 用 <b>per-destination</b>（以 flow 為單位）做 load balancing，確保同一連線的 packets 唔會亂序。<b>EIGRP 係唯一可以做 unequal cost</b> 的（要人手設定 <code>variance</code>）。</p>
 
 <h2>4. Administrative Distance：唔同來源點揀</h2>
 <p>RIP 的 5 hops 同 OSPF 的 cost 60 係兩種單位，冇得比較。所以先睇<b>邊個來源較可信</b>：AD 越<b>細</b>越好。</p>
@@ -91,13 +91,18 @@
 <table>
 <tr><th>Route source</th><th>AD</th></tr>
 <tr><td>Connected interface</td><td><b>0</b></td></tr>
-<tr><td>Static route</td><td><b>1</b></td></tr>
-<tr><td>External BGP</td><td>20</td></tr>
-<tr><td>EIGRP</td><td><b>90</b></td></tr>
+<tr><td>Static route（next-hop、exit-interface 或 fully-specified）</td><td><b>1</b></td></tr>
+<tr><td>EIGRP summary route</td><td>5</td></tr>
+<tr><td>External BGP (eBGP)</td><td><b>20</b></td></tr>
+<tr><td>Internal EIGRP</td><td><b>90</b></td></tr>
 <tr><td>OSPF</td><td><b>110</b></td></tr>
 <tr><td>IS-IS</td><td>115</td></tr>
 <tr><td>RIP</td><td><b>120</b></td></tr>
+<tr><td>External EIGRP</td><td><b>170</b></td></tr>
+<tr><td>Internal BGP (iBGP)</td><td><b>200</b></td></tr>
+<tr><td>Unknown / untrusted</td><td><b>255</b>（永遠唔會安裝入 routing table）</td></tr>
 </table>
+<p>留意 BGP 分 <b>eBGP (20)</b> 同 <b>iBGP (200)</b>，千祈唔好籠統當「BGP = 20」。另外用 exit-interface 設的 static route 雖然喺 <code>show ip route</code> 寫住 <code>directly connected</code>，但 AD 仍然係 <b>1</b>，唔係 0。</p>
 </div>
 <ul>
 <li><b>AD</b>：喺<b>唔同</b> protocol 之間揀</li>
@@ -110,6 +115,13 @@
 <pre class="plain"><code>R4(config)#<b>ip route 10.0.1.0 255.255.255.0 10.1.1.2</b>
 R4(config)#<b>ip route 10.0.1.0 255.255.255.0 10.1.3.2 5</b></code></pre>
 <div class="box warn"><span class="label">⚠️ 常見錯誤</span><p>設完 floating static，<code>show ip route</code> 見唔到佢，以為錯咗。佢本來就<b>唔應該</b>喺度，主路仍然 up。要 shutdown 主路去測試，或者用 <code>show running-config | include ip route</code> 睇返。</p></div>
+<div class="box exam"><span class="label">⭐ 考試重點：Floating static 排錯陷阱（Topic 3.2）</span>
+<ul>
+<li><b>AD 設得太細</b>：例如唔小心漏寫 AD（變 default 1）或者寫咗細過 110 去備份 OSPF，floating static 會<b>即時取代</b>主路</li>
+<li><b>Prefix 長度唔一致（經典陷阱）</b>：如果 OSPF 學到 <code>10.0.1.0/24</code>（AD 110），但 floating static 誤寫成 <code>10.0.1.0/25</code>（AD 115），因為 prefix 唔同，兩條會<b>一齊裝入 RIB</b>，而且 <code>/25</code> 會靠 <b>Longest Prefix Match</b> 搶走該半段流量，AD 115 完全擋唔住</li>
+<li><b>純 static 經 Ethernet switch 無法偵測遠端斷線</b>：主 static 經 Ethernet 連去 switch 再去對面 router，對面 router 死咗但本機 switch port 仍然 <code>up/up</code>，主 static 唔會自動移除，後備唔會接手（要靠 dynamic routing 或 IP SLA object tracking 先解決到）</li>
+</ul>
+</div>
 
 <h2>5. 完整判斷：route precedence</h2>
 <div class="box exam"><span class="label">⭐ 考試重點：兩個階段，唔好撈亂</span>
@@ -145,7 +157,7 @@ R4(config)#<b>ip route 10.0.1.0 255.255.255.0 10.1.3.2 5</b></code></pre>
 <tr><td>192.168.0.120</td><td>/24</td><td><b>R2（RIP）</b>，雖然 OSPF 的 AD 更好</td></tr>
 <tr><td>192.168.1.5</td><td>/16</td><td>R3</td></tr>
 </table>
-<p>想直接問 router：<code>show ip route 192.168.1.5</code>，會列出佢會用邊條。</p>
+<p>想直接問 router：<code>show ip route 192.168.1.5</code>，會列出佢會用邊條。如果成張 routing table（包括冇 default route <code>0.0.0.0/0</code>）都冇任何符合的 prefix，router 會丟棄該 packet，並回傳 <b>ICMP Destination Unreachable</b> 俾發送端。</p>
 <div class="box note"><span class="label">📝 Slide 更正</span><p>17-15 slide 18 寫 "the RIP route from R1"。對返前面的表同 next hop 172.16.0.2，應該係 <b>R2</b>。</p></div>
 
 <h2>6. Loopback interfaces</h2>
@@ -170,7 +182,7 @@ R1(config-if)#<b>ip address 192.168.1.1 255.255.255.255</b></code></pre>
 <tr><td>開，唔係 passive</td><td>學到</td><td><b>會</b>（security 問題）</td></tr>
 </table>
 </div>
-<p>兩個典型用途：<b>loopback interface</b>（冇可能有鄰居，唔使浪費資源送 hello），同埋<b>對面屬於另一個組織</b>的 interface。End user 嗰邊的 interface 都應該 passive。</p>
+<p>最主要用途係 <b>end-user LAN</b> 同埋<b>對面屬於另一個組織</b>的 interface（免得洩漏 routing 更新或同不明設備建鄰居）。至於 <b>loopback interface</b>，OSPF 本身就唔會喺 loopback 送 hello（設成 passive 只係無害兼整齊，對 RIP/EIGRP 等先有實際減少 hello 作用）。</p>
 
 <h2>自我測驗 Self-test</h2>
 <details class="q"><summary>Q1. 由最可信到最不可信排列：OSPF、static、RIP、EIGRP、connected。</summary><p>Connected 0、static 1、EIGRP 90、OSPF 110、RIP 120。</p></details>
@@ -185,11 +197,11 @@ R1(config-if)#<b>ip address 192.168.1.1 255.255.255.255</b></code></pre>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
-<li>AD：C 0、S 1、eBGP 20、EIGRP 90、OSPF 110、IS-IS 115、RIP 120</li>
-<li>入 table：AD → metric → 打和就 ECMP；轉發：longest prefix</li>
+<li>AD：C 0、S 1（含 exit-int）、EIGRP sum 5、eBGP 20、EIGRP 90、OSPF 110、IS-IS 115、RIP 120、EIGRP ext 170、iBGP 200、255 唔安裝</li>
+<li>入 table：同 prefix 先鬥 AD → metric → 打和做 ECMP（default <code>maximum-paths 4</code>，CEF per-destination）；轉發：longest prefix，冇任何 match 丟棄並回 ICMP Destination Unreachable</li>
 <li>IGP：RIP、EIGRP（distance vector）、OSPF、IS-IS（link state）；EGP：BGP（path vector）</li>
 <li>RIP hop；OSPF cost；EIGRP bandwidth + delay；IS-IS 每條 link 一樣</li>
-<li>Floating static：<code>ip route … next-hop AD</code>，AD 大過 protocol</li>
+<li>Floating static：<code>ip route … next-hop AD</code>，AD 大過 protocol；防 prefix 長度唔同被 LPM 搶路、防 Ethernet port 唔 down 唔切換</li>
 <li>Loopback：logical、永遠 up、/32、做 router ID 同 management</li>
 <li>Passive：宣布 subnet，冇 hello，冇 adjacency</li>
 <li><code>show ip route x.x.x.x</code> 直接問會行邊條</li>

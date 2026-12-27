@@ -20,7 +20,7 @@
   <ol>
     <li>VPN = 喺<b>共用</b>的 Internet 上面起一條<b>加密 tunnel</b>，代替專線</li>
     <li><b>Site-to-site</b>：兩邊 router / firewall 對接，用戶<b>唔使</b>裝軟件，通常用 <b>IPsec</b></li>
-    <li><b>Remote access</b>：用戶部機<b>要</b>裝 client，通常用 <b>TLS</b></li>
+    <li><b>Remote access</b>：用戶部機裝 client（或用瀏覽器），常用 <b>TLS / SSL</b> 或 <b>IPsec（IKEv2）</b></li>
     <li>普通 IPsec tunnel <b>唔支援 multicast</b>；要行 routing protocol 就用 <b>GRE over IPsec</b></li>
     <li><b>DMVPN</b>：hub-and-spoke 設定，spokes 之間可以動態直接起 tunnel</li>
   </ol>
@@ -41,17 +41,18 @@
 <table>
 <tr><th></th><th>Site-to-site</th><th>Remote access</th></tr>
 <tr><td>兩端</td><td>每個 office 的 router / firewall</td><td>用戶部機 ↔ office 的 firewall / router</td></tr>
-<tr><td>用戶要裝軟件？</td><td><b>唔使</b></td><td><b>要</b>（例如 Cisco Secure Client，舊名 AnyConnect）</td></tr>
-<tr><td>加密</td><td>通常 <b>IPsec</b></td><td>通常 <b>TLS / SSL</b>，有時 IPsec</td></tr>
+<tr><td>用戶要裝軟件？</td><td><b>唔使</b></td><td><b>要</b>（IPsec client 或 SSL client，如 Cisco Secure Client）；SSL 亦支援 clientless 瀏覽器</td></tr>
+<tr><td>加密</td><td>通常 <b>IPsec</b></td><td><b>TLS / SSL</b>（TCP 443）或 <b>IPsec / IKEv2</b>（UDP 500 / 4500）</td></tr>
 <tr><td>適合</td><td>固定 office 之間</td><td>在家或出差的員工</td></tr>
 </table>
+<p>Remote access 兩種主流：<b>SSL / TLS VPN</b> 行 TCP 443，最易穿過酒店或咖啡店 firewall（支援 full client 或瀏覽器 clientless）；<b>IPsec Remote Access VPN</b>（IKEv2/IPsec）用 OS 內置或專用 client 軟件，行 UDP 500 / 4500。</p>
 </div>
 <h3>Site-to-site 的幾種做法</h3>
 <table>
 <tr><th>方案</th><th>標準</th><th>特點</th></tr>
 <tr><td><b>IPsec tunnel</b></td><td>Open</td><td><b>唔支援 multicast</b></td></tr>
-<tr><td><b>GRE over IPsec</b></td><td>Open</td><td>GRE 帶 multicast，IPsec 負責加密 → 可以行 OSPF 等</td></tr>
-<tr><td><b>IPsec VTI</b></td><td>Cisco</td><td>設定簡化，支援 multicast</td></tr>
+<tr><td><b>GRE over IPsec</b></td><td>Open</td><td>GRE（IP protocol <b>47</b>、多 <b>24 bytes</b> overhead）帶 multicast，通常配 IPsec <b>Transport mode</b> 加密 → 可以行 OSPF 等</td></tr>
+<tr><td><b>IPsec VTI</b></td><td>Open（標準 IPsec）</td><td>Route-based IPsec（VTI 係 Cisco 的介面叫法，底層屬標準 IPsec 可跨廠商互通）；設定簡化，支援 multicast</td></tr>
 <tr><td><b>DMVPN</b></td><td>Cisco</td><td>Hub-and-spoke 設定，spokes 之間可以<b>動態直接</b>起 tunnel</td></tr>
 <tr><td><b>FlexVPN</b></td><td>Cisco</td><td>似 DMVPN，較新</td></tr>
 <tr><td><b>GETVPN</b></td><td>Cisco</td><td>用喺 private WAN（例如 MPLS），中央 key server，冇 tunnel overlay</td></tr>
@@ -145,8 +146,8 @@ edge        edge                               edge        edge
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
-<li>Site-to-site：設備對設備、IPsec；remote access：用戶軟件、TLS</li>
-<li>IPsec 冇 multicast → GRE over IPsec；DMVPN = 動態 spoke-to-spoke</li>
+<li>Site-to-site：設備對設備、IPsec；remote access：TLS / SSL（TCP 443，client 或 clientless）或 IPsec / IKEv2（UDP 500/4500，需 client）</li>
+<li>IPsec 冇 multicast → GRE（protocol 47、24B overhead）over IPsec（常用 Transport mode）或 route-based IPsec（VTI，標準 IPsec）；DMVPN = 動態 spoke-to-spoke</li>
 </ul></div>
 <div class="box exam"><span class="label">📘 課程速記（v2.0 冇列出）</span><ul>
 <li>Leased line：專屬、對稱、貴；MPLS：共用 core、default full mesh</li>

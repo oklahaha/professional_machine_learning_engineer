@@ -28,23 +28,30 @@
     <li><b>Predictive</b> = 由過去資料<b>預測將來</b>；<b>generative</b> = <b>製造新內容</b></li>
     <li><b>RAG</b> = LLM 答之前先查外部 database，減少 hallucination，又平又易更新</li>
   </ol>
-  <p><b>⏭️ v2.0 冇列出：</b>第 5 節 training 方法、第 7–8 節（neural network、generative models 內部）。考試重點係<b>第 1–3 節</b>。</p>
+  <p><b>⏭️ v2.0 對應範圍：</b>Topics 5.1–5.2 直接考<b>第 1–3 節</b>（Agentic AI、Prompt 設計同評核 AI 答案）。<b>第 4–10 節</b>（AI / ML 基礎、RAG、Cisco AIOps 產品）屬背景支援知識，幫你理解概念，v2.0 冇直接列考。</p>
 </div>
 
 <h2>1. Agentic AI 喺 network operations</h2>
-<p>一般 <b>generative AI</b>：你問一句，佢答一句。<b>Agentic AI</b>：你俾一個<b>目標</b>，佢自己分步驟、用工具、睇結果，再決定下一步。</p>
-<pre class="plain"><code>goal: "Branch 12 is slow. Find out why."
-        |
-        v
-    [ plan ] --&gt; [ use a tool ] --&gt; [ check the result ] --+
-        ^          show, ping, logs, tickets               |
-        +---------------- not solved yet ------------------+
-                                                           |
-    verify &lt;-- change &lt;-- [ a person approves ] &lt;-- proposal</code></pre>
+<p>一般 <b>generative AI</b>：你問一句，佢答一句。<b>Agentic AI</b>：你俾一個<b>目標</b>，佢靠 <b>Observe → Reason → Act → Verify</b> 循環同 <b>Memory</b>（記住上下文同過往步驟），透過 <b>Tool Calling / Function Calling</b> 或 <b>MCP（Model Context Protocol）</b>呼叫外部工具同 API（例如 <b>Catalyst Center</b>、設備 CLI、監控系統、<b>ServiceNow</b> ITSM），自己分步驟查證並建議行動。</p>
+<pre class="plain"><code>goal: "Branch 12 is slow. Why?"    [ Memory: context + history ]
+       |
+       v
+ [ Observe ] --&gt; [ Reason ] --&gt; [ Act: Tool / MCP ] --&gt; [ Verify ]
+      ^          plan next      Catalyst Center, CLI,       |
+      |          step           ServiceNow (READ-ONLY)      |
+      +------------------ not solved yet -------------------+
+                                                            |
+ verify/rollback &lt;-- WRITE change &lt;-- [ HITL approval ] &lt;---+</code></pre>
+<div class="box exam"><span class="label">⭐ 考試重點：自主 Read-only 對 Write（HITL）</span>
+<ul>
+<li><b>自主 Read-only 診斷</b>：查 syslog、拉 telemetry、跑 <code>show</code>、關聯事件、寫 ServiceNow ticket 摘要 → 低風險，可由 agent 自動完成</li>
+<li><b>State-changing Write 改設定</b>：改 ACL、routing、關 port → <b>必須經 Human-in-the-Loop（HITL）批准</b>，改完自動 Verify，異常即時 Rollback</li>
+</ul>
+</div>
 <div class="box exam"><span class="label">⭐ 考試重點：三代做法</span>
 <table>
 <tr><th></th><th>Script / Ansible</th><th>AIOps</th><th>Agentic AI</th></tr>
-<tr><td>做乜</td><td>跟<b>寫好的步驟</b></td><td>搵異常、<b>俾建議</b></td><td><b>推理、用工具、採取行動</b></td></tr>
+<tr><td>做乜</td><td>跟<b>寫好的步驟</b></td><td>搵異常、<b>俾建議</b></td><td><b>推理、用工具（MCP / API）、採取行動</b></td></tr>
 <tr><td>遇到未見過的情況</td><td>停低</td><td>出 alert</td><td>改計劃再試</td></tr>
 <tr><td>例子</td><td>每晚備份設定</td><td>Catalyst Center Assurance</td><td>Cisco <b>AI Canvas</b>、AI Assistant</td></tr>
 </table>
@@ -53,47 +60,64 @@
 <ul>
 <li><b>排錯</b>：同時睇 log、routing table、Wi-Fi 數據，搵 root cause</li>
 <li><b>改設定</b>：改之前檢查影響，改完驗證，唔啱就 rollback</li>
-<li><b>日常</b>：整理 ticket、檢查設定有冇跟公司標準</li>
+<li><b>日常</b>：整理 ServiceNow ticket、檢查設定有冇跟公司標準</li>
 </ul>
-<div class="box exam"><span class="label">⭐ 考試重點：Guardrails</span>
+<div class="box exam"><span class="label">⭐ 考試重點：NetOps 風險同 Guardrails</span>
 <table>
-<tr><th>風險</th><th>點控制</th></tr>
-<tr><td>改錯設定</td><td><b>Human in the loop</b>：改之前要人批准</td></tr>
-<tr><td>權力太大</td><td><b>Least privilege</b>：default 只俾 read-only</td></tr>
-<tr><td>唔知佢做過乜</td><td>每一步都留記錄（audit trail）</td></tr>
-<tr><td>資料外洩</td><td>限制佢睇到的資料</td></tr>
+<tr><th>風險</th><th>點發生 / 點控制</th></tr>
+<tr><td>改錯設定</td><td><b>Human in the loop（HITL）</b>：所有 write 改動前要人批准</td></tr>
+<tr><td>權力太大</td><td><b>Least privilege</b>：default 只俾 read-only token / API 權限</td></tr>
+<tr><td><b>Prompt injection</b></td><td>惡意字串藏喺唔可信的輸入（如 <b>syslog、interface description</b>）呃 agent 亂做 → 輸入隔離、唔信任外部文字指令、嚴格工具白名單</td></tr>
+<tr><td><b>Blast radius</b>（爆炸半徑）</td><td>錯一個決定同時影響幾百部機 → 分批推送（staging / canary）、限制單次範圍</td></tr>
+<tr><td><b>Non-determinism</b>（非確定性）</td><td>同一問題每次答案可能略異 → 要求結構化輸出 + 確定性腳本 / lab 驗證</td></tr>
+<tr><td>唔知佢做過乜</td><td>每一步 tool call 同批准都留記錄（<b>audit trail</b>）</td></tr>
 <tr><td>答錯（hallucination）</td><td>用 <code>show</code> 驗證、先喺 lab 試、準備 rollback</td></tr>
 </table>
 </div>
 
 <h2>2. 寫 prompt</h2>
-<div class="box exam"><span class="label">⭐ 考試重點：四個部分</span>
+<h3>Step 0：Data Classification（寫 prompt 前的安全政策）</h3>
+<p><b>Data classification</b> 唔係喺 prompt 尾加一句「呢啲係 lab 資料」就當做咗，而係<b>貼任何資料入 LLM 之前</b>必守的公司安全分類政策：</p>
+<div class="box exam"><span class="label">⭐ 考試重點：Data Classification 四級與 LLM 使用規則</span>
 <table>
-<tr><th>部分</th><th>作用</th><th>例子</th></tr>
-<tr><td><b>Data classification</b></td><td>呢啲資料<b>可唔可以俾</b>呢個 AI 睇</td><td>公開 AI：刪走密碼、key、SNMP community、公司 IP 同名</td></tr>
-<tr><td><b>Persona</b></td><td>叫佢扮邊個</td><td>「你係 senior network engineer」</td></tr>
-<tr><td><b>Instructions</b></td><td>做乜、有咩限制</td><td>「只准 10.1.1.0/24 去 10.2.2.10 的 TCP 443」</td></tr>
-<tr><td><b>Output format</b></td><td>要咩樣的答案</td><td>「只要 IOS 指令，唔使解釋」</td></tr>
+<tr><th>分級</th><th>例子</th><th>可用邊種 LLM</th></tr>
+<tr><td><b>Public</b></td><td>公開文件、已脫敏／<b>RFC 5737</b> lab IP（<code>192.0.2.x</code>、<code>198.51.100.x</code>、<code>203.0.113.x</code>）</td><td><b>Public LLM</b>（如公眾 ChatGPT）都用得</td></tr>
+<tr><td><b>Internal / Confidential</b></td><td>公司內部拓樸、非公開設定、內部 ticket</td><td>只可用公司批准、合約保證 <b>zero-retention（唔攞去訓練）</b>的 <b>Private / Enterprise LLM</b></td></tr>
+<tr><td><b>Restricted</b>（嚴禁貼出）</td><td>密碼、enable secret / hash、private key、SNMP community、API token、客戶 <b>PII</b>、production secrets</td><td><b>永遠唔好貼入任何 LLM</b>；必須先做 <b>redaction / anonymization（遮蔽同匿名化）</b></td></tr>
 </table>
 </div>
-<p>差的 prompt：<code>write me an ACL</code>。好的 prompt：</p>
-<pre class="plain"><code>You are a senior network engineer.             &lt;- persona
-Write a Cisco IOS extended ACL that lets only  &lt;- instructions
-10.1.1.0/24 reach 10.2.2.10 on TCP port 443.
-Return CLI commands only, no explanation.      &lt;- output format
-All addresses are lab examples.                &lt;- data classification</code></pre>
-<p>考試會俾幾個 prompts 你揀：揀<b>四樣齊、限制清楚、冇洩露資料</b>嗰個。</p>
+<h3>Prompt 的組成部分</h3>
+<div class="box exam"><span class="label">⭐ 考試重點：四個核心部分（＋ Context、Constraints）</span>
+<table>
+<tr><th>部分</th><th>作用</th><th>例子</th></tr>
+<tr><td><b>Data classification</b></td><td>貼資料前先按安全分級脫敏並揀啱 LLM</td><td>用 Public LLM 前將真實 IP 換做 RFC 5737 / lab IP，刪走密碼同公司名</td></tr>
+<tr><td><b>Persona</b></td><td>叫佢扮邊個角色</td><td>「你係 senior Cisco network engineer」</td></tr>
+<tr><td><b>Instructions</b></td><td>明確講要做乜</td><td>「寫一條 extended ACL，只准 192.0.2.0/24 去 198.51.100.10 的 TCP 443」</td></tr>
+<tr><td><b>Output format</b></td><td>指定答案格式</td><td>「只要 IOS CLI 指令同 1 條驗證指令，唔使解釋」</td></tr>
+<tr><td><i>Context（支援）</i></td><td>交代設備型號、OS 版本、現有拓樸</td><td>「Catalyst 9300，IOS XE 17.9，套落 G1/0/1 inbound」</td></tr>
+<tr><td><i>Constraints（支援）</i></td><td>列明邊界與禁止事項</td><td>「唔可以影響現有 SSH 管理流量，不可用 reload」</td></tr>
+</table>
+</div>
+<p>差的 prompt：<code>write me an ACL</code>。先完成 <b>Data classification 檢查</b>（確認已刪除真實公司名、密碼同 production IP，只用 RFC 5737 / lab IP），再寫清楚的 prompt：</p>
+<pre class="plain"><code>You are a senior Cisco network engineer.       &lt;- persona
+Platform: IOS XE 17.9 router, applied on G0/1. &lt;- context
+Write a named extended ACL that permits only   &lt;- instructions
+192.0.2.0/24 to reach 198.51.100.10 TCP 443.
+Do not block existing SSH management traffic.  &lt;- constraints
+Return CLI commands only, no explanation.      &lt;- output format</code></pre>
+<p>考試會俾幾個 prompts 你揀：揀<b>角色、指令、格式清楚，而且冇違反 data classification（冇洩露敏感資料）</b>嗰個。</p>
 
 <h2>3. 評核 AI 的答案</h2>
 <p>v2.0 講明會俾你睇 AI 的 output 同建議，問啱唔啱。逐樣對：</p>
 <ol>
 <li>有冇<b>答足</b>要求？有冇多咗唔關事的改動？</li>
-<li>VLAN、IP、mask、<b>wildcard</b>、方向（in / out）啱唔啱？</li>
+<li>指令係咪真係存在（有冇 <b>hallucinated CLI</b>）？</li>
+<li>VLAN、IP、mask、<b>wildcard</b>、<b>ACL 次序</b>、方向（in / out）啱唔啱？</li>
 <li>建議同<b>徵狀</b>夾唔夾？</li>
 <li>有冇<b>危險動作</b>：<code>reload</code>、<code>no router ospf 1</code>、<code>write erase</code>？</li>
 <li>點驗證？點 rollback？</li>
 </ol>
-<h3>例題：搵錯處</h3>
+<h3>例題 1：VLAN 同模式錯</h3>
 <p>要求：「Gi1/0/5 接 IP phone，後面有 PC。PC 喺 VLAN 10，voice 喺 VLAN 20。」AI 答：</p>
 <pre class="plain"><code>interface GigabitEthernet1/0/5
  switchport mode trunk
@@ -101,6 +125,15 @@ All addresses are lab examples.                &lt;- data classification</code><
  switchport voice vlan 10
  spanning-tree portfast</code></pre>
 <p>兩個錯：(1) IP phone 應該用 <code>switchport mode <b>access</b></code>，唔係 trunk。(2) VLAN <b>調轉咗</b>：access 應該係 10，voice 應該係 20。PortFast 冇錯，但最好加埋 BPDU guard。</p>
+<h3>例題 2：Hallucinated CLI 同 ACL 次序錯</h3>
+<ul>
+<li><b>Hallucinated CLI（虛構指令）</b>：AI 教你打 <code>show ospf neighbors detail</code> 或 <code>ip dhcp snooping enable</code>。Cisco IOS <b>冇呢兩條指令</b>（正確係 <code>show ip ospf neighbor detail</code> 同 <code>ip dhcp snooping</code>），照抄落機只會報 <code>% Invalid input detected</code></li>
+<li><b>Wrong ACL rule order（次序錯）</b>：要求「放行 10.1.1.0/24，但擋 10.1.1.50 用 Telnet」，AI 寫成：
+<pre class="plain"><code>ip access-list extended LAB-IN
+ permit ip 10.1.1.0 0.0.0.255 any
+ deny tcp host 10.1.1.50 any eq 23</code></pre>
+錯在 ACL 係由上而下 <b>first-match</b>：10.1.1.50 喺第一行已經被放行，第二行 <code>deny</code> <b>永遠唔會生效</b>！應該將 <code>deny</code> 放喺上面</li>
+</ul>
 <table>
 <tr><th>徵狀</th><th>AI 建議</th><th>評語</th></tr>
 <tr><td>OSPF neighbor 停喺 EXSTART</td><td>改 router ID</td><td>❌ 典型係 <b>MTU mismatch</b>，應該比較兩邊 MTU</td></tr>
@@ -108,7 +141,7 @@ All addresses are lab examples.                &lt;- data classification</code><
 <tr><td>Port err-disabled（BPDU guard）</td><td>關咗 BPDU guard</td><td>❌ 有人插咗 switch，應該先拆走佢</td></tr>
 </table>
 
-<h2>4. 點解 network 要 AI</h2>
+<h2>4. 點解 network 要 AI（背景知識）</h2>
 <table>
 <tr><th>傳統工具</th><th>擅長</th><th>唔擅長</th></tr>
 <tr><td>Ansible、Terraform、Python</td><td>跟<b>寫好的規則</b>做，例如推 QoS policy</td><td>學識「正常」係點、發現異常</td></tr>
@@ -124,7 +157,7 @@ All addresses are lab examples.                &lt;- data classification</code><
 |  |  +----------------------------------------------+ | |
 |  +---------------------------------------------------+ |
 +--------------------------------------------------------+</code></pre>
-<div class="box exam"><span class="label">⭐ 考試重點：Cisco 的定義</span>
+<div class="box exam"><span class="label">📘 課程重點（背景）：Cisco 的定義</span>
 <ul>
 <li><b>AI</b>：用電腦<b>模擬人類智能</b>（認 pattern、推理、解決問題）</li>
 <li><b>ML</b>：AI 的一部分，<b>由資料學習，唔使人手逐條寫 program</b></li>
@@ -142,7 +175,7 @@ All addresses are lab examples.                &lt;- data classification</code><
 </table>
 
 <h2>6. Predictive AI 對 generative AI</h2>
-<div class="box exam"><span class="label">⭐ 考試重點</span>
+<div class="box exam"><span class="label">📘 課程重點（背景）</span>
 <table>
 <tr><th></th><th>Predictive AI</th><th>Generative AI</th></tr>
 <tr><td>做乜</td><td>分析過去同現在，<b>預測</b>將來</td><td>學咗 pattern，<b>創造</b>新的文字、圖、聲、片、code</td></tr>
@@ -185,7 +218,7 @@ All addresses are lab examples.                &lt;- data classification</code><
 
 <h2>9. Hallucination 同 RAG</h2>
 <p>LLM 只識訓練時見過的嘢，唔知你公司的設定，亦唔知最新資料，就會亂作。三個解決方法：</p>
-<div class="box exam"><span class="label">⭐ 考試重點</span>
+<div class="box exam"><span class="label">📘 課程重點（背景）</span>
 <table>
 <tr><th>方法</th><th>點做</th><th>成本</th><th>更新資料</th></tr>
 <tr><td>由零訓練新 model</td><td>用自己的資料起一個</td><td>最貴</td><td>難</td></tr>
@@ -211,7 +244,7 @@ All addresses are lab examples.                &lt;- data classification</code><
 
 <h2>10. Cisco AIOps 產品</h2>
 <p><b>AIOps</b> = Artificial Intelligence for IT Operations。六個產品都有 traffic analytics、anomaly detection、root cause analysis，分別在於<b>睇邊度</b>：</p>
-<div class="box exam"><span class="label">⭐ 考試重點</span>
+<div class="box exam"><span class="label">📘 課程重點（背景）</span>
 <table>
 <tr><th>產品</th><th>睇邊度</th><th>特點</th></tr>
 <tr><td><b>Catalyst Center</b></td><td><b>Campus / branch</b></td><td><b>AI Network Analytics</b>：baseline、同其他 network 比較、搵趨勢</td></tr>
@@ -243,24 +276,24 @@ All addresses are lab examples.                &lt;- data classification</code><
 <details class="q"><summary>Q9. Backpropagation 改變 neural network 入面的乜？</summary><p>連接的 weights。</p></details>
 <details class="q"><summary>Q10. 同事想將 production router 的 running-config 貼入公開 AI 搵錯。有咩問題？</summary><p>設定入面有 password hash、SNMP community、內部 IP，屬於敏感資料。要先刪走，或者用公司批准的 AI。</p></details>
 <details class="q"><summary>Q11. AI agent 發現 R1 的 ACL 有錯，想即刻改。按 best practice，下一步係乜？</summary><p>將建議交俾人<b>批准</b>（human in the loop），批准後先改，再驗證，並準備 rollback。</p></details>
-<details class="q"><summary>Q12. 邊個 prompt 最好？(a)「幫我設定 OSPF」(b)「你係 network engineer。寫 R1 的 IOS 設定：process 1、area 0、router ID 1.1.1.1、g0/1 設 passive。只要指令。地址係 lab 例子。」</summary><p>(b)：persona、instructions、output format、data classification 四樣齊。</p></details>
+<details class="q"><summary>Q12. 用 Public LLM 時，邊個做法最好？(a) 直接貼公司 running-config 再寫「幫我設定 OSPF」(b) 先刪走密碼同真實公司資料改用 RFC 5737 lab IP，再寫「你係 network engineer。IOS XE 17.9 R1 設定 OSPF process 1、area 0、router ID 1.1.1.1、g0/1 設 passive，唔改其他介面。只要 CLI 指令。」</summary><p>(b)：先遵守 data classification（脫敏），再齊備 persona、context、instructions、constraints、output format。</p></details>
 <details class="q"><summary>Q13. AI 叫你用 <code>permit ip 10.1.1.0 255.255.255.0 any</code> 寫 ACL。錯喺邊？</summary><p>ACL 要用 wildcard mask：<code>permit ip 10.1.1.0 0.0.0.255 any</code>。</p></details>
 
 <h2>一頁總結 Cheat sheet</h2>
-<div class="box exam"><span class="label">⭐ 考前速記</span><ul>
-<li>AI ⊃ ML ⊃ deep learning（≥ 2 hidden layers）</li>
-<li>Predictive 預測；generative 創造</li>
-<li>Hallucination → RAG（平、易更新）好過 fine tuning（貴、會忘記）</li>
-<li>Embedding model → vector DB → LLM</li>
-<li>Catalyst Center campus、Meraki cloud、Nexus Dashboard DC、AppDynamics app、ThousandEyes Internet、Secure Network Analytics 保安</li>
-<li>Agentic AI：目標 → 計劃 → 工具 → 檢查；人批准、least privilege、audit trail</li>
-<li>Prompt：data classification、persona、instructions、output format</li>
-<li>評核：答足？數字啱？同徵狀夾？危險？點驗證？</li>
+<div class="box exam"><span class="label">⭐ 考前速記（Topics 5.1–5.2）</span><ul>
+<li><b>Agentic AI</b>：Observe → Reason → Act（Tool Calling / MCP：Catalyst Center、ServiceNow）→ Verify + Memory</li>
+<li>自主權限分級：<b>Read-only 診斷可自動</b>；<b>State-changing Write 必經 HITL 批准</b> + audit trail + rollback</li>
+<li>NetOps 風險：<b>Prompt injection</b>（惡意 syslog / interface description）、<b>blast radius</b>（分批推送）、<b>non-determinism</b>（驗證）、least privilege</li>
+<li><b>Data classification</b>（寫 prompt 前的安全政策）：Public（可用 Public LLM，RFC 5737 脫敏資料）、Internal/Confidential（限企業 zero-retention LLM）、Restricted（密碼/key/PII/secrets <b>永不貼入</b>，先 redact/anonymize）</li>
+<li>Prompt 組成：<b>Data classification（前置）、Persona、Instructions、Output format</b>（＋ Context、Constraints）</li>
+<li>評核 AI 答案：答足？有冇 <b>hallucinated CLI</b>？數字 / wildcard / <b>ACL 次序</b> / 方向啱？同徵狀夾？危險指令？點驗證同 rollback？</li>
 </ul></div>
-<div class="box exam"><span class="label">📘 課程速記（v2.0 冇列出）</span><ul>
+<div class="box exam"><span class="label">📘 課程速記（第 4–10 節背景知識）</span><ul>
+<li>AI ⊃ ML ⊃ deep learning（≥ 2 hidden layers）；Predictive 預測；Generative 創造</li>
+<li>Hallucination → RAG（embedding → vector DB → LLM；平、易更新）好過 fine tuning（貴、會忘記）</li>
 <li>Supervised label、unsupervised 冇 label、reinforcement 試錯</li>
-<li>Weight = 重要性；backpropagation = 調整 weights</li>
-<li>Transformer 文字、GAN 圖（generator 對 discriminator）、VAE 壓縮再還原</li>
+<li>Weight = 重要性；backpropagation = 調整 weights；Transformer 文字、GAN 圖、VAE 壓縮還原</li>
+<li>Catalyst Center campus、Meraki cloud、Nexus Dashboard DC、AppDynamics app、ThousandEyes Internet、Secure Network Analytics 保安</li>
 </ul></div>
 </main>
 </body>

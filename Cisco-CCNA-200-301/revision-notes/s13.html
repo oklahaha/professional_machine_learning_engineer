@@ -43,7 +43,7 @@
 <table>
 <tr><th>步驟</th><th>做乜</th><th>例子</th></tr>
 <tr><td>1. <b>Define problem</b></td><td>將模糊的投訴變成清楚的問題</td><td>「上唔到網」→「三樓全部 PC 去唔到 Internet，但內部 server 正常，由 9:10 開始」</td></tr>
-<tr><td>2. <b>Gather information</b></td><td>問用戶、睇 log、行 <code>show</code></td><td><code>show ip interface brief</code></td></tr>
+<tr><td>2. <b>Gather information</b></td><td>問用戶、睇 log（<code>show logging</code>；經 SSH/Telnet 登入要打 <code>terminal monitor</code> 先見到即時 syslog）、行 <code>show</code></td><td><code>show ip interface brief</code>、<code>show logging</code></td></tr>
 <tr><td>3. <b>Analyze information</b></td><td>同正常情況比較</td><td>三樓 switch 的 uplink 係 down</td></tr>
 <tr><td>4. <b>Eliminate potential causes</b></td><td>剔走唔可能的原因</td><td>其他樓層正常，所以唔係 router 或 ISP</td></tr>
 <tr><td>5. <b>Propose hypothesis</b></td><td>提出最可能的原因</td><td>Uplink 條線壞咗</td></tr>
@@ -100,33 +100,48 @@ C:\&gt; <b>telnet 10.10.0.20 443</b>       fails: service down or port blocked</
 <p>有線無線都係同一個次序，邊步唔得就喺嗰步停低查：</p>
 <pre class="plain"><code>link up?  --&gt;  own IP?  --&gt;  gateway?  --&gt;  remote IP?  --&gt;  name?
 cable/Wi-Fi    DHCP          VLAN, ARP      routing, NAT     DNS</code></pre>
-<div class="box exam"><span class="label">⭐ 考試重點：同一件事，三個 OS</span>
+<div class="box exam"><span class="label">⭐ 考試重點：同一件事，三個 OS（Topic 1.6）</span>
 <table>
-<tr><th>想知</th><th>Windows</th><th>macOS</th><th>Linux</th></tr>
-<tr><td>IP、mask</td><td><code>ipconfig</code></td><td><code>ifconfig en0</code></td><td><code>ip addr</code></td></tr>
-<tr><td>Gateway</td><td><code>ipconfig</code></td><td><code>netstat -rn</code></td><td><code>ip route</code></td></tr>
-<tr><td>DNS server</td><td><code>ipconfig /all</code></td><td><code>scutil --dns</code></td><td><code>cat /etc/resolv.conf</code></td></tr>
+<tr><th>想知 / 想做</th><th>Windows</th><th>macOS</th><th>Linux</th></tr>
+<tr><td>IP、mask、介面</td><td><code>ipconfig</code>、<code>ipconfig /all</code></td><td><code>ifconfig en0</code>、<code>networksetup -listallhardwareports</code>、<code>networksetup -getinfo Wi-Fi</code></td><td><code>ip addr</code>、<code>nmcli dev status</code>、<code>nmcli con show</code></td></tr>
+<tr><td>Gateway / Route</td><td><code>ipconfig</code>、<code>route print</code></td><td><code>netstat -rn</code></td><td><code>ip route</code></td></tr>
+<tr><td>DNS server / 查名 / 清 cache</td><td><code>ipconfig /all</code>、<code>nslookup</code>、<code>ipconfig /flushdns</code></td><td><code>scutil --dns</code>、<code>networksetup -getdnsservers Wi-Fi</code>、<code>dig</code> / <code>nslookup</code></td><td><code>resolvectl status</code>、<code>cat /etc/resolv.conf</code>、<code>dig</code> / <code>nslookup</code></td></tr>
 <tr><td>ARP cache</td><td><code>arp -a</code></td><td><code>arp -a</code></td><td><code>ip neigh</code></td></tr>
-<tr><td>重新攞 DHCP</td><td><code>ipconfig /renew</code></td><td>Wi-Fi 設定 → Details → TCP/IP → Renew</td><td><code>dhclient</code></td></tr>
-<tr><td>行邊條路</td><td><code>tracert</code></td><td><code>traceroute</code></td><td><code>traceroute</code></td></tr>
-<tr><td>Wi-Fi 狀態</td><td><code>netsh wlan show interfaces</code></td><td>撳住 Option 再撳 Wi-Fi icon</td><td><code>iw dev wlan0 link</code></td></tr>
+<tr><td>DHCP 詳情 / 重攞</td><td><code>ipconfig /release</code>、<code>ipconfig /renew</code></td><td><code>ipconfig getpacket en0</code>、<code>sudo ipconfig set en0 DHCP</code></td><td><code>dhclient -r</code>、<code>dhclient</code></td></tr>
+<tr><td>路徑 / 測 L4 port</td><td><code>tracert</code>、PowerShell <code>Test-NetConnection &lt;host&gt; -Port &lt;port&gt;</code></td><td><code>traceroute</code>、<code>nc -vz &lt;host&gt; &lt;port&gt;</code></td><td><code>traceroute</code>、<code>nc -vz &lt;host&gt; &lt;port&gt;</code></td></tr>
+<tr><td>Wi-Fi 狀態 / 掃描 / Profile</td><td><code>netsh wlan show interfaces</code>、<code>netsh wlan show networks mode=bssid</code>、<code>netsh wlan show profiles</code></td><td><code>wdutil info</code>（取代已淘汰的 <code>airport -I</code>）、Option + Wi-Fi icon</td><td><code>iw dev wlan0 link</code>、<code>nmcli dev wifi list</code>（舊指令 <code>iwconfig</code>）</td></tr>
 </table>
+</div>
+<div class="box tip"><span class="label">💡 Linux <code>/etc/resolv.conf</code> 顯示 <code>127.0.0.53</code></span><p>現代使用 systemd-resolved 的 Linux，<code>/etc/resolv.conf</code> 只會指去本地 stub resolver <code>127.0.0.53</code>，唔係真正上游 DNS server。要睇真正用緊邊部 DNS server，要行 <b><code>resolvectl status</code></b>。</p></div>
+<h3>有線 Client 排錯清單（Wired Checklist）</h3>
+<div class="box exam"><span class="label">⭐ 考試重點：有線端逐項查（Topic 1.6）</span>
+<ol>
+<li><b>本機 TCP/IP stack</b>：先 <code>ping 127.0.0.1</code>（IPv6 用 <code>::1</code>）；唔通即係本機 OS 或網卡 driver 出事</li>
+<li><b>NIC、網線同 speed/duplex</b>：檢查網線、牆口、介面有冇被 disable、link 燈有冇著，以及 <b>speed / duplex mismatch</b>（會引致極慢同大量 error）</li>
+<li><b>IP / Mask / Gateway</b>：核對 static 設定有冇打錯（mask 錯或 gateway 錯會出唔到街），或者 DHCP 失敗攞咗 <code>169.254.x.x</code></li>
+<li><b>Duplicate IP（撞 IP）</b>：兩部機用同一個 IP 會時通時斷，留意系統撞 IP 提示或查 switch/router 的 ARP</li>
+<li><b>Switch port 安全限制</b>：查該 port 有冇被 <b>port-security</b> 或 <b>802.1X</b> 打入 <b><code>err-disabled</code></b>，或者配錯 VLAN</li>
+<li><b>Host firewall</b>：ping 唔通或者某 port 連唔到時，查 Windows Defender / macOS firewall / Linux <code>ufw</code> 有冇擋</li>
+</ol>
 </div>
 <h3>Wi-Fi 獨有的問題</h3>
 <table>
 <tr><th>徵狀</th><th>最可能</th></tr>
-<tr><td>見唔到 SSID</td><td>太遠、AP 關咗、SSID 收埋咗，或者裝置唔支援 5 / 6 GHz</td></tr>
+<tr><td>見唔到 SSID</td><td>太遠、AP 關咗、SSID 收埋咗，或者<b>頻段唔夾（2.4 vs 5 / 6 GHz mismatch</b>，例如舊裝置只支援 2.4 GHz）</td></tr>
 <tr><td><b>不停問密碼</b></td><td>Pre-shared key 錯，或者 security type（WPA2、WPA3）兩邊唔夾</td></tr>
 <tr><td>連到但 IP 係 169.254.x.x</td><td>WLAN 對錯 VLAN，或者去唔到 DHCP server</td></tr>
-<tr><td>好慢、時斷時續</td><td>RSSI 太弱、SNR 太低、干擾，見 <a href="s37.html">Section 37</a></td></tr>
-<tr><td>同事得，你唔得（Enterprise）</td><td>你的帳戶、certificate，或者 RADIUS 拒絕</td></tr>
+<tr><td>連到有正常 IP 但上唔到網</td><td>未完成 <b>Captive portal</b>（訪客 Wi-Fi 網頁登入頁未認證）</td></tr>
+<tr><td>好慢、時斷時續 / 行去新區仲好慢</td><td>RSSI 太弱、SNR 太低、干擾，或者 <b>Sticky client</b>（黏住遠處舊 AP 唔肯 roam 去近處新 AP），見 <a href="s37.html">Section 37</a></td></tr>
+<tr><td>同事得，你唔得（Enterprise）</td><td>帳戶、client certificate，或者 <b>untrusted RADIUS server certificate</b>（裝置唔信任 RADIUS 的憑證而拒連）</td></tr>
 </table>
 <pre class="plain"><code>C:\&gt; <b>netsh wlan show interfaces</b>
     SSID              : Corporate
+    BSSID             : aa:bb:cc:11:22:33
     Radio type        : 802.11ax
     Authentication    : WPA2-Personal
     Channel           : 36
     Signal            : 84%</code></pre>
+<p>睇無線輸出三個關鍵欄：<b>BSSID</b>（對應實際連住邊部 AP 的 radio，用嚟確認有冇成功 roam 去最近 AP）；<b>Channel</b>（1–11 係 2.4 GHz，36 以上係 5 GHz）；<b>RSSI（dBm）</b>（負數越近 0 越強，例如 −55 dBm 好過 −82 dBm，行 voice 一般要 −67 dBm 或更強）。</p>
 
 <h2>自我測驗 Self-test</h2>
 <details class="q"><summary>Q1. 順次序寫出七個步驟。</summary><p>Define problem、gather information、analyze information、eliminate potential causes、propose hypothesis、test hypothesis、solve problem and document solution。</p></details>
@@ -148,7 +163,10 @@ cable/Wi-Fi    DHCP          VLAN, ARP      routing, NAT     DNS</code></pre>
 <li>Telnet IP port = 測 L4 或以上</li>
 <li>一次改一樣；冇用就還原</li>
 <li>仲有：compare configurations、trace the path、swap components</li>
-<li>Client：link → IP → gateway → 遠端 IP → 名；Windows <code>ipconfig</code>、macOS <code>ifconfig</code> / <code>netstat -rn</code>、Linux <code>ip addr</code> / <code>ip route</code></li>
+<li>Gather 資料記得睇 <code>show logging</code>；SSH/Telnet 要開 <code>terminal monitor</code> 先見到即時 log</li>
+<li>Client：link → IP → gateway → 遠端 IP → 名；先 <code>ping 127.0.0.1</code> 測本機，再查線/duplex、IP/mask、撞 IP、<code>err-disabled</code>、host firewall</li>
+<li>OS 工具：Win（<code>ipconfig</code> / <code>route print</code> / <code>netsh wlan</code> / <code>Test-NetConnection</code>）、macOS（<code>ifconfig</code> / <code>networksetup</code> / <code>ipconfig getpacket</code> / <code>wdutil info</code>）、Linux（<code>ip</code> / <code>nmcli</code> / <code>resolvectl status</code>）</li>
+<li>Wi-Fi 查 BSSID、Channel、RSSI（dBm）；留意 sticky client、2.4/5/6 GHz mismatch、captive portal、untrusted RADIUS cert</li>
 </ul></div>
 </main>
 </body>

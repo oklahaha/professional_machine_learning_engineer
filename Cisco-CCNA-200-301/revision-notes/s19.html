@@ -31,8 +31,9 @@
 <h2>1. RIP</h2>
 <ul>
 <li><b>Distance vector</b>，metric 係 <b>hop count</b>，最多 <b>15</b>，16 = unreachable</li>
+<li>傳輸層用 <b>UDP port 520</b></li>
 <li>Default 做 ECMP，最多 <b>4</b> 條路</li>
-<li>每 <b>30 秒</b>送一次成張 table</li>
+<li>四個預設 timers：<b>Update 30 秒</b>（定期送成張 table）、<b>Invalid 180 秒</b>、<b>Holddown 180 秒</b>、<b>Flush 240 秒</b></li>
 </ul>
 <div class="box exam"><span class="label">📘 課程重點：RIPv1 對 RIPv2</span>
 <table>
@@ -50,7 +51,7 @@ R1(config-router)#<b>version 2</b>
 R1(config-router)#<b>no auto-summary</b>
 R1(config-router)#<b>network 10.0.0.0</b></code></pre>
 <p>RIP 的 <code>network</code> 只寫 <b>classful network</b>，唔寫 mask。</p>
-<div class="box warn"><span class="label">⚠️ Auto-summary</span><p>RIP default 會將 routes 合到 classful 邊界：<code>172.16.10.0/30</code> 會被宣布成 <code>172.16.0.0/16</code>，<code>192.168.10.0/30</code> 變成 <code>192.168.10.0/24</code>。如果兩部 router 各有 172.16 的一部分，就會各自宣布成個 /16，traffic 去錯地方。所以幾乎一定要 <code>no auto-summary</code>。</p></div>
+<div class="box warn"><span class="label">⚠️ Auto-summary</span><p>RIPv2 default 仍然開咗 auto-summary，會將 routes 合到 classful 邊界：<code>172.16.10.0/30</code> 會被宣布成 <code>172.16.0.0/16</code>，<code>192.168.10.0/30</code> 變成 <code>192.168.10.0/24</code>。如果兩部 router 各有 172.16 的一部分，就會各自宣布成個 /16，traffic 去錯地方，所以 RIPv2 幾乎一定要打 <code>no auto-summary</code>。（至於 EIGRP，由 <b>IOS 15 起已預設係 <code>no auto-summary</code></b>，只係舊版 IOS 12.x 先要手動關。）</p></div>
 <h3>Manual summarisation</h3>
 <p>想自己控制點樣合，就喺<b>送出 update 的 interface</b> 設定。個別 routes 唔再宣布，只宣布 summary：</p>
 <pre class="plain"><code>R2(config)#<b>interface f1/0</b>
@@ -67,7 +68,7 @@ R*  0.0.0.0/0 [120/2] via 10.0.3.2, 00:00:25, FastEthernet3/0</code></pre>
 <h3>驗證</h3>
 <table>
 <tr><th>指令</th><th>睇乜</th></tr>
-<tr><td><code>show ip protocols</code></td><td>Version、timer（30 / 180 / 180 / 240）、auto-summary、networks、鄰居</td></tr>
+<tr><td><code>show ip protocols</code></td><td>Version、timer（Update 30 / Invalid 180 / Holddown 180 / Flush 240 秒）、auto-summary、networks、鄰居</td></tr>
 <tr><td><code>show ip rip database</code></td><td>RIP 知道的所有 routes 同 hops</td></tr>
 <tr><td><code>show ip route</code></td><td><code>R</code> 開頭，<code>[120/hops]</code></td></tr>
 </table>
@@ -81,8 +82,10 @@ R*  0.0.0.0/0 [120/2] via 10.0.3.2, 00:00:25, FastEthernet3/0</code></pre>
 <tr><td>255.255.248.0 (/21)</td><td>0.0.7.255</td></tr>
 <tr><td>255.192.0.0 (/10)</td><td>0.63.255.255</td></tr>
 <tr><td>255.255.255.252 (/30)</td><td>0.0.0.3</td></tr>
-<tr><td>255.255.255.255 (/32)</td><td>0.0.0.0（淨係呢一個 IP）</td></tr>
+<tr><td>255.255.255.255 (/32)</td><td>0.0.0.0（淨係呢一個 IP，ACL 簡寫 <code>host</code>）</td></tr>
+<tr><td>0.0.0.0 (/0)</td><td>255.255.255.255（任何 IP，ACL 簡寫 <code>any</code>）</td></tr>
 </table>
+<p>留意：subnet mask 的 1 同 0 一定要連續，但 <b>ACL 的 wildcard mask 唔一定要連續</b>（例如 <code>0.0.254.255</code> 可以淨係配偶數 subnet）；OSPF <code>network</code> 指令一般都係用連續 wildcard。</p>
 
 <h2>3. EIGRP</h2>
 <div class="box exam"><span class="label">📘 課程重點：EIGRP 特點</span>
@@ -90,7 +93,7 @@ R*  0.0.0.0/0 [120/2] via 10.0.3.2, 00:00:25, FastEthernet3/0</code></pre>
 <li><b>Advanced distance vector</b>，前身係 IGRP</li>
 <li>支援大 network，<b>convergence 極快</b></li>
 <li><b>Bounded updates</b>：有變先送，而且只送俾受影響的 routers</li>
-<li>用 <b>multicast 224.0.0.10</b></li>
+<li>直接行喺 IP 上面，用 <b>IP protocol 88</b>（對比 OSPF 用 IP protocol 89），multicast <b>224.0.0.10</b></li>
 <li>Metric 用 <b>bandwidth 同 delay</b>；AD internal <b>90</b>、external <b>170</b></li>
 <li>Default ECMP <b>4</b> 條（最多 32，視乎平台），亦可以設定 <b>unequal cost</b> load balancing</li>
 </ul>
@@ -119,8 +122,8 @@ R1(config-router)#<b>network 10.0.0.0 0.0.255.255</b></code></pre>
 <p>Router 用一個似 IP 的 <b>router ID</b> 識別自己。優先次序（OSPF 都一樣）：</p>
 <ol>
 <li>人手設定：<code>eigrp router-id 2.2.2.2</code></li>
-<li>最高的 <b>loopback</b> IP</li>
-<li>冇 loopback 就用最高的其他 interface IP</li>
+<li>最高的 <b>up/up loopback</b> IP</li>
+<li>冇 up/up loopback 就用最高的其他 <b>up/up</b> interface IP</li>
 </ol>
 <p>Best practice 係用 loopback 或者人手設定，因為 loopback 唔會 down，ID 唔會變。之後先加 loopback，要等 EIGRP <b>重新啟動</b> router ID 先會改。</p>
 
@@ -154,13 +157,13 @@ D   10.0.1.0/24 [90/30720] via 10.0.0.1, 01:23:44, FastEthernet0/0</code></pre>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">📘 課程速記</span><ul>
-<li>RIP：hop count、max 15、AD 120、30 秒、code R；v2 = VLSM + auth + 224.0.0.9</li>
-<li>EIGRP：bandwidth + delay、AD 90（external 170）、AS number 要一樣、224.0.0.10、code D</li>
+<li>RIP：hop count、max 15、AD 120、UDP 520、timers 30/180/180/240、code R；v2 = VLSM + auth + 224.0.0.9</li>
+<li>EIGRP：bandwidth + delay、AD 90（external 170）、IP protocol 88（OSPF 係 89）、AS number 要一樣、224.0.0.10、code D</li>
 <li>兩個 default 都係 4 條 ECMP；只有 EIGRP 可以 unequal cost</li>
-<li>Wildcard = 255 減每個 octet；0 = 要一樣</li>
+<li>Wildcard = 255 減每個 octet；0 = 要一樣；<code>0.0.0.0</code> = host、<code>255.255.255.255</code> = any（ACL wildcard 唔一定連續）</li>
 <li><code>network</code> = 揀 interfaces，唔係直接宣布嗰段</li>
-<li><code>no auto-summary</code> 幾乎必打</li>
-<li>Router ID：manual → 最高 loopback → 最高 interface</li>
+<li><code>no auto-summary</code>：RIPv2 幾乎必打；EIGRP 由 IOS 15 起已預設關閉</li>
+<li>Router ID：manual → 最高 up/up loopback → 最高 up/up interface</li>
 <li><code>default-information originate</code> 宣布 default route</li>
 </ul></div>
 </main>

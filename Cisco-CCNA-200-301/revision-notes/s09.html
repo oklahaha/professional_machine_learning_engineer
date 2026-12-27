@@ -10,18 +10,19 @@
 <div class="overview">
   <h3>🎯 本節重點 (Learning outcomes)</h3>
   <ul>
-    <li>講出 Layer 2 的工作，同 Ethernet 喺 LAN 的角色</li>
-    <li>認得 Ethernet frame 每個 field 的次序、大細同用途</li>
-    <li>拆開一個 MAC address：OUI 同 vendor-assigned 部分</li>
+    <li>講出 Layer 2 的工作，同 Ethernet 喺 LAN 的角色（包括 Half-Duplex CSMA/CD vs Full-Duplex）</li>
+    <li>認得 Ethernet frame 每個 field 的次序、大細同用途（分清 Preamble 7B + SFD 1B，同 Ethernet II vs 802.3）</li>
+    <li>解釋 64–1518 bytes、802.1Q（1522B baby giants）、Jumbo Frames 同 Interframe Gap（12B）</li>
+    <li>拆開一個 MAC address：OUI、vendor-assigned、I/G bit 同 U/L bit</li>
     <li>分清 FCS 做到乜、做唔到乜</li>
   </ul>
   <h3>⭐ 考試必溫 Top-5</h3>
   <ol>
-    <li>Frame 次序：<b>Preamble (8) → Destination MAC (6) → Source MAC (6) → Length/EtherType (2) → Data (46–1500) → FCS (4)</b></li>
-    <li><b>Destination 行先</b>，source 行後（IP header 就相反，source 行先）</li>
-    <li>MAC address = <b>48 bits = 6 bytes</b>；頭 24 bits 係 <b>OUI</b>（IEEE 派），後 24 bits 由廠商自己編</li>
-    <li>FCS 用 CRC <b>detect</b> 壞 frame，壞就丟棄</li>
-    <li>Broadcast MAC = <b>FFFF.FFFF.FFFF</b></li>
+    <li>Frame 次序：<b>Preamble (7) → SFD (1) → Destination MAC (6) → Source MAC (6) → Length/EtherType (2) → Data (46–1500) → FCS (4)</b></li>
+    <li><b>Destination 行先</b>，source 行後（IP header 就相反，source 行先）；EtherType ≥ 1536（0x0600）係 Ethernet II</li>
+    <li>Frame 大細：標準 <b>64–1518 bytes</b>（加 802.1Q 係 <b>1522 bytes</b>）；Preamble + SFD 唔計在內</li>
+    <li>MAC address = <b>48 bits = 6 bytes</b>；頭 24 bits 係 <b>OUI</b>（IEEE 派），後 24 bits 由廠商編；Broadcast = <b>FFFF.FFFF.FFFF</b></li>
+    <li>FCS 用 CRC <b>detect</b> 壞 frame，壞就丟棄；Full-Duplex 唔用 CSMA/CD、冇 collision</li>
   </ol>
 </div>
 
@@ -29,33 +30,49 @@
 <p>Data-link layer 將 frame 同 bits 互相轉換，並可以為 physical layer 做 error detection。喺 LAN，Layer 2 用的就係 <b>Ethernet</b>。IP packet（L3）會放入 Ethernet frame（L2）入面，先可以喺線上傳。</p>
 
 <h2>2. Ethernet frame</h2>
-<pre class="plain"><code>+----------+--------+--------+-----------+-------------+-------+
-| Preamble |  Dest  | Source | Length /  |    Data     |  FCS  |
-|          |  MAC   |  MAC   | EtherType |             |       |
-+----------+--------+--------+-----------+-------------+-------+
-  8 bytes   6 bytes  6 bytes   2 bytes    46-1500 bytes  4 bytes</code></pre>
+<pre class="plain"><code>+----------+-----+------+------+--------+-----------+-----+
+| Preamble | SFD | Dest | Src  | Length |   Data    | FCS |
+|          |     | MAC  | MAC  | / Type |           |     |
++----------+-----+------+------+--------+-----------+-----+
+   7 B       1 B   6 B    6 B     2 B     46-1500 B    4 B
+|&lt;-- L1 sync --&gt;|&lt;------------ Frame: 64-1518 B ---------&gt;|</code></pre>
 <div class="box exam"><span class="label">⭐ 考試重點：每個 field 做乜</span>
 <table>
 <tr><th>Field</th><th>Bytes</th><th>用途</th></tr>
-<tr><td><b>Preamble</b></td><td>8</td><td>喺最前面，俾 sender 同 receiver <b>同步 clock</b></td></tr>
+<tr><td><b>Preamble</b></td><td><b>7</b></td><td>交替的 <code>10101010…</code>，喺最前面俾 sender 同 receiver <b>同步 clock</b></td></tr>
+<tr><td><b>SFD（Start Frame Delimiter）</b></td><td><b>1</b></td><td>固定 <b><code>10101011</code></b>（<code>0xAB</code>）；最尾兩個連續 1 話俾 receiver 知「下一個 bit 就係 Destination MAC」</td></tr>
 <tr><td><b>Destination address</b></td><td>6</td><td>收件的 MAC address</td></tr>
 <tr><td><b>Source address</b></td><td>6</td><td>寄件的 MAC address；switch 靠佢學 MAC table</td></tr>
-<tr><td><b>Length / EtherType</b></td><td>2</td><td>話你知 data 入面裝住乜 L3 protocol</td></tr>
+<tr><td><b>Length / EtherType</b></td><td>2</td><td>Ethernet II 用嚟標示 L3 protocol；IEEE 802.3 用嚟標示 payload 長度</td></tr>
 <tr><td><b>Data</b></td><td>46–1500</td><td>L3 packet。唔夠 46 bytes 會補 padding</td></tr>
 <tr><td><b>FCS</b></td><td>4</td><td>Frame Check Sequence，用 CRC 檢查 frame 有冇喺途中損壞</td></tr>
 </table>
 </div>
-<p>常見的 EtherType：<code>0x0800</code> = IPv4、<code>0x0806</code> = ARP、<code>0x86DD</code> = IPv6、<code>0x8100</code> = 802.1Q VLAN tag。</p>
-<div class="box tip"><span class="label">💡 點解 destination 行先</span><p>Switch 一讀到頭 6 個 bytes 就知要送去邊個 port。用 cut-through 的 switch 可以即刻開始送；store-and-forward 的會等成個 frame 收晒，檢查完 FCS 先送。</p></div>
-<h3>大細限制</h3>
+<h3>Ethernet II vs IEEE 802.3（點解個 field 叫 Length / EtherType）</h3>
 <ul>
-<li>最大 data 係 <b>1500 bytes</b>，即係 Ethernet 的 default <b>MTU</b></li>
-<li>由 destination MAC 計到 FCS，frame 最細 <b>64 bytes</b>、最大 <b>1518 bytes</b>（6 + 6 + 2 + 1500 + 4）。Preamble 唔計在內</li>
-<li><code>show interfaces</code> 見到 <b>runts</b>（細過 64）或 <b>giants</b>（大過 1518），就係唔合規的 frame（<a href="s14.html">Section 14</a>）</li>
+  <li><b>Ethernet II</b>（今日 IPv4 / IPv6 / ARP 幾乎全用佢）：2-byte 數值 <b>≥ 1536（<code>0x0600</code>）</b>，代表 <b>EtherType</b>——常見值：<code>0x0800</code> = IPv4、<code>0x0806</code> = ARP、<code>0x86DD</code> = IPv6、<code>0x8100</code> = 802.1Q VLAN tag。</li>
+  <li><b>IEEE 802.3</b>：數值 <b>≤ 1500（<code>0x05DC</code>）</b>，代表 Data <b>Length</b>（bytes），後面緊接 <b>802.2 LLC header</b> 講明上層協定（例如 STP BPDU、CDP 就用 802.3 + LLC）。</li>
 </ul>
-<div class="box warn"><span class="label">⚠️ 常見錯誤：FCS 唔會修正</span><p>Slide 寫 L2 可以做 "error detection and correction"。Ethernet 實際上只做 detection：receiver 重新計一次 CRC，同 FCS 唔同就<b>靜靜丟棄</b>，唔會通知 sender。重傳係 TCP 的工作。</p></div>
+<div class="box tip"><span class="label">💡 點解 destination 行先</span><p>Switch 一讀到頭 6 個 bytes 就知要送去邊個 port。用 cut-through 的 switch 可以即刻開始送；store-and-forward 的會等成個 frame 收晒，檢查完 FCS 先送。</p></div>
+<h3>大細限制、802.1Q、Jumbo Frames 同 Interframe Gap</h3>
+<ul>
+  <li>最大 data 係 <b>1500 bytes</b>，即係 Ethernet 的 default <b>MTU</b>。</li>
+  <li>由 destination MAC 計到 FCS，標準 frame 最細 <b>64 bytes</b>、最大 <b>1518 bytes</b>（6 + 6 + 2 + 1500 + 4）。<b>Preamble（7B）+ SFD（1B）唔計在內</b>；兩個 frame 之間仲有 <b>Interframe Gap（IFG，12 bytes）</b> 靜默時間俾 receiver 準備收下一個 frame。</li>
+  <li><b>802.1Q VLAN tag（+4 bytes）</b>：加咗 VLAN tag 後，合法 frame 最大變為 <b>1522 bytes</b>（1519–1522B 有時喺唔支援 tag 嘅舊裝置會顯示為 <b>baby giants</b>）。</li>
+  <li><b>Jumbo Frames</b>：Data center / storage（例如 iSCSI）常將 MTU 設到 <b>~9000 / 9216 bytes</b> 以減低 header overhead 同 CPU 中斷；沿路所有 switch、router 同 NIC 都要開一致的 MTU，否則會被當 <b>giants</b> 丟棄。</li>
+  <li><code>show interfaces</code> 見到 <b>runts</b>（細過 64B）或 <b>giants</b>（大過 1518/1522B），就係唔合規的 frame（<a href="s14.html">Section 14</a>）。</li>
+</ul>
+<div class="box warn"><span class="label">⚠️ 常見錯誤：Preamble 7+1 同 FCS 唔會修正</span><p>考試成日問 Preamble 同 SFD 各自幾多 bytes——記住係 <b>7 + 1</b>，唔好將兩者混成單一 8-byte 欄位！另外，Ethernet 實際上只做 error detection：receiver 重新計一次 CRC，同 FCS 唔同就<b>靜靜丟棄</b>，唔會修正亦唔會通知 sender，重傳係 TCP 的工作。</p></div>
 
-<h2>3. MAC address</h2>
+<h2>3. Half-Duplex（CSMA/CD）對 Full-Duplex</h2>
+<table>
+<tr><th>模式</th><th>機制與衝突</th><th>現況</th></tr>
+<tr><td><b>Half-Duplex</b></td><td>同一時間只可收<b>或</b>發；用 <b>CSMA/CD</b>（Carrier Sense Multiple Access with Collision Detection）：送前先聽線 → 撞車即送 <b>Jam signal</b> → 各自等隨機 <b>backoff timer</b> 後重傳</td><td>舊式 hub / coax 共享媒體，或 duplex mismatch 時被迫降級</td></tr>
+<tr><td><b>Full-Duplex</b></td><td>TX 同 RX 獨立，可以<b>同時收發</b>；<b>完全關閉 CSMA/CD，唔會有 collision</b></td><td>現代 switch point-to-point 鏈路的標準</td></tr>
+</table>
+<div class="box tip"><span class="label">💡 點解最細 frame 要 64 bytes？</span><p>64 bytes（512 bit times）係 Ethernet 的 <b>slot time</b>，確保喺 half-duplex 最大網段距離下，sender 送完最後一個 bit 之前仲趕得切偵測到撞車。如果送過咗頭 64 bytes 先發生撞車，就叫 <b>late collision</b>——現代網絡見到 late collision 幾乎肯定係 <b>duplex mismatch</b> 或線太長（詳見 <a href="s14.html">Section 14</a>）。</p></div>
+
+<h2>4. MAC address</h2>
 <p>MAC（Media Access Control）address 係 <b>48 bits</b>，用 12 個 hexadecimal digits 寫。</p>
 <pre class="plain"><code>        00:50:56 : C0:00:08
         --------   --------
@@ -67,6 +84,12 @@
 <li><b>Vendor assigned</b>：廠商自己編，保證唔重複</li>
 <li>出廠燒入網卡的叫 <b>burned-in address (BIA)</b>，全世界每個 port 都 unique</li>
 <li>48 bits 總共有 \( 2^{48} = 281{,}474{,}976{,}710{,}656 \) 個可能</li>
+<li><b>I/G bit 同 U/L bit</b>（第一個 byte 最尾兩個 bits）：
+  <ul>
+    <li><b>I/G bit（第 8 bit / LSB）</b>：<code>0</code> = Individual（Unicast）、<code>1</code> = Group（Multicast / Broadcast）——所以 multicast 同 broadcast MAC 第一個 byte 全部係單數（<code>01</code>、<code>33</code>、<code>FF</code>）。</li>
+    <li><b>U/L bit（第 7 bit）</b>：<code>0</code> = Universally administered（出廠 BIA）、<code>1</code> = Locally administered（人手改寫或虛擬化派發）。IPv6 <b>EUI-64</b> 生成 Interface ID 時會將呢個 bit 反轉（見 <a href="s30.html">Section 30</a>）。</li>
+  </ul>
+</li>
 </ul>
 <h3>三種寫法，同一個地址</h3>
 <table>
@@ -80,12 +103,12 @@
 <h3>三種 destination MAC</h3>
 <table>
 <tr><th>類型</th><th>樣</th><th>Switch 點做</th></tr>
-<tr><td>Unicast</td><td>一塊網卡的地址</td><td>送去對應的 port（未學識就 flood）</td></tr>
+<tr><td>Unicast</td><td>一塊網卡的地址（I/G = 0）</td><td>送去對應的 port（未學識就 flood）</td></tr>
 <tr><td>Broadcast</td><td><code>FFFF.FFFF.FFFF</code></td><td>Flood 去同一 VLAN 所有 port</td></tr>
-<tr><td>Multicast</td><td>IPv4 multicast 以 <code>0100.5E</code> 開頭</td><td>Default 一樣會 flood</td></tr>
+<tr><td>Multicast</td><td>IPv4：<code>0100.5E</code> 開頭<br>IPv6：<b><code>3333.xxxx.xxxx</code></b></td><td>現代 Catalyst switch 預設開啟 <b>IGMP snooping</b>，會只轉發去有訂閱嘅 port；但未註冊嘅 multicast 同 link-local 控制流量（<code>224.0.0.x</code>）仍會 flood</td></tr>
 </table>
 
-<h2>4. MAC address 同 IP address 的分別</h2>
+<h2>5. MAC address 同 IP address 的分別</h2>
 <table>
 <tr><th></th><th>MAC address</th><th>IP address</th></tr>
 <tr><td>Layer</td><td>2</td><td>3</td></tr>
@@ -95,27 +118,39 @@
 <tr><td>結構</td><td>Flat，睇唔出位置</td><td>有 network 同 host 部分</td></tr>
 <tr><td>去到邊</td><td>只喺本地 network 有效，每過一部 router 就換新的 L2 header</td><td>由頭到尾唔變（冇 NAT 的話）</td></tr>
 </table>
-<div class="box link"><span class="label">🔗 跨章連繫</span><p>由 IP 搵 MAC 靠 ARP，成個過程喺 <a href="s12.html">Section 12</a>。Switch 點樣用 source MAC 學習，喺 <a href="s11.html">Section 11</a>。</p></div>
+<h3>驗證指令（MAC table 同介面統計）</h3>
+<pre class="plain"><code>! Check learned MAC addresses, VLANs, and ports
+SW1#<b>show mac address-table</b>
+
+! Check interface BIA/MAC, MTU, duplex, runts, giants, CRC errors
+SW1#<b>show interfaces GigabitEthernet0/1</b>
+GigabitEthernet0/1 is up, line protocol is up (connected)
+  Hardware is GigE, address is 0050.56c0.0008 (bia 0050.56c0.0008)
+  MTU 1500 bytes, BW 1000000 Kbit/sec, Full-duplex, 1000Mb/s
+  0 runts, 0 giants, 0 CRC, 0 frame, 0 collisions, 0 late collision</code></pre>
+<div class="box link"><span class="label">🔗 跨章連繫</span><p>由 IP 搵 MAC 靠 ARP，成個過程喺 <a href="s12.html">Section 12</a>。Switch 點樣用 source MAC 學習，喺 <a href="s11.html">Section 11</a>。介面錯誤排錯見 <a href="s14.html">Section 14</a>。</p></div>
 
 <h2>自我測驗 Self-test</h2>
-<details class="q"><summary>Q1. 由頭到尾寫出 Ethernet frame 的 fields 同大細。</summary><p>Preamble 8、destination MAC 6、source MAC 6、length/EtherType 2、data 46–1500、FCS 4 bytes。</p></details>
+<details class="q"><summary>Q1. 由頭到尾寫出 Ethernet frame 的 fields 同大細。</summary><p>Preamble 7、SFD 1（<code>10101011</code>）、destination MAC 6、source MAC 6、length/EtherType 2、data 46–1500、FCS 4 bytes。</p></details>
 <details class="q"><summary>Q2. MAC <code>BC:54:2F:70:E2:43</code> 的 OUI 係乜？邊個派？</summary><p>BC:54:2F，由 IEEE 派俾廠商。70:E2:43 係廠商自己編。</p></details>
-<details class="q"><summary>Q3. 邊個 field 話俾 receiver 知入面係 IPv4 定 IPv6？</summary><p>EtherType。0x0800 係 IPv4，0x86DD 係 IPv6。</p></details>
+<details class="q"><summary>Q3. 邊個 field 話俾 receiver 知入面係 IPv4 定 IPv6？點分 Ethernet II 同 IEEE 802.3？</summary><p>Length / EtherType。數值 ≥ 1536（0x0600）係 Ethernet II（0x0800 IPv4、0x86DD IPv6）；數值 ≤ 1500（0x05DC）係 IEEE 802.3 Length（後面跟 802.2 LLC）。</p></details>
 <details class="q"><summary>Q4. Receiver 計出的 CRC 同 FCS 唔同，會點？</summary><p>直接丟棄個 frame，唔會修正，亦唔會通知 sender。要靠 upper layer（例如 TCP）發現漏咗再重傳。</p></details>
-<details class="q"><summary>Q5. MAC address 有幾多 bits？幾多 bytes？幾多個 hex digits？</summary><p>48 bits、6 bytes、12 個 hex digits。</p></details>
+<details class="q"><summary>Q5. MAC address 有幾多 bits？幾多 bytes？IPv4 同 IPv6 的 multicast MAC 各以乜開頭？</summary><p>48 bits、6 bytes（12 個 hex digits）。IPv4 multicast 以 <code>0100.5E</code> 開頭，IPv6 multicast 以 <code>3333</code> 開頭。</p></details>
 <details class="q"><summary>Q6. 一部 laptop 由公司帶返屋企。佢的 MAC 同 IP 邊個會變？</summary><p>IP 會變（攞屋企 network 的地址），MAC 唔變（燒喺網卡）。</p></details>
-<details class="q"><summary>Q7. Data 得 20 bytes，Ethernet 會點處理？</summary><p>補 26 bytes padding，湊夠最少 46 bytes，令 frame 有 64 bytes。</p></details>
+<details class="q"><summary>Q7. Data 得 20 bytes，Ethernet 會點處理？加上 802.1Q tag 後最大 frame 係幾多？</summary><p>補 26 bytes padding 湊夠最少 46 bytes，令 frame 有 64 bytes（slot time）。加 4-byte 802.1Q VLAN tag 後最大 frame 為 <b>1522 bytes</b>。</p></details>
+<details class="q"><summary>Q8. 點解現代 Full-Duplex switch port 唔會有 collision？</summary><p>因為點對點連線嘅 TX 同 RX 分開獨立收發，完全停用 CSMA/CD。如果見到 collision 或 late collision，通常係半雙工設定或 duplex mismatch。</p></details>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
-<li>Preamble 8、Dest 6、Source 6、Type 2、Data 46–1500、FCS 4</li>
-<li>L2 destination 行先；L3 source 行先</li>
-<li>Preamble = 同步；EtherType = 入面係乜；FCS = CRC 檢查，只 detect</li>
+<li><b>Preamble 7 + SFD 1（10101011）</b>、Dest 6、Source 6、Length/Type 2、Data 46–1500、FCS 4；IFG = 12B</li>
+<li>L2 destination 行先；L3 source 行先；FCS 只 detect（CRC 錯即丟）</li>
+<li>Ethernet II：Type ≥ 1536（0x0600）；IEEE 802.3：Length ≤ 1500（0x05DC）+ LLC</li>
 <li>0x0800 IPv4、0x0806 ARP、0x86DD IPv6、0x8100 802.1Q</li>
-<li>Frame 64–1518 bytes；MTU 1500</li>
-<li>MAC 48 bits：OUI 24（IEEE）+ vendor 24；BIA 全球 unique</li>
-<li>Broadcast FFFF.FFFF.FFFF；IPv4 multicast 0100.5E 開頭</li>
-<li>Cisco 寫法 0050.56C0.0008</li>
+<li>Frame 64–1518 bytes（802.1Q = 1522B / baby giants；Jumbo = ~9000/9216B）；MTU 1500</li>
+<li>Half-Duplex = CSMA/CD（64B slot time，遲撞 = late collision）；Full-Duplex = 冇 CSMA/CD、冇 collision</li>
+<li>MAC 48 bits：OUI 24（IEEE）+ vendor 24；I/G bit（0 unicast / 1 group）；U/L bit（0 BIA / 1 local，IPv6 EUI-64 反轉用）</li>
+<li>Broadcast FFFF.FFFF.FFFF；IPv4 multicast 0100.5E；IPv6 multicast 3333.xxxx.xxxx（IGMP snooping 減少非必要 flood）</li>
+<li>Cisco 寫法 0050.56C0.0008；指令：<code>show mac address-table</code>、<code>show interfaces</code></li>
 </ul></div>
 </main>
 </body>

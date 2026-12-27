@@ -18,11 +18,11 @@
   </ul>
   <h3>⭐ 考試必溫 Top-5</h3>
   <ol>
-    <li>LACP（open，IEEE 802.3ad）：<b>active / passive</b>；static：<b>on</b></li>
-    <li><b>Passive + passive</b> 唔會成；<code>on</code> 只可以配 <code>on</code></li>
-    <li>一個 flow 只行<b>一條</b> physical link，最高速度 = 單一 link 的速度</li>
+    <li>LACP（open，IEEE 802.3ad / <b>802.1AX</b>）：<b>active / passive</b>（最多 16 ports：8 active + 8 standby）；static：<b>on</b></li>
+    <li><b>Passive + passive</b> 唔會成；<code>on</code> 只可以配 <code>on</code>（單邊 <code>on</code> 會觸發 EtherChannel Guard）</li>
+    <li>一個 flow 只行<b>一條</b> physical link，最高速度 = 單一 link 的速度；用 <b>2 / 4 / 8</b> 條 link 分流最平均</li>
     <li>STP 將成個 EtherChannel 當<b>一個 interface</b>，所以唔會 block 其中一條</li>
-    <li><code>show etherchannel summary</code>：<b>SU</b> = L2 用緊、<b>RU</b> = L3 用緊、<b>(P)</b> = 成功加入</li>
+    <li><code>show etherchannel summary</code>：<b>SU</b> = L2、<b>RU</b> = L3、<b>(P)</b> = bundled、<b>(H)</b> = LACP hot-standby</li>
   </ol>
   <p><b>⏭️ v2.0 冇列出：</b>PAgP（desirable、auto）。Topic 2.1 只點名 LACP，PAgP 認得就夠。Flashcards 喺 Extra 組。</p>
 </div>
@@ -51,7 +51,14 @@ usable: 10 Gbps                   usable: 20 Gbps</code></pre>
 <h2>2. 點樣分流</h2>
 <div class="box exam"><span class="label">⭐ 考試重點</span><p>EtherChannel 按 <b>flow</b> 分流：同一個 flow（例如 PC-1 去 Server-1）的<b>所有 packets 行同一條 link</b>。<b>唔係 round robin</b>，因為咁會令 packets 次序亂咗，搞壞部分 applications。</p></div>
 <p>所以 4 × 1 Gbps 的 EtherChannel：總共 4 Gbps，但<b>任何單一 flow 最多 1 Gbps</b>。好似四條行車線的公路，每架車唔會行得快啲，但係整體過到多啲車。</p>
-<p>Switch 用 hash 決定 flow 行邊條，可以按 source / destination 的 MAC、IP 或 port 計：</p>
+<p>Switch 用 hash 決定 flow 行邊條，支援的 load-balancing 方法（視乎型號）：</p>
+<ul>
+<li>L2：<code>src-mac</code>、<code>dst-mac</code>、<code>src-dst-mac</code></li>
+<li>L3：<code>src-ip</code>、<code>dst-ip</code>、<code>src-dst-ip</code></li>
+<li>L4：<code>src-port</code>、<code>dst-port</code>、<code>src-dst-port</code>（部分舊平台唔支援）</li>
+<li><b>Default 視平台而定</b>（例如舊 Catalyst 2960 常見 <code>src-mac</code>，Catalyst 9200/9300 常見 <code>src-dst-ip</code>），用 <code>show etherchannel load-balance</code> 確認</li>
+<li><b>2 的次方原則</b>：Hash 用 binary bit 選 link，所以用 <b>2、4 或 8 條</b> link 分流最均勻；用 3、5、6 條會有部分 link 食較多流量</li>
+</ul>
 <pre class="plain"><code>SW1(config)#<b>port-channel load-balance src-dst-ip</b>
 SW1#<b>show etherchannel load-balance</b></code></pre>
 <div class="box tip"><span class="label">💡 分得唔平均</span><p>如果按 source MAC hash，而所有流量都來自同一部 router，source MAC 永遠一樣，就全部塞喺一條 link。改用 <code>src-dst-ip</code> 通常平均好多。</p></div>
@@ -59,17 +66,27 @@ SW1#<b>show etherchannel load-balance</b></code></pre>
 <h2>3. 三種 protocol</h2>
 <div class="box exam"><span class="label">⭐ 考試重點：邊個組合會成</span>
 <table>
-<tr><th>Protocol</th><th>標準</th><th>Modes</th><th>會成</th><th>唔會成</th></tr>
-<tr><td><b>LACP</b>（首選）</td><td>Open</td><td>active、passive</td><td>active + active、active + passive</td><td><b>passive + passive</b></td></tr>
-<tr><td>PAgP（v2.0 冇列出）</td><td>Cisco</td><td>desirable、auto</td><td>desirable + desirable、desirable + auto</td><td><b>auto + auto</b></td></tr>
-<tr><td><b>Static</b></td><td>冇 negotiation</td><td>on</td><td>on + on</td><td>on + 任何其他</td></tr>
+<tr><th>Protocol</th><th>標準</th><th>Modes</th><th>上限</th><th>會成</th><th>唔會成</th></tr>
+<tr><td><b>LACP</b>（首選）</td><td>Open（802.3ad / <b>802.1AX</b>）</td><td>active、passive</td><td><b>16</b>（8 active + 8 standby）</td><td>active + active、active + passive</td><td><b>passive + passive</b></td></tr>
+<tr><td>PAgP（v2.0 冇列出）</td><td>Cisco</td><td>desirable、auto</td><td>8 active</td><td>desirable + desirable、desirable + auto</td><td><b>auto + auto</b></td></tr>
+<tr><td><b>Static</b></td><td>冇 negotiation</td><td>on</td><td>8 active</td><td>on + on</td><td>on + 任何其他</td></tr>
 </table>
 <p>唔同 protocol 之間（例如 active 配 desirable）一定唔成。</p>
 </div>
-<p>建議兩邊都設 <b>active</b>，唔使諗邊邊係邊邊。Static 只喺對方唔支援 LACP 時先用，因為設定錯咗冇人提你，可能造成 loop。</p>
+<p>建議兩邊都設 <b>active</b>，唔使諗邊邊係邊邊。Static 只喺對方唔支援 LACP 時先用，因為設定錯咗冇人提你，可能觸發 EtherChannel Guard 或造成 loop。</p>
+<h3>LACP 16 ports 同 priority 機制</h3>
+<p>當 LACP bundle 有多過 8 條 link，只有 <b>8 條做 active</b>，其餘最多 8 條做 <b>hot-standby <code>(H)</code></b>（一旦 active link 斷咗即刻補上）：</p>
+<ul>
+<li>先鬥兩部 switch 的 <b><code>lacp system-priority</code></b>（範圍 1–65535，default <b>32768</b>，<b>越低越贏</b>；打和鬥最低 MAC），勝出嗰部負責話事</li>
+<li>由話事嗰部 switch 按 <b><code>lacp port-priority</code></b>（default <b>32768</b>，<b>越低越贏</b>；打和鬥最細 port number）揀出 8 條 active</li>
+</ul>
+<pre class="plain"><code>SW1(config)#<b>lacp system-priority 100</b>
+SW1(config)#<b>interface GigabitEthernet 1/0/1</b>
+SW1(config-if)#<b>lacp port-priority 100</b></code></pre>
 
 <h2>4. 設定</h2>
 <pre class="plain"><code>SW1(config)#<b>interface range f0/23 - 24</b>
+SW1(config-if-range)#<b>channel-protocol lacp</b>        ! optional
 SW1(config-if-range)#<b>channel-group 1 mode active</b>
 SW1(config)#<b>interface port-channel 1</b>
 SW1(config-if)#<b>switchport mode trunk</b>
@@ -79,25 +96,28 @@ SW2(config-if-range)#<b>channel-group 1 mode active</b>
 SW2(config)#<b>interface port-channel 1</b>
 SW2(config-if)#<b>switchport mode trunk</b></code></pre>
 <ul>
-<li><code>channel-group</code> 會自動建立 <code>interface port-channel 1</code></li>
+<li><code>channel-group</code> 會自動建立 <code>interface port-channel 1</code>（直接揀 <code>active</code>/<code>passive</code> 會自動用 LACP，<code>channel-protocol lacp</code> 係可選的防呆指令）</li>
 <li>之後的設定（trunk、VLAN…）<b>喺 port-channel 改</b>，會自動落去 member interfaces</li>
 <li>Group number 只喺本機有意義，兩邊唔使一樣</li>
 </ul>
 <div class="box exam"><span class="label">⭐ 考試重點：一定要一致</span>
 <ul>
 <li>Speed 同 duplex</li>
-<li>Access 或 trunk mode</li>
+<li>Access 或 trunk mode，以及 trunk encapsulation（Dot1Q / ISL，如有）</li>
 <li>Access VLAN（access port）</li>
 <li>Native VLAN 同 allowed VLANs（trunk）</li>
+<li>STP 設定（interface cost、port-priority、PortFast 等）</li>
 </ul>
 <p><b>同一部 switch</b> 的同一組 members 要一致，唔一致嗰條會被 suspend。<b>兩部 switch 之間</b>都要夾，但 LACP <b>唔會</b>比較對面的 allowed VLANs：一邊准 10,20，另一邊只准 10，兩條線照樣顯示 <code>(P)</code>，但 VLAN 20 唔通。所以見到 <code>(P)</code> 之後，仲要兩邊都打 <code>show interfaces trunk</code>。</p>
 </div>
+<div class="box warn"><span class="label">⚠️ EtherChannel Guard（Misconfig Guard）</span><p>如果一邊設咗 static <code>mode on</code>，而另一邊設 LACP / PAgP 或冇設 EtherChannel，Cisco switch default 開住的 <b>EtherChannel Guard</b>（<code>spanning-tree etherchannel guard misconfig</code>）會偵測到同一個 port-channel 收到對面同一部 switch 唔同 source MAC 的 BPDU，為防 L2 loop 會即時將相關 ports 轉做 <b><code>err-disabled (channel-misconfig)</code></b>。</p></div>
 <h3>驗證</h3>
 <pre class="plain"><code>SW1#<b>show etherchannel summary</b>
 Flags:  D - down        P - bundled in port-channel
         I - stand-alone s - suspended
+        H - Hot-standby (LACP only)
         R - Layer3      S - Layer2
-        U - in use
+        U - in use      w - waiting to be aggregated
 
 Group  Port-channel  Protocol    Ports
 ------+-------------+-----------+----------------------
@@ -106,21 +126,25 @@ Group  Port-channel  Protocol    Ports
 <tr><th>見到</th><th>意思</th></tr>
 <tr><td><code>Po1(SU)</code> + <code>(P)</code></td><td>正常，Layer 2</td></tr>
 <tr><td><code>Po1(RU)</code> + <code>(P)</code></td><td>正常，Layer 3</td></tr>
-<tr><td><code>Po1(SD)</code></td><td>成個 channel down：mode 唔夾、members 全部 down，或者設定唔一致</td></tr>
+<tr><td><code>Po1(SD)</code> / <code>Fa0/24(D)</code></td><td>Channel 或該 member port 係 <b>down</b>（線未插、shutdown、mode 唔夾）</td></tr>
 <tr><td><code>Fa0/24(s)</code></td><td>呢條設定唔一致，被 suspend</td></tr>
 <tr><td><code>Fa0/24(I)</code></td><td>獨立運作，對面冇講 LACP</td></tr>
+<tr><td><code>Fa0/24(w)</code></td><td><b>Waiting to be aggregated</b>：正在等加入 bundle</td></tr>
+<tr><td><code>Fa0/24(H)</code></td><td><b>Hot-standby</b>（LACP 專用，多過 8 條 link 時做後備）</td></tr>
 </table>
-<p>再用 <code>show spanning-tree</code> 核對：設定前見到 Fa0/23 同 Fa0/24 兩行（一條 blocking）；設定後只見到 <b>Po1</b> 一行。</p>
+<p>其他常用驗證指令：<b><code>show lacp neighbor</code></b>（查對面 LACP system ID、port priority 同狀態）、<b><code>show etherchannel port-channel</code></b>（查 port-channel 詳細資訊同 member 數目），以及 <code>show spanning-tree</code>（設定後只見到 <b>Po1</b> 一行，唔再係兩條線各自計 STP）。</p>
 
-<h2>5. Layer 3 EtherChannel</h2>
+<h2>5. Layer 3 EtherChannel 同 Switch-to-Router LACP</h2>
 <p>兩部 Layer 3 switch 之間行 routing，將 IP 設喺 port-channel：</p>
-<pre class="plain"><code>SW1(config)#<b>interface range GigabitEthernet 1/0/1 - 2</b>
-SW1(config-if-range)#<b>no switchport</b>
-SW1(config-if-range)#<b>channel-group 1 mode active</b>
-SW1(config)#<b>interface port-channel 1</b>
+<pre class="plain"><code>SW1(config)#<b>interface port-channel 1</b>
+SW1(config-if)#<b>no switchport</b>
 SW1(config-if)#<b>ip address 192.168.0.1 255.255.255.252</b>
-SW1(config-if)#<b>no shutdown</b></code></pre>
-<div class="box warn"><span class="label">⚠️ 次序重要</span><p>先 <code>no switchport</code>，再 <code>channel-group</code>。如果 port-channel 已經以 Layer 2 建立，再將 member 改成 routed port，兩邊類型唔同，指令會被拒絕。</p></div>
+SW1(config-if)#<b>no shutdown</b>
+SW1(config)#<b>interface range GigabitEthernet 1/0/1 - 2</b>
+SW1(config-if-range)#<b>no switchport</b>
+SW1(config-if-range)#<b>channel-group 1 mode active</b></code></pre>
+<div class="box warn"><span class="label">⚠️ 次序同 no switchport 重要</span><p>喺 <b><code>interface port-channel 1</code> 同 member physical interfaces 兩邊都要打 <code>no switchport</code></b>，而且要喺 <code>channel-group</code> 之前。如果 port-channel 已經以 Layer 2 建立，再將 routed member 加入會被拒絕。</p></div>
+<div class="box tip"><span class="label">💡 Switch-to-Router LACP（Topic 2.1）</span><p>EtherChannel 唔止 switch 對 switch 用得——<b>Switch 同 Router 之間</b>亦可以建 LACP port-channel。Router 的 physical interface 本身就係 L3，唔使打 <code>no switchport</code>，直接 <code>channel-group 1 mode active</code>，再喺 <code>interface port-channel 1</code> 設 IP（或加 Dot1Q sub-interface 做 RoaS）。</p></div>
 
 <h2>6. Multi-chassis EtherChannel</h2>
 <p>普通 EtherChannel 的兩端只可以各係<b>一部</b> switch。一部 access switch 連去兩部 distribution switch，就要做兩個 port channels，STP 又會 block 其中一個。以下技術令兩部 switch 睇落似一部，可以共用一個 EtherChannel：</p>
@@ -144,16 +168,16 @@ SW1(config-if)#<b>no shutdown</b></code></pre>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
-<li>LACP open：active / passive；static：on</li>
-<li>兩個被動唔成；on 只配 on</li>
-<li><code>channel-group x mode …</code> → <code>interface port-channel x</code> 設定</li>
-<li>一致：speed、duplex、mode、VLAN、native、allowed</li>
-<li>按 flow 分流；單一 flow ≤ 一條 link</li>
-<li>STP 當佢一條 link</li>
-<li>SU、RU、(P) 好；SD、(s)、(I) 有問題</li>
-<li>L3：<code>no switchport</code> → <code>channel-group</code> → port-channel 設 IP</li>
-<li>20:1 access、4:1 distribution</li>
-<li>StackWise / VSS（Catalyst）、vPC（Nexus）</li>
+<li>LACP（open，802.3ad / <b>802.1AX</b>）：active / passive，最多 <b>16</b>（8 active + 8 standby）；PAgP / static 最多 8</li>
+<li>LACP 選 active：先比 <code>lacp system-priority</code>，再比 <code>lacp port-priority</code>（default 皆 32768，越低越贏）</li>
+<li>兩個被動唔成；<code>on</code> 只配 <code>on</code>，單邊 <code>on</code> 會觸發 <b>EtherChannel Guard</b> → <code>err-disabled (channel-misconfig)</code></li>
+<li><code>[channel-protocol lacp]</code> + <code>channel-group x mode …</code> → 喺 <code>interface port-channel x</code> 統一設定</li>
+<li>一致：speed、duplex、mode、trunk encap、VLAN、native、allowed、STP 設定</li>
+<li>按 flow 分流（單一 flow ≤ 1 link）；9 種 hash（src/dst/src-dst × mac/ip/port）；<b>2 / 4 / 8</b> 條 link 最平均</li>
+<li>STP 當佢一條 link；驗證：<code>show etherchannel summary</code>、<code>show lacp neighbor</code>、<code>show etherchannel port-channel</code></li>
+<li>Flags：SU / RU / (P) 正常；(H) LACP standby；(w) waiting；(D) down；SD / (s) / (I) 有問題</li>
+<li>L3：port-channel 同 members 都要先 <code>no switchport</code> → <code>channel-group</code> → port-channel 設 IP（Router 唔使 <code>no switchport</code>）</li>
+<li>20:1 access、4:1 distribution；StackWise / VSS（Catalyst）、vPC（Nexus）</li>
 </ul></div>
 </main>
 </body>

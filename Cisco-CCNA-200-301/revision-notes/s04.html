@@ -19,10 +19,10 @@
   <h3>⭐ 考試必溫 Top-5</h3>
   <ol>
     <li>Prompt：<code>&gt;</code> User EXEC、<code>#</code> Privileged EXEC、<code>(config)#</code> Global、<code>(config-if)#</code> Interface</li>
-    <li><code>exit</code> 退一級；<code>end</code>（或 Ctrl-Z）由任何 config mode 直接返 Privileged EXEC</li>
+    <li><code>exit</code> 退一級；<code>end</code>（或 <code>Ctrl-Z</code>）由任何 config mode 直接返 Privileged EXEC</li>
     <li>IOS image 喺 <b>Flash</b>、startup-config 喺 <b>NVRAM</b>、running-config 喺 <b>RAM</b></li>
-    <li>指令即時生效，但未 <code>copy running-config startup-config</code> 就 reload，會冇晒</li>
-    <li>新設備冇 IP，第一次一定要用 <b>console</b>；日常管理用 <b>SSH</b>，唔好用 Telnet（明文）</li>
+    <li>指令即時生效，但未 <code>copy running-config startup-config</code> 就 reload，會冇晒；Switch reset 要加 <code>delete flash:vlan.dat</code></li>
+    <li>排錯必識：<code>show ip interface brief</code>、<code>show mac address-table</code>、<code>show arp</code>、<code>show ip route</code>、<code>show logging</code> + <code>terminal monitor</code></li>
   </ol>
 </div>
 
@@ -52,7 +52,7 @@
 <p>Cisco 設備出廠通常<b>冇 default IP address</b>，未設定 IP 就冇得 SSH，所以第一次要插 console 線。另外兩個情況都要靠佢：IP 設定錯咗連唔返入去；或者想睇 <b>bootup process</b>，因為要開完機 IP 先會生效，SSH 睇唔到開機過程。</p>
 <ul>
 <li>傳統 console 線：<b>DB9（電腦）去 RJ45（設備）</b>，又叫 <b>rollover cable</b></li>
-<li>較新設備：<b>USB 去 Mini-USB</b></li>
+<li>較新設備：<b>USB 去 Mini-USB、Micro-USB 或 USB-C</b>（例如 Catalyst 9000 系列常見 Micro-USB / USB-C console port）</li>
 <li>用 PuTTY 之類的 terminal program 開 serial 連線，Cisco default 係 <b>9600 baud、8 data bits、no parity、1 stop bit</b></li>
 </ul>
 <h3>2.2 In-band 同 out-of-band management</h3>
@@ -74,6 +74,16 @@ Out of band:  Admin PC ---- [ Management network ] ---- Router
 <tr><td><code>Router(config-if)#</code></td><td><b>Interface Configuration</b></td><td><code>interface &lt;name&gt;</code></td><td>改某一個 interface</td></tr>
 </table>
 </div>
+<p>仲有幾個常見的 sub-mode 同開機救援 mode：</p>
+<table>
+<tr><th>Prompt</th><th>Mode</th><th>點入 / 用途</th></tr>
+<tr><td><code>Router(config-line)#</code></td><td>Line Configuration</td><td><code>line console 0</code> / <code>line vty 0 15</code>：設登入密碼、SSH、<code>logging synchronous</code></td></tr>
+<tr><td><code>Router(config-router)#</code></td><td>Router Configuration</td><td><code>router ospf 1</code>：設定 routing protocol</td></tr>
+<tr><td><code>Switch(config-vlan)#</code></td><td>VLAN Configuration</td><td><code>vlan 10</code>：建立及命名 VLAN</td></tr>
+<tr><td><code>Router(config-subif)#</code></td><td>Sub-interface Configuration</td><td><code>interface g0/0.10</code>：設定 Router on a Stick sub-interface</td></tr>
+<tr><td><code>Switch(config-if-range)#</code></td><td>Interface Range Configuration</td><td><code>interface range f0/1 - 24</code>：一次過設定多個 ports</td></tr>
+<tr><td><code>rommon 1 &gt;</code></td><td>ROM Monitor</td><td>開機搵唔到 IOS 或 password recovery 時進入（見 <a href="s15.html">Section 15</a>）</td></tr>
+</table>
 <pre class="plain"><code>Router&gt;<b>enable</b>
 Router#<b>configure terminal</b>
 Router(config)#<b>interface GigabitEthernet0/0</b>
@@ -84,8 +94,9 @@ Router#<b>disable</b>
 Router&gt;</code></pre>
 <ul>
 <li><code>exit</code>：退<b>一級</b></li>
-<li><code>end</code>：由任何 config mode 直接返 <b>Privileged EXEC</b></li>
+<li><code>end</code> 或 <b><code>Ctrl-Z</code></b>：由任何 config mode 直接返 <b>Privileged EXEC</b></li>
 <li>由 interface mode 可以直接打第二個 <code>interface</code> 指令跳過去，唔使先 <code>exit</code></li>
+<li><b>取消設定</b>：喺原指令前面加 <b><code>no</code></b>（例如 <code>no shutdown</code>、<code>no ip domain-lookup</code>）；想一次過將成個 interface 還原做原廠設定，喺 global config 打 <b><code>default interface &lt;name&gt;</code></b></li>
 </ul>
 <div class="box warn"><span class="label">⚠️ 常見錯誤</span><p>喺 <code>(config)#</code> 打 <code>show ip route</code> 會出 <code>% Invalid input detected</code>，因為 <code>show</code> 屬於 EXEC mode。加個 <code>do</code> 就得：<code>do show ip route</code>。</p></div>
 
@@ -108,13 +119,16 @@ Router&gt;</code></pre>
 <h3>4.2 快捷鍵</h3>
 <table>
 <tr><th>按鍵</th><th>作用</th></tr>
-<tr><td>Ctrl-A</td><td>游標去行首</td></tr>
-<tr><td>Ctrl-U</td><td>刪走游標左邊的全部；游標喺行尾，即係刪成行</td></tr>
+<tr><td><b>Ctrl-A</b> / <b>Ctrl-E</b></td><td>游標去<b>行首</b> / <b>行尾</b></td></tr>
+<tr><td><b>Ctrl-U</b></td><td>刪走游標左邊的全部；游標喺行尾，即係刪成行</td></tr>
 <tr><td>上 / 下箭咀</td><td>同一 mode 之前打過的指令</td></tr>
 <tr><td>Tab</td><td>補全指令</td></tr>
-<tr><td>Enter / Spacebar</td><td><code>--More--</code> 時，落一行 / 落一頁</td></tr>
-<tr><td>Ctrl-C</td><td>停止 output，返去 prompt</td></tr>
+<tr><td>Enter / Spacebar / <b>q</b></td><td><code>--More--</code> 分頁時：落一行 / 落一頁 / <b>立即退出分頁返 prompt</b></td></tr>
+<tr><td><b>Ctrl-Z</b></td><td>由任何 config mode 直接返 Privileged EXEC（等同 <code>end</code>）</td></tr>
+<tr><td><b>Ctrl-C</b></td><td>喺 config mode 退返 Privileged EXEC，或中止輸入中的指令</td></tr>
+<tr><td><b>Ctrl-Shift-6</b></td><td>中斷進行中的 <b><code>ping</code>、<code>traceroute</code></b> 或卡住的 <b>DNS lookup</b></td></tr>
 </table>
+<div class="box tip"><span class="label">💡 Ctrl-C vs q vs Ctrl-Shift-6，同 DNS lookup 陷阱</span><p>睇長 output 出現 <code>--More--</code> 時按 <b><code>q</code></b> 退出最穩陣；唔小心打錯字令 IOS 卡住 <code>Translating "..."</code> 做 DNS lookup，按 <code>Ctrl-C</code> 係停唔到嘅，要按 <b><code>Ctrl-Shift-6</code></b> 中斷。平時喺 global config 加 <code>no ip domain-lookup</code> 就可以避免打錯字卡機。</p></div>
 <h3>4.3 用 pipe 過濾 output</h3>
 <pre class="plain"><code>Router#<b>show running-config interface FastEthernet0/0</b>
 Router#<b>show running-config | begin FastEthernet0/0</b>
@@ -130,7 +144,34 @@ Router#<b>show running-config | section interface</b></code></pre>
 </table>
 <div class="box warn"><span class="label">⚠️ include 同 section</span><p><code>| include interface</code> 淨係列出 interface 名，冇下面的 IP address。想連設定一齊睇，要用 <code>| section interface</code>。另外 filter <b>分大細楷</b>：<code>include fastethernet</code> 搵唔到 <code>FastEthernet</code>。</p></div>
 
-<h2>5. 設定放喺邊、點樣儲存</h2>
+<h2>5. 核心排錯 show 指令同即時日誌（Logging）</h2>
+<div class="box exam"><span class="label">⭐ 考試重點（Topic 2.4）：核心排錯 show 指令地圖</span>
+<table>
+<tr><th>指令</th><th>用途 / 查乜</th></tr>
+<tr><td><code>show version</code></td><td>IOS 版本、設備型號、uptime、config register、RAM / Flash 大小</td></tr>
+<tr><td><code>show ip interface brief</code></td><td>所有 interface 的 IP address 同 Status / Protocol（L1/L2 狀態）</td></tr>
+<tr><td><code>show mac address-table</code></td><td>Switch 學到的 MAC address 對應邊個 VLAN 同 port</td></tr>
+<tr><td><code>show arp</code></td><td>L3 IP 同 L2 MAC address 的對應表</td></tr>
+<tr><td><code>show ip route</code></td><td>Routing table，確認去目標 subnet 行邊個 next-hop / exit interface</td></tr>
+<tr><td><code>show logging</code></td><td>查看存在 RAM buffer 的 syslog 記錄同 logging 設定</td></tr>
+</table>
+</div>
+<h3>5.1 即時睇 log：terminal monitor 同 logging synchronous</h3>
+<ul>
+<li>經 <b>Console</b> 登入，IOS default 會即時印出 system log；但經 <b>SSH / Telnet（VTY）</b> 登入，default <b>唔會</b>顯示即時 log，要喺 Privileged EXEC 打 <b><code>terminal monitor</code></b>（關閉用 <code>terminal no monitor</code>）</li>
+<li>打緊指令時彈出 log 會打斷輸入行。喺 console 同 VTY line 加 <b><code>logging synchronous</code></b>，IOS 會喺 log 之後另起一行自動重印你未打完的指令</li>
+</ul>
+<pre class="plain"><code>! Enable live syslog messages during an SSH session
+SW1#<b>terminal monitor</b>
+SW1#<b>show logging</b>
+
+! Prevent console/VTY logs from interrupting typed commands
+SW1(config)#<b>line console 0</b>
+SW1(config-line)#<b>logging synchronous</b>
+SW1(config-line)#<b>line vty 0 15</b>
+SW1(config-line)#<b>logging synchronous</b></code></pre>
+
+<h2>6. 設定放喺邊、點樣儲存</h2>
 <div class="box exam"><span class="label">⭐ 考試重點：三樣嘢、三個位置</span>
 <table>
 <tr><th>內容</th><th>位置</th><th>熄機後</th></tr>
@@ -147,8 +188,10 @@ startup-config                            running-config
 <ul>
 <li>你打的指令<b>即時生效</b>，改的係 running-config</li>
 <li>想重開機之後仲喺度：<code>copy running-config startup-config</code>（舊寫法 <code>write memory</code> 或 <code>wr</code>）</li>
-<li>Factory reset：<code>write erase</code> 或 <code>erase startup-config</code>，之後 <code>reload</code></li>
+<li>Router factory reset：<code>erase startup-config</code>（或 <code>write erase</code>），之後 <code>reload</code></li>
+<li><b>Catalyst switch factory reset</b>：除咗 <code>erase startup-config</code>，仲一定要先刪走 Flash 入面的 VLAN 資料庫——<b><code>delete flash:vlan.dat</code></b>，再 <code>reload</code>，否則舊 VLAN 設定會留喺度</li>
 </ul>
+<div class="box warn"><span class="label">⚠️ copy startup-config running-config 係合併，唔係取代</span><p>執行 <code>copy startup-config running-config</code> 會將 NVRAM 的設定<b>合併（merge）</b>入去現有 running-config，而<b>唔會刪走</b>你剛剛新加的指令。如果想完全放棄未 save 的改動，直接 <code>reload</code>（揀 <code>no</code> 唔 save）先會乾淨還原。</p></div>
 <div class="box tip"><span class="label">💡 例題：改錯咗設定，仲未 save</span><p>你遙距改 interface IP，改完即刻斷線。因為冇 save 過，只要叫人喺現場熄機再開，router 就會由 NVRAM 載入舊的 startup-config，恢復正常。所以大改動時，<b>確認冇事先好 save</b>。</p></div>
 <div class="box link"><span class="label">🔗 跨章連繫</span><p>開機次序、password recovery、備份同升級 IOS 喺 <a href="s15.html">Section 15</a>；設定 SSH 同密碼喺 <a href="s33.html">Section 33</a>。</p></div>
 
@@ -161,18 +204,21 @@ startup-config                            running-config
 <details class="q"><summary>Q6. Production network 全面癱瘓，但工程師仍然可以遙距登入 router。佢哋用緊邊種 management？</summary><p>Out-of-band management，管理流量行獨立的 network。</p></details>
 <details class="q"><summary>Q7. Nexus switch 行咩 OS？ASR9000 呢？</summary><p>Nexus 行 NX-OS；ASR9000 行 IOS-XR。</p></details>
 <details class="q"><summary>Q8. 點解 SSH 睇唔到 router 的開機過程？</summary><p>SSH 要 IP 生效先連到，而 IP 要開完機先生效。Console 係直接的 serial 連線，由通電一刻就有 output。</p></details>
+<details class="q"><summary>Q9. 經 SSH 連入 switch 排錯，點解睇唔到即時 syslog？點樣開？</summary><p>VTY（SSH）session default 唔會印即時 log。喺 Privileged EXEC 打 <code>terminal monitor</code> 就會見到；想睇過往記錄用 <code>show logging</code>。</p></details>
+<details class="q"><summary>Q10. 將一部 Catalyst switch factory reset，淨係打 <code>erase startup-config</code> 同 <code>reload</code> 夠唔夠？</summary><p>唔夠。Normal-range VLAN 存喺 Flash 的 <code>vlan.dat</code>，必須一併執行 <code>delete flash:vlan.dat</code> 再 <code>reload</code>。</p></details>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
-<li><code>&gt;</code> User、<code>#</code> Privileged、<code>(config)#</code> Global、<code>(config-if)#</code> Interface</li>
-<li><code>enable</code> → <code>configure terminal</code> → <code>interface x</code>；<code>exit</code> 退一級，<code>end</code> 返 <code>#</code></li>
-<li>Flash = IOS image；NVRAM = startup-config；RAM = running-config</li>
-<li>儲存：<code>copy run start</code>；清除：<code>erase startup-config</code> + <code>reload</code></li>
-<li>Console：冇 IP 都得、睇到開機、rollover cable（DB9 去 RJ45）、9600 8N1</li>
-<li>SSH TCP 22 加密；Telnet TCP 23 明文</li>
-<li>Out-of-band = 獨立 management network</li>
+<li><code>&gt;</code> User、<code>#</code> Privileged、<code>(config)#</code> Global、<code>(config-if)#</code> Interface、<code>(config-line)#</code>、<code>(config-router)#</code>、<code>(config-vlan)#</code>、<code>(config-subif)#</code>、<code>(config-if-range)#</code>、<code>rommon&gt;</code></li>
+<li><code>enable</code> → <code>configure terminal</code> → <code>interface x</code>；<code>exit</code> 退一級，<code>end</code> / <code>Ctrl-Z</code> 返 <code>#</code>；<code>no</code> 取消、<code>default interface</code> 還原</li>
+<li>Flash = IOS image（同 switch 的 <code>vlan.dat</code>）；NVRAM = startup-config；RAM = running-config</li>
+<li>儲存：<code>copy run start</code>；<code>copy start run</code> 係<b>合併</b>唔係取代；Switch reset：<code>erase startup-config</code> + <code>delete flash:vlan.dat</code> + <code>reload</code></li>
+<li>Console：冇 IP 都得、睇到開機、rollover（DB9→RJ45）或 USB Mini/Micro/USB-C、9600 8N1</li>
+<li>SSH TCP 22 加密；Telnet TCP 23 明文；Out-of-band = 獨立 management network</li>
+<li>核心 <code>show</code>：<code>version</code>、<code>ip interface brief</code>、<code>mac address-table</code>、<code>arp</code>、<code>ip route</code>、<code>logging</code></li>
+<li>SSH 即時 log：<code>terminal monitor</code>；防打斷輸入：<code>logging synchronous</code>（line console / vty）</li>
 <li><code>begin</code> 由此開始、<code>include</code> 只要呢啲行、<code>exclude</code> 唔要呢啲行、<code>section</code> 成段</li>
-<li>Ctrl-A 行首、Ctrl-U 刪走游標左邊、Ctrl-C 停、Space 落一頁</li>
+<li>Ctrl-A 行首、Ctrl-E 行尾、Ctrl-U 刪左邊、Ctrl-Z 返 <code>#</code>、<code>q</code> 退 <code>--More--</code>、Ctrl-Shift-6 停 ping/DNS（配 <code>no ip domain-lookup</code>）</li>
 <li>IOS-XR = service provider；NX-OS = data center</li>
 </ul></div>
 </main>

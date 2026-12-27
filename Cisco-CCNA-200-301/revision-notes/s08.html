@@ -40,6 +40,17 @@
 <li>ISP B 入面斷咗一條線，summary route <b>唔變</b>，ISP A 唔使重新計，慳 CPU，問題亦唔會擴散</li>
 </ul>
 <p>前提係地址要<b>連續（contiguous）</b>。如果 10.1.3.0/24 放咗喺 Region A，10.0.3.0/24 放咗喺 Region B，兩邊就冇辦法乾淨咁 summarise。所以分地址時要按地區規劃。</p>
+<h4>點樣計 Summary Route？（兩步法）</h4>
+<ol>
+  <li>將要合併的 networks 轉成 binary，由左至右搵出<b>完全相同的前綴 bits</b>，長度就係 summary prefix。</li>
+  <li>檢查起點係咪 <b>2 的次方 block size 倍數</b>（block alignment）：例如 2 個 `/24` 合併成 `/23`，第三個 octet 起點必須係雙數（0、2、4…）。</li>
+</ol>
+<pre class="plain"><code>! Why 192.168.1.0/24 + 192.168.2.0/24 -&gt; 192.168.0.0/22 (NOT /23)
+192.168.1.0  -&gt; 11000000.10101000.000000 | 01.00000000
+192.168.2.0  -&gt; 11000000.10101000.000000 | 10.00000000
+                &lt;----- 22 same bits ----&gt;
+Summary: 192.168.0.0/22 (covers .0.0 - .3.255, block = 4)</code></pre>
+<p>點解唔可以用 <code>192.168.1.0/23</code>？因為 `/23` 的 block size 係 2，起點一定要係雙數，`.1` 同 `.2` 橫跨咗兩個 `/23` 邊界，焗住要退一格去 <b><code>192.168.0.0/22</code></b>（會順便包埋 `.0` 同 `.3`，規劃時要確保唔會同其他區域重疊）。相反，<code>192.168.2.0/24</code> + <code>192.168.3.0/24</code> 就可以乾淨合併成 <code>192.168.2.0/23</code>。</p>
 
 <h2>2. 兩條公式</h2>
 <p>Subnetting 就係向 host portion <b>借 bits</b>，加落 network portion。條線向右移得越多，subnet 越多，每個 subnet 的 host 越少。</p>
@@ -65,10 +76,17 @@
 <tr><td>/28</td><td>255.255.255.240</td><td>16</td><td>16</td><td>14</td></tr>
 <tr><td>/29</td><td>255.255.255.248</td><td>8</td><td>32</td><td>6</td></tr>
 <tr><td>/30</td><td>255.255.255.252</td><td>4</td><td>64</td><td>2</td></tr>
-<tr><td>/31</td><td>255.255.255.254</td><td>2</td><td>128</td><td>2（特例）</td></tr>
+<tr><td>/31</td><td>255.255.255.254</td><td>2</td><td>128</td><td>2（RFC 3021 P2P）</td></tr>
+<tr><td>/32</td><td>255.255.255.255</td><td>1</td><td>256</td><td>1（host route / loopback）</td></tr>
 </table>
-<div class="box note"><span class="label">📝 /31 同 ip subnet-zero</span>
-<p><b>/31</b> 只剩 1 個 host bit，冇 network 同 broadcast address，照規則唔合法，但 Cisco router 支援用喺 <b>point-to-point link</b>，慳地址。考試要 2 部 host 的 subnet，<b>用 /30</b>，除非題目指明 /31。</p>
+<h3>2 的次方速查表</h3>
+<table>
+<tr><th>\( 2^n \)</th><td>\( 2^1 \)</td><td>\( 2^2 \)</td><td>\( 2^3 \)</td><td>\( 2^4 \)</td><td>\( 2^5 \)</td><td>\( 2^6 \)</td><td>\( 2^7 \)</td><td>\( 2^8 \)</td><td>\( 2^9 \)</td><td>\( 2^{10} \)</td><td>\( 2^{11} \)</td><td>\( 2^{12} \)</td></tr>
+<tr><th>數值</th><td>2</td><td>4</td><td>8</td><td>16</td><td>32</td><td>64</td><td>128</td><td>256</td><td>512</td><td>1,024</td><td>2,048</td><td>4,096</td></tr>
+</table>
+<div class="box note"><span class="label">📝 /31（RFC 3021）、/32 同 ip subnet-zero</span>
+<p><b>/31（RFC 3021）</b>係正式 IETF 標準，專門俾 <b>point-to-point link</b> 用：因為條線得兩部 router，唔需要 network 同 broadcast address，兩個地址都可以派，慳返一半 IPv4 地址（Cisco IOS 同各大廠商都支援）。不過考試要 2 部 host 的 subnet 時，<b>預設仍然用 /30</b>，除非題目指明支援 /31 或 RFC 3021。</p>
+<p><b>/32</b> 代表單一部主機（<b>host route</b>），常用於 router loopback interface 或 routing table 入面嘅 Local（<code>L</code>）條目。</p>
 <p>舊標準唔准用全 0 同全 1 的 subnet，所以以前 subnet 數目都要減 2。<code>ip subnet-zero</code> 取消咗呢個限制，而且係 <b>default 開啟</b>，所以今日<b>唔使</b>減。</p></div>
 
 <h2>3. 由 IP + mask 搵 subnet：四步法</h2>
@@ -176,20 +194,40 @@ Hosts       172.19.216.1 - 172.19.217.254</code></pre>
 <table>
 <tr><th>錯處</th><th>點樣睇得出</th><th>徵狀</th></tr>
 <tr><td><b>Gateway 唔喺自己 subnet</b></td><td>10.1.1.200/25 屬於 10.1.1.128/25，gateway 卻係 10.1.1.1</td><td>同 subnet 通，去外面唔通</td></tr>
-<tr><td>兩邊 mask 唔同</td><td>A 用 /24，B 用 /25</td><td>部分 host 先通：A 當 B 喺本地，B 當 A 喺外面</td></tr>
+<tr><td>兩邊 mask 唔同</td><td>Host A 用 /24、Host B 用 /25；或 Router 對 Router 設錯（/24 對 /30）</td><td>Host 之間部分先通（留意：Cisco 預設開啟 <b>Proxy ARP</b> 可能會掩飾錯誤）；Router 之間就算 ping 通都會<b>令 OSPF neighbor 建唔到</b>（見 <a href="s20.html">Section 20</a>）</td></tr>
 <tr><td>用咗 network 或 broadcast address</td><td>192.168.10.64/26、192.168.10.127/26</td><td>設備唔接受</td></tr>
 <tr><td>IP 重複</td><td>Log 有 <code>%IP-4-DUPADDR</code></td><td>時通時唔通</td></tr>
-<tr><td>Router 兩個 interfaces 重疊</td><td><code>% 10.1.1.0 overlaps with GigabitEthernet0/0</code></td><td>指令被拒絕</td></tr>
-<tr><td>Private IP 直接出 Internet</td><td>Source 係 10.x、172.16–31.x、192.168.x</td><td>出到去但冇回覆，欠 <b>NAT</b></td></tr>
-<tr><td>169.254.x.x</td><td>Host 自己派的地址</td><td>DHCP 失敗，見 <a href="s23.html">Section 23</a></td></tr>
+<tr><td>Router 兩個 interfaces 重疊</td><td><code>% 10.1.1.0 overlaps with GigabitEthernet0/0</code></td><td>同一部 router 會拒絕設定；跨 router 重疊冇警告但會造成路由黑洞</td></tr>
+<tr><td>Private IP 直接出 Internet</td><td>Source / Dest 係 10.x、172.16–31.x、192.168.x</td><td>ISP 做 <b>bogon filtering</b>，通常<b>去程已經直接丟棄</b>，欠 <b>NAT</b></td></tr>
+<tr><td>169.254.x.x</td><td>Host 自己派的地址（APIPA）</td><td>DHCP 失敗，見 <a href="s23.html">Section 23</a></td></tr>
 </table>
 </div>
 <div class="box tip"><span class="label">💡 睇返 mask</span><p><code>show ip interface brief</code> <b>唔會顯示 mask</b>。要用 <code>show ip interface g0/0</code> 或者 <code>show running-config interface g0/0</code>。</p></div>
-<h3>例題：邊部 PC 設錯？</h3>
+<h3>例題 1：邊部 PC 設錯？</h3>
 <pre class="plain"><code>PC1   172.16.20.130/26   gateway 172.16.20.129
 PC2   172.16.20.195/26   gateway 172.16.20.129
 R1    g0/0  172.16.20.129 255.255.255.192</code></pre>
 <p>/26 的 block 係 64，gateway .129 屬於 .128 – .191。PC1（.130）啱。PC2（.195）跌咗入下一個 subnet .192 – .255，gateway 唔喺佢度，所以<b>出唔到去</b>。改用 .131 – .190 其中一個就得。</p>
+<h3>例題 2：Overlapping Subnets（混合 VLSM 掩碼重疊）</h3>
+<pre class="plain"><code>Subnet A:  10.1.1.0/25    -&gt; range 10.1.1.0  - 10.1.1.127
+Subnet B:  10.1.1.64/26   -&gt; range 10.1.1.64 - 10.1.1.127  (OVERLAP!)</code></pre>
+<ul>
+  <li><b>同一部 router</b>：<code>G0/0</code> 設 <code>10.1.1.1/25</code> 後，再喺 <code>G0/1</code> 設 <code>10.1.1.65/26</code>，IOS 會即刻攔截並報 <code>% 10.1.1.64 overlaps with GigabitEthernet0/0</code>。</li>
+  <li><b>唔同 router（最陰濕）</b>：R1 嘅 LAN 用 <code>10.1.1.0/25</code>，R2 嘅 LAN 用 <code>10.1.1.64/26</code>。因為分開兩部機，<b>IOS 唔會報任何 local overlap 警告</b>！但其他 router 學到兩條 route 後，按 longest-prefix match 會將所有去 <code>10.1.1.65–126</code> 嘅封包射晒去 R2（<code>/26</code> 勝過 <code>/25</code>），令 R1 下面嗰批 host 出現單向唔通或隨機黑洞。</li>
+</ul>
+<h3>常用 IPv4 驗證指令（Topic 1.3：Router 同 Host）</h3>
+<pre class="plain"><code>! Cisco IOS Router
+R1#<b>show ip interface GigabitEthernet0/0</b>   ! check IP/mask, Proxy ARP
+R1#<b>show ip route</b>                          ! check routing table (C/L)
+R1#<b>show arp</b>                               ! check IP-to-MAC bindings
+
+! Windows Host
+C:\&gt; <b>ipconfig /all</b>                        ! IP, mask, gateway, DNS
+C:\&gt; <b>route print</b>                          ! host routing table
+
+! Linux / macOS Host
+$ <b>ip addr</b>                                 ! interface IP / prefix
+$ <b>ip route</b>                                ! default gateway &amp; routes</code></pre>
 
 <h2>自我測驗 Self-test</h2>
 <details class="q"><summary>Q1. 192.168.50.100/27 的 network、broadcast、host 範圍？</summary><p>Block 32。100 喺 96 同 128 之間。Network 192.168.50.96，broadcast .127，hosts .97 – .126。</p></details>
@@ -202,19 +240,20 @@ R1    g0/0  172.16.20.129 255.255.255.192</code></pre>
 <details class="q"><summary>Q8. 點解 ISP 之間用 summary route 可以令 network 更穩定？</summary><p>細的 route 上落唔會影響 summary，對面唔使重新計 routing table，routing table 亦細啲。</p></details>
 <details class="q"><summary>Q9. 100.1.16.0 255.255.240.0 有幾多個 subnet bits？</summary><p>Class A，default /8；mask 係 /20。20 − 8 = 12 個 subnet bits。</p></details>
 <details class="q"><summary>Q10. PC 設 192.168.5.100/27，gateway 192.168.5.65。去唔去到外面？</summary><p>/27 的 block 係 32：.96 – .127。Gateway .65 屬於 .64 – .95，唔同 subnet，所以去唔到。</p></details>
+<details class="q"><summary>Q11. 要將 <code>192.168.1.0/24</code> 同 <code>192.168.2.0/24</code> 寫成一條最精確的 summary route，係 <code>/23</code> 定 <code>/22</code>？點解？</summary><p>係 <code>192.168.0.0/22</code>，唔係 <code>/23</code>。因為 1（<code>00000001</code>）同 2（<code>00000010</code>）只共用前 22 個 bits，`.1` 唔係 `/23`（block 2）的倍數，跨越咗邊界。</p></details>
+<details class="q"><summary>Q12. R1 LAN 係 <code>10.1.1.0/25</code>，R2 LAN 係 <code>10.1.1.64/26</code>。點解設定時 IOS 冇彈錯，但通訊會出事？</summary><p>因為喺兩部唔同 router，本地 IOS 檢查唔到 overlap；但範圍 <code>.64–.127</code> 重疊，其他 router 會按 longest-prefix match 將 <code>.65–.126</code> 嘅封包全送去 R2（/26），令 R1 下面的部分主機斷線。</p></details>
 
 <h2>一頁總結 Cheat sheet</h2>
 <div class="box exam"><span class="label">⭐ 考前速記</span><ul>
 <li>Block size：128、64、32、16、8、4、2 ↔ mask 128、192、224、240、248、252、254</li>
 <li>Subnets = 2 的借 bits 次方（唔使減 2）；hosts = 2 的 host bits 次方減 2</li>
-<li>/30 = 2、/29 = 6、/28 = 14、/27 = 30、/26 = 62、/25 = 126、/24 = 254、/23 = 510、/22 = 1,022</li>
-<li>四步：搵 octet → 256 減 mask → 向下搵倍數 → 下一個減 1</li>
-<li>第三個 octet subnet：network 尾係 .0，broadcast 尾係 .255</li>
-<li>Point-to-point 用 /30；/31 係特例</li>
-<li>VLSM：最大先，由頭派起；router interface 要計</li>
-<li>CIDR 1993：取消 class 界線 + 容許 summarisation；地址要連續</li>
-<li>Private：10/8、172.16/12、192.168/16</li>
-<li>排錯：gateway 要喺自己 subnet；兩邊 mask 要一樣；IP 唔可以重複</li>
+<li>/32 = 1（host route）、/31 = 2（RFC 3021 P2P）、/30 = 2、/29 = 6、/28 = 14、/27 = 30、/26 = 62、/25 = 126、/24 = 254、/23 = 510、/22 = 1,022</li>
+<li>四步：搵 octet → 256 減 mask → 向下搵倍數 → 下一個減 1；第三個 octet subnet：network 尾 .0，broadcast 尾 .255</li>
+<li>Summarisation：睇 binary 相同前綴 bits + 檢查起點係咪 block size 倍數（例：.1/24 + .2/24 → .0/22）</li>
+<li>VLSM：最大先，由頭派起；router interface 要計；留意跨 router overlap 唔會彈本地警告</li>
+<li>CIDR 1993：取消 class 界線 + 容許 summarisation；Private：10/8、172.16/12、192.168/16（ISP 做 bogon filtering 去程即丟）</li>
+<li>排錯：gateway 要喺自己 subnet；兩邊 mask 要一樣（router 唔同 mask 會炒 OSPF；Proxy ARP 會掩飾 host 錯設）；IP 唔可重複</li>
+<li>驗證：<code>show ip interface</code>、<code>show ip route</code>、<code>show arp</code>、<code>ipconfig /all</code>、<code>route print</code>、<code>ip addr</code>、<code>ip route</code></li>
 </ul></div>
 </main>
 </body>

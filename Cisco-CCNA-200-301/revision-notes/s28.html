@@ -56,6 +56,23 @@ R1(config)#<b>ip access-list standard Flackbox-Demo</b>
 R1(config-std-nacl)#<b>deny 10.10.10.10 0.0.0.0</b>
 R1(config-std-nacl)#<b>permit 10.10.10.0 0.0.0.255</b></code></pre>
 <div class="box warn"><span class="label">⚠️ Standard ACL 漏咗 wildcard</span><p><code>access-list 1 deny 10.10.10.0</code> 只擋 <b>10.10.10.0 呢一個 IP</b>，唔係成個 subnet，因為 default wildcard 係 0.0.0.0。要寫 <code>access-list 1 deny 10.10.10.0 0.0.0.255</code>。</p></div>
+<h3>Wildcard mask 計算同 bit 邏輯</h3>
+<div class="box exam"><span class="label">⭐ 考試重點：0 = 必須符合，1 = 唔理</span>
+<p>Wildcard mask 每個 bit 同 subnet mask 相反：<b><code>0</code> = must match（一定要一樣）</b>，<b><code>1</code> = ignore（理佢係 0 定 1）</b>。標準連續 subnet 快速計法：</p>
+<pre class="plain"><code>  255.255.255.255
+- 255.255.255.192   (/26 subnet mask)
+-----------------
+    0.  0.  0. 63   (wildcard mask)</code></pre>
+<table>
+<tr><th>Prefix</th><th>Subnet mask</th><th>Wildcard mask</th></tr>
+<tr><td>/24</td><td>255.255.255.0</td><td><code>0.0.0.255</code></td></tr>
+<tr><td>/26</td><td>255.255.255.192</td><td><code>0.0.0.63</code></td></tr>
+<tr><td>/22</td><td>255.255.252.0</td><td><code>0.0.3.255</code></td></tr>
+<tr><td>/32（host）</td><td>255.255.255.255</td><td><code>0.0.0.0</code>（或 <code>host</code>）</td></tr>
+<tr><td>/0（any）</td><td>0.0.0.0</td><td><code>255.255.255.255</code>（或 <code>any</code>）</td></tr>
+</table>
+<p><b>Non-contiguous wildcard（唔連續的 0 同 1）</b>：Subnet mask 的 1 一定要連續，但 ACL wildcard <b>可以唔連續</b>！例如 <code>10.10.0.0 0.0.254.255</code>：第三組 <code>254</code> = <code>11111110</code>，最後一個 bit 係 <b>0（必須係 0）</b>，所以會匹配所有<b>雙數</b>第三組的 /24 subnets（10.10.0.0、10.10.2.0、10.10.4.0…）。</p>
+</div>
 
 <h2>3. 拆解一條 extended ACE</h2>
 <pre class="plain"><code>access-list 100 deny tcp 10.10.30.0 0.0.0.255 gt 49151 10.10.20.1 0.0.0.0 eq 23
@@ -69,8 +86,14 @@ R1(config-std-nacl)#<b>permit 10.10.10.0 0.0.0.255</b></code></pre>
 <tr><td>Protocol</td><td><code>tcp</code>、<code>udp</code>：指定 application；<code>icmp</code>：ping；<b><code>ip</code></b>：所有 traffic</td></tr>
 <tr><td>Address</td><td><code>10.10.10.0 0.0.0.255</code>、<code>host 10.10.10.10</code>（= 0.0.0.0）、<code>any</code>（= 0.0.0.0 255.255.255.255）</td></tr>
 <tr><td>Port</td><td><code>eq</code> 等於、<code>gt</code> 大過、<code>lt</code> 細過、<code>neq</code> 唔等於、<code>range</code> 範圍。冇寫 = 任何 port</td></tr>
-<tr><td>結尾選項</td><td><code>log</code>、<code>established</code>、TCP flags</td></tr>
+<tr><td>結尾選項</td><td><code>log</code>、<code>established</code>、ICMP 類型（<code>echo</code> / <code>echo-reply</code>）</td></tr>
 </table>
+<ul>
+<li><b>常見 port keywords</b>：IOS 會將知名 port 顯示做關鍵字，例如 <code>www</code>（80）、<code>domain</code>（53）、<code>telnet</code>（23）、<code>ftp</code>（21）、<code>ftp-data</code>（20）、<code>smtp</code>（25）、<code>tftp</code>（69）；HTTPS（443）同 SSH（22）通常直接寫數字 <code>eq 443</code>、<code>eq 22</code></li>
+<li><b><code>remark</code></b>：純註解，唔匹配 traffic 亦唔佔 sequence number，用來解釋 ACL 用途</li>
+<li><b>ICMP 細分</b>：<code>echo</code> = ping 請求；<code>echo-reply</code> = ping 回覆（例：只准外面回 ping、唔准外面主動 ping 入嚟）</li>
+<li><b><code>established</code></b>：只適用於 <b>TCP</b>，匹配 TCP header 有 <b>ACK 或 RST</b> flag 的封包，用嚟放行由內部主動建立連線的<b>回程 TCP traffic</b>（因為最初的 SYN 冇 ACK/RST）。注意佢係 <b>stateless</b>（冇 connection table，易被偽造 flag），亦<b>唔適用於 UDP 或 ICMP</b></li>
+</ul>
 <div class="box warn"><span class="label">⚠️ Port 的位置</span><p>寫喺 <b>source 後面</b>就係 source port；寫喺 <b>destination 後面</b>就係 destination port。擋人<b>去</b> web server，應該係 <code>deny tcp any host 10.1.1.10 <b>eq 80</b></code>。寫成 <code>deny tcp any eq 80 host 10.1.1.10</code> 就變咗 source port 80，擋唔到。</p></div>
 <div class="box tip"><span class="label">💡 要用 port，protocol 一定係 tcp 或 udp</span><p><code>permit ip any any eq 80</code> 係錯語法，因為 IP 本身冇 port。</p></div>
 
@@ -88,7 +111,7 @@ R1(config-std-nacl)#<b>permit 10.10.10.0 0.0.0.255</b></code></pre>
 <li>想「只擋某啲，其他放行」：最尾要加 <code>permit any</code>（extended 係 <code>permit ip any any</code>）</li>
 <li>想記錄被擋的 traffic：自己加 <code>deny any log</code>，因為 implicit deny 唔會 log</li>
 </ul>
-<div class="box warn"><span class="label">⚠️ 只有 deny 的 ACL</span><p>一條 ACL 如果只有 deny，冇任何 permit，等於<b>擋晒所有嘢</b>。</p></div>
+<div class="box warn"><span class="label">⚠️ 兩個極易中伏的 ACL 陷阱</span><p>(1) <b>只有 deny 的 ACL</b>：一條 ACL 如果只有 deny，冇任何 permit，等於<b>擋晒所有嘢</b>。(2) <b>空／唔存在的 ACL</b>：如果套用咗一條<b>未建立</b>或者入面 <b>0 條 ACE（空）</b>的 ACL 落 interface，router 會<b>放行所有 traffic</b>，<b>唔會</b>觸發 implicit deny！要最少有一條 ACE，implicit deny 先會生效。</p></div>
 
 <h2>5. 套用去 interface</h2>
 <pre class="plain"><code>R1(config)#<b>interface GigabitEthernet0/1</b>
@@ -107,6 +130,13 @@ R1#<b>show ip interface g0/1 | include access list</b>
 <li>每個 interface、每個方向、每個 protocol（IPv4 / IPv6）<b>一條</b>。同方向再套第二條會<b>取代</b>第一條</li>
 <li>Router <b>自己發出</b>的 traffic 唔受 outbound ACL 影響：hosts 被擋 Telnet 去 R2，但管理員喺 R1 仍然可以 Telnet 去 R2</li>
 </ul>
+<div class="box exam"><span class="label">⭐ 考試重點：Interface 對 VTY 套用指令</span>
+<table>
+<tr><th>位置</th><th>指令</th><th>用途</th></tr>
+<tr><td><b>Interface</b>（如 <code>G0/1</code>）</td><td><code>ip access-group &lt;acl&gt; in|out</code></td><td>過濾<b>經過</b> router 的 data traffic</td></tr>
+<tr><td><b>VTY line</b>（<code>line vty 0 15</code>）</td><td><code>access-class &lt;acl&gt; in</code></td><td>限制邊個 IP 可以 SSH / Telnet <b>登入</b>設備本身（常用 Standard ACL）</td></tr>
+</table>
+</div>
 
 <h2>6. 例題</h2>
 <p>要求：Sales（10.10.30.0/24）唔可以用 Telnet 連 server 10.10.20.1，但主管 10.10.30.10 可以；Sales 其他 traffic 照通。</p>
@@ -127,15 +157,32 @@ Extended IP access list 100
 <li>Extended，所以放近 source：G0/0 <b>inbound</b></li>
 <li>主管嗰行最 specific，放最上</li>
 <li>最尾 <code>permit ip any any</code>，否則 Sales 乜都用唔到</li>
-<li>括號入面係 <b>match counter</b>，唔使加 <code>log</code> 都有，排錯好有用</li>
+<li>括號入面係 <b>match counter</b>，唔使加 <code>log</code> 都有，排錯好有用；測試前可用 <code>clear access-list counters</code> 歸零重新數</li>
 </ul>
+<h3>Named Extended ACL 完整例子</h3>
+<p>要求：允許 10.10.30.0/24 瀏覽 10.10.20.5 的 HTTP / HTTPS、做 DNS 查詢、收 ping 回覆，以及收外部回程 TCP traffic；其餘記錄後丟棄：</p>
+<pre class="plain"><code>R2(config)#<b>ip access-list extended SALES-WEB-IN</b>
+R2(config-ext-nacl)#<b>remark Allow Web, DNS, ping reply, return TCP</b>
+R2(config-ext-nacl)#<b>permit tcp 10.10.30.0 0.0.0.255 host 10.10.20.5 eq www</b>
+R2(config-ext-nacl)#<b>permit tcp 10.10.30.0 0.0.0.255 host 10.10.20.5 eq 443</b>
+R2(config-ext-nacl)#<b>permit udp 10.10.30.0 0.0.0.255 any eq domain</b>
+R2(config-ext-nacl)#<b>permit icmp any 10.10.30.0 0.0.0.255 echo-reply</b>
+R2(config-ext-nacl)#<b>permit tcp any 10.10.30.0 0.0.0.255 established</b>
+R2(config-ext-nacl)#<b>deny ip any any log</b>
+R2(config)#<b>interface G0/0</b>
+R2(config-if)#<b>ip access-group SALES-WEB-IN in</b>
+
+R2#<b>clear access-list counters SALES-WEB-IN</b></code></pre>
 
 <h2>7. 修改現有 ACL</h2>
 <p>ACE 自動編號 10、20、30…，留咗空位俾你插入：</p>
 <pre class="plain"><code>R1(config)#<b>ip access-list extended 110</b>
 R1(config-ext-nacl)#<b>15 deny tcp host 10.10.10.11 host 10.10.50.10 eq telnet</b>
-R1(config-ext-nacl)#<b>no 30</b></code></pre>
-<p>Numbered ACL 都可以用 <code>ip access-list … &lt;number&gt;</code> 咁改。</p>
+R1(config-ext-nacl)#<b>no 30</b>
+
+! Re-number sequence gaps (start at 10, increment by 10)
+R1(config)#<b>ip access-list resequence 110 10 10</b></code></pre>
+<p>Numbered ACL 都可以用 <code>ip access-list … &lt;number&gt;</code> 咁改。如果 10 同 11 之間塞滿插唔入，用 <b><code>ip access-list resequence &lt;acl&gt; &lt;start&gt; &lt;step&gt;</code></b> 重新隔開編號。</p>
 <div class="box warn"><span class="label">⚠️ 危險動作</span><p>直接打 <code>access-list 110 …</code> 一定係加喺<b>最尾</b>（implicit deny 之前）。而 <code>no access-list 110 deny …</code> 會刪走<b>成條</b> ACL 110，唔係得嗰一行。</p></div>
 <div class="box note"><span class="label">📝 Slide 筆誤</span><p>28-02 同 28-05 的例子有一行 <code>permit tcp 10.20.10.0 0.0.0.255</code>，但同一段擋緊的 host 係 10.10.20.10。按文意應該係 <code>10.10.20.0 0.0.0.255</code>。</p></div>
 
@@ -155,13 +202,14 @@ R1(config-ext-nacl)#<b>no 30</b></code></pre>
 <li>Standard 1–99 / 1300–1999：source；extended 100–199 / 2000–2699：全部</li>
 <li>Standard 近 destination；extended 近 source</li>
 <li>由上到下、first match、尾有 implicit deny</li>
+<li>Wildcard：<code>0</code> = match、<code>1</code> = ignore；<code>255.255.255.255 − mask</code>（ACL 支援唔連續 wildcard）</li>
 <li><code>host x</code> = 0.0.0.0；<code>any</code> = 0.0.0.0 255.255.255.255</li>
-<li>Source port 跟 source，destination port 跟 destination</li>
-<li><code>ip</code> = 所有；要 port 就用 <code>tcp</code> / <code>udp</code></li>
-<li><code>ip access-group x in|out</code>；每 interface 每方向一條</li>
-<li>Router 自己的 traffic 唔受限</li>
-<li>編號 10、20、30；<code>ip access-list … </code> 入去插 15</li>
-<li><code>show access-lists</code>、<code>show ip interface</code></li>
+<li>Source port 跟 source，destination port 跟 destination；常見字：<code>www</code>(80)、<code>domain</code>(53)、<code>telnet</code>(23)、<code>ftp</code>(21)</li>
+<li><code>ip</code> = 所有；要 port 就用 <code>tcp</code> / <code>udp</code>；<code>established</code> = TCP ACK/RST（stateless，唔適用 UDP/ICMP）；ICMP <code>echo</code> / <code>echo-reply</code></li>
+<li>Interface 用 <code>ip access-group x in|out</code>（每 interface 每方向一條）；VTY 用 <code>access-class x in</code></li>
+<li>空／唔存在的 ACL = <b>放行所有 traffic</b>（唔會觸發 implicit deny）；router 自己發出 traffic 唔受限</li>
+<li>編號 10、20、30；<code>ip access-list …</code> 插 15；<code>ip access-list resequence</code> 重排編號</li>
+<li><code>show access-lists</code>、<code>clear access-list counters</code>、<code>show ip interface</code></li>
 </ul></div>
 </main>
 </body>

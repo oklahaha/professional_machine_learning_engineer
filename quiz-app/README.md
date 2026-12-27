@@ -9,8 +9,8 @@ Four study sources in one app. The home page (`/`) lets you pick one:
 - **DSAI** (`/dsai`) — an MSc in Data Science and Artificial Intelligence, from `../DSAI/`, with
   **spaced-repetition flashcards** (`/dsai/flashcards`, from the `*.csv` files), a
   **multiple-choice quiz** (`/dsai/quiz`, from the `*.json` files) and **revision notes** (`/dsai/notes`).
-- **CCNA** (`/ccna`) — the Cisco CCNA 200-301 exam, version 2.0, from `../Cisco-CCNA-200-301/`:
-  **flashcards** (`/ccna/flashcards`) and **revision notes** (`/ccna/notes`), on the DSAI screens.
+- **CCNA** (`/ccna`) — Cisco 200-301 **flashcards** (`/ccna/flashcards`), a **practice quiz**
+  (`/ccna/quiz`) and **revision notes** (`/ccna/notes`).
 
 The sources share a build, a theme and a Docker image, and nothing else — separate data,
 separate save files. (The old `/flashcards` URL redirects to `/dsai/flashcards`.)
@@ -21,7 +21,7 @@ A responsive (web + mobile) multiple-choice quiz app for preparing for the **Goo
 Machine Learning Engineer** certification exam. It reframes studying as *evaluating a model (you)*:
 practice one question at a time with instant correct/incorrect feedback and an explanation, a live
 **accuracy** readout, and a **coverage minimap** of the whole question bank that fills in as you go.
-On phones and tablets, open **Question map** to jump to a numbered question. PMLE, AIF and DSAI
+On phones and tablets, open **Question map** to jump to a numbered question. All four quizzes
 also support typing a question number in the navigation bar and pressing Enter.
 
 Every question is tagged with its section of the official exam guide, so the **exam sections** panel
@@ -133,7 +133,24 @@ have the pictures there as well, copy `public/ccna-cards/` over, or run `npm run
 package.
 
 The [coverage review](REVIEW-CCNA.md) lists sources, gaps and examples. The exam guide ends with three
-troubleshooting cases. There is no CCNA quiz yet.
+troubleshooting cases.
+
+### CCNA quiz (`/ccna/quiz`)
+
+`data/ccna-questions.json` contains **1,204 multiple-choice questions** from the 2024 PDF, including
+164 with multiple answers. IDs match the PDF. The 155 drag-and-drop tasks and 36 simulations have
+no multiple-choice key. The five filters group questions by the closest v2.0 study domain. The
+bank predates v2.0 and includes older topics. The displayed weights come from the v2.0 guide.
+
+Grading uses the printed key. **Needs review** marks 176 questions where the leading community
+vote differs and three with incomplete or contradictory instructions. Check an answer to see the
+matching revision page, the source explanation where available and any review note. Edit the JSON
+directly for corrections. Keep IDs and option labels stable so saved picks still work.
+
+The 419 exhibits stay local. With Poppler's `pdftohtml` on PATH and the original
+`../Cisco-CCNA-200-301/200-301-exam-dump.pdf` present, run `npm run exhibits:ccna` **before building**
+to restore `public/ccna-quiz/`. Builds without those images offer 793 questions and keep saved
+answers for hidden questions. Do not publish a Docker image containing the extracted exhibits.
 
 ## Develop
 
@@ -148,6 +165,7 @@ npm run cards           # rebuild data/cards.json from ../DSAI/*.csv
 npm run validate:cards  # integrity check of data/cards.json
 npm run mcq             # rebuild data/dsai-questions.json from ../DSAI/*.json (validates as it goes)
 npm run cards:ccna      # rebuild data/ccna-cards.json and its pictures from the Anki package and v2-cards.json
+npm run exhibits:ccna   # restore CCNA quiz images from the local PDF (Poppler)
 npm run notes:ccna      # rebuild data/ccna-notes.json from the CCNA revision pages
 ```
 
@@ -171,6 +189,7 @@ scripts/build-cards.mjs         DSAI CSVs -> data/cards.json (zero-dep)
 scripts/build-mcq.mjs           DSAI JSON -> data/dsai-questions.json (zero-dep)
 scripts/build-notes.mjs         revision pages (DSAI, or CCNA with `ccna`) -> data/*notes.json
 scripts/extract-ccna-cards.mjs  Anki .apkg + v2-cards.json -> data/ccna-cards.json + public/ccna-cards/
+scripts/extract-ccna-exhibits.mjs  CCNA PDF + data/ccna-questions.json -> public/ccna-quiz/
 scripts/dsai-common.mjs         shared: DSAI dir, file name -> course/unit, content-hash ids
 data/questions.json             PMLE question bank       (baked into the bundle)
 data/cards.json                 DSAI flashcard deck      (baked into the bundle)
@@ -192,7 +211,7 @@ components/McqCard.tsx          one DSAI question: hint, options, per-option exp
 components/RichText.tsx         renders `code` and KaTeX math inline
 components/Notes*.tsx, NotePage.tsx  revision notes: index, page, contents list
 components/Tile.tsx             the big pickable cards on /, /dsai and /ccna
-components/ModeSwitch.tsx       home link, plus the cards <-> quiz switch inside DSAI
+components/ModeSwitch.tsx       home link and study mode switch for DSAI and CCNA
 app/                            / (source picker), /pmle, /aif, /dsai/…, /ccna/…
 ```
 
@@ -200,4 +219,4 @@ Nothing leaves the browser and there are no accounts. Each mode has its own save
 `localStorage`: the quiz stores position, answers and mode under `pmle-practice-v3`; the flashcards
 store per-card scheduling, daily counts and limits under `msc-cards-srs-v1` (DSAI) and
 `ccna-cards-srs-v1` (CCNA); the DSAI quiz stores
-answers, order and filter under `dsai-mcq-v1`.
+answers, order and filter under `dsai-mcq-v1`. The CCNA quiz uses `ccna-practice-v1`.

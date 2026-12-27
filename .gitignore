@@ -19,3 +19,5 @@ AIF-C01/*.pdf
 !/Cisco-CCNA-200-301/v2-cards.json
 # The deck's pictures are those slides too. `npm run cards:ccna` extracts them here.
 /quiz-app/public/ccna-cards/
+# Extracted question exhibits stay with the local copy of the exam PDF.
+/quiz-app/public/ccna-quiz/

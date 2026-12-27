@@ -13,9 +13,9 @@ const MODES: Record<"pmle" | "dsai" | "ccna", Mode[]> = {
     { href: "/dsai/quiz", label: "Quiz", title: "DSAI multiple-choice questions" },
     { href: "/dsai/notes", label: "Notes", title: "DSAI revision notes, one page per lecture" },
   ],
-  // No quiz until there is a question bank for it.
   ccna: [
     { href: "/ccna/flashcards", label: "Cards", title: "CCNA flashcards with spaced repetition" },
+    { href: "/ccna/quiz", label: "Quiz", title: "CCNA multiple-choice questions" },
     { href: "/ccna/notes", label: "Notes", title: "CCNA revision notes, one page per section" },
   ],
 };

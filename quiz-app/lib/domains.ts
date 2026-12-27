@@ -102,6 +102,36 @@ export const AIF_DOMAINS: Domain[] = [
   },
 ];
 
+// Study groups and weights follow /ccna/notes/guide. The older practice bank also covers
+// material outside that guide, including EIGRP, QoS and REST.
+export const CCNA_DOMAINS: Domain[] = [
+  {
+    id: 1, name: "Infrastructure", weight: 25,
+    title: "Network Infrastructure and Connectivity",
+    blurb: "Ethernet, cabling, IP addressing, wireless, DHCP and virtualisation.",
+  },
+  {
+    id: 2, name: "Switching", weight: 25,
+    title: "Switching and Network Access",
+    blurb: "VLANs, trunks, EtherChannel, spanning tree and neighbour discovery.",
+  },
+  {
+    id: 3, name: "IP routing", weight: 20,
+    title: "IP Routing",
+    blurb: "Routing tables, static routes, OSPF and first-hop redundancy.",
+  },
+  {
+    id: 4, name: "Services & security", weight: 20,
+    title: "Network Services and Security",
+    blurb: "Device access, switch security, VPNs, ACLs and NAT.",
+  },
+  {
+    id: 5, name: "Operations", weight: 10,
+    title: "AI, and Network Operations and Management",
+    blurb: "Controllers, automation, configuration management, SNMP and syslog.",
+  },
+];
+
 export function getDomain(id: number): Domain | undefined {
   return DOMAINS.find((d) => d.id === id);
 }

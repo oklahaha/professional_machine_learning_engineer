@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
+import Link from "next/link";
+import Picture from "./Picture";
 import type { Question } from "@/lib/questions";
 import { parseNumberedSteps, parseReferences, splitCodeBlocks, splitExplanation } from "@/lib/format";
 import type { Domain } from "@/lib/domains";
@@ -186,7 +188,7 @@ export default function QuestionCard({
           )}
           {question.needsReview ? (
             <span
-              title={question.reviewNote ?? `Auto-extracted with possible defects: ${question.flags.join(", ")}`}
+              title={revealed ? question.reviewNote : "Check the review note after answering."}
               className="flex items-center gap-1 rounded-[3px] border border-amber/30 bg-amber/10 px-2 py-0.5 text-[13px] text-amber"
             >
               ⚠ Needs review
@@ -201,9 +203,14 @@ export default function QuestionCard({
 
       <div className="p-5 sm:p-8">
         <Stem text={question.question} id={stemId} />
+        {question.images?.map((image) => (
+          <div key={image.src} className="mt-4">
+            <Picture image={image} exhibit />
+          </div>
+        ))}
 
         {isMulti && (
-          <p className="mt-3 font-display text-sm font-medium text-iris">Select all that apply</p>
+          <p className="mt-3 font-display text-sm font-medium text-iris">Select {correct.length} answers</p>
         )}
 
         {/* A radio group for a single answer, checkboxes for a "choose two". */}
@@ -258,7 +265,7 @@ export default function QuestionCard({
                     {opt.label}
                   </span>
                   <span
-                    className={`pt-0.5 font-sans text-[15px] leading-relaxed sm:text-base ${
+                    className={`min-w-0 whitespace-pre-wrap pt-0.5 font-sans text-[15px] leading-relaxed sm:text-base ${
                       revealed && !isAnswer && !chosen ? "text-mist" : "text-paperdim"
                     }`}
                   >
@@ -349,12 +356,14 @@ export default function QuestionCard({
 
         {revealed && (
           <div className="animate-verdict-in holo mt-6 rounded-md border-l-2 border-l-signal/70 p-5">
-            <h3 className="mb-2 font-display text-base font-semibold text-signal">Explanation</h3>
+            <h3 className="mb-2 font-display text-base font-semibold text-signal">
+              {question.note && !question.explanation ? "Review" : "Explanation"}
+            </h3>
             {/* One paragraph per option discussed (lib/format.ts), not one wall of text. */}
             <div className="space-y-3 font-sans text-[15px] leading-relaxed text-paperdim sm:text-base">
               {explanation.paragraphs.length > 0 ? (
                 explanation.paragraphs.map((p, i) => <p key={i}>{p}</p>)
-              ) : (
+              ) : question.note ? null : (
                 <p>No explanation available for this question.</p>
               )}
             </div>
@@ -372,7 +381,14 @@ export default function QuestionCard({
                 )}
               </div>
             )}
-            {domain && (
+            {question.note ? (
+              <Link
+                href={`/ccna/notes/s${String(question.note.section).padStart(2, "0")}`}
+                className="mt-1 inline-block text-sm text-signal underline-offset-4 hover:underline"
+              >
+                Section {question.note.section} · {question.note.title} <span aria-hidden>→</span>
+              </Link>
+            ) : domain && (
               <p className="hud-label mt-3">
                 Exam guide §{domain.id}, {domain.title} (about {domain.weight}% of the exam):{" "}
                 {domain.blurb}

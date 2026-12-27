@@ -6,10 +6,12 @@ import { HomeLink } from "@/components/ModeSwitch";
 import StyleToggle from "@/components/StyleToggle";
 import Tile from "@/components/Tile";
 import { CCNA_NOTES } from "@/lib/notes";
+import { questionCount } from "@/lib/ccna-quiz";
+import { CCNA_DOMAINS } from "@/lib/domains";
 
 export const metadata: Metadata = {
   title: "CCNA Study",
-  description: "Cisco CCNA 200-301 v2.0 — flashcards and revision notes, by exam domain and section.",
+  description: "Cisco CCNA 200-301 practice quiz, flashcards and revision notes by domain and section.",
 };
 
 // Read at build time on the server; no bank ships to the browser from this page.
@@ -40,7 +42,7 @@ export default function Page() {
         </div>
       </header>
 
-      <div className="grid gap-3 sm:gap-5 md:grid-cols-2">
+      <div className="grid gap-3 sm:gap-5 md:grid-cols-2 lg:grid-cols-3">
         <Tile
           href="/ccna/flashcards"
           glyph="▣"
@@ -53,6 +55,19 @@ export default function Page() {
           ]}
           action="Review Cards"
           badge={<HomeProgress storageKey="ccna-cards-srs-v1" mode="srs" />}
+        />
+        <Tile
+          href="/ccna/quiz"
+          glyph="◉"
+          title="Quiz"
+          subtitle="Multiple choice · 2024 bank"
+          blurb="Check your answers by topic and open the matching notes."
+          stats={[
+            { label: "questions", value: questionCount },
+            { label: "domains", value: CCNA_DOMAINS.length },
+          ]}
+          action="Take the Quiz"
+          badge={<HomeProgress storageKey="ccna-practice-v1" mode="quiz" />}
         />
         <Tile
           href="/ccna/notes"

@@ -10,6 +10,7 @@
     "validate": "node scripts/validate-questions.mjs",
     "validate:aif": "node scripts/validate-questions.mjs aif",
     "extract:aif": "node scripts/extract-aif.mjs",
+    "exhibits:ccna": "node scripts/extract-ccna-exhibits.mjs",
     "validate:cards": "node scripts/validate-cards.mjs",
     "mcq": "node scripts/build-mcq.mjs",
     "notes": "node scripts/build-notes.mjs",

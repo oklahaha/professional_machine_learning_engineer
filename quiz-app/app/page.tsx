@@ -6,6 +6,7 @@ import pmleRaw from "@/data/questions.json";
 import HomeProgress from "@/components/HomeProgress";
 import StyleToggle from "@/components/StyleToggle";
 import Tile from "@/components/Tile";
+import { questionCount as ccnaQuestions } from "@/lib/ccna-quiz";
 
 // A server component: the bank sizes are read at build time, and none of the banks is
 // shipped to the browser from this page — each source loads its own data on its own route.
@@ -59,14 +60,19 @@ export default function Home() {
           glyph="❖"
           title="CCNA"
           subtitle="Cisco · 200-301 v2.0"
-          blurb="Review flashcards, section notes and the exam guide."
+          blurb="Practise quiz questions, review flashcards and read the exam guide."
           stats={[
             { label: "flashcards", value: ccnaCount },
+            { label: "questions", value: ccnaQuestions },
             { label: "sections", value: sectionCount },
-            { label: "exam domains", value: 5 },
           ]}
           action="Study CCNA"
-          badge={<HomeProgress storageKey="ccna-cards-srs-v1" mode="srs" />}
+          badge={
+            <>
+              <HomeProgress storageKey="ccna-cards-srs-v1" mode="srs" />
+              <HomeProgress storageKey="ccna-practice-v1" mode="quiz" />
+            </>
+          }
         />
         <Tile
           href="/dsai"

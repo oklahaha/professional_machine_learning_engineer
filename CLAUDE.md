@@ -15,13 +15,11 @@ share a build, a theme and a Docker image. `/` is a home page that picks one:
   `/dsai/flashcards` — **Anki-style spaced repetition** built from `DSAI/*.csv`; `/dsai/quiz` —
   **multiple choice** built from `DSAI/*.json`; and `/dsai/notes` — **revision notes**, one page per
   lecture, built from `DSAI/revision-notes/*.html`. `/flashcards` 308-redirects to `/dsai/flashcards`.
-- **CCNA** — `/ccna` (a hub) with two modes for the **Cisco CCNA 200-301** exam, **version 2.0** (from
-  3 February 2027): `/ccna/flashcards`, mostly from an Anki deck, and `/ccna/notes`, an exam guide and one
-  page per course section. They are the DSAI flashcards and notes with other data — see "CCNA" below. **There is no quiz yet**: it waits for
-  the exam dump, and the UI deliberately shows no placeholder for it.
+- **CCNA** — `/ccna` offers `/ccna/flashcards` and `/ccna/notes` for **Cisco CCNA 200-301 v2.0** (from
+  3 February 2027) and a multiple-choice quiz at `/ccna/quiz` from the 2024 bank.
 
-PMLE and AIF-C01 share the whole quiz UI (see below) but no data and no localStorage key.
-The three quizzes share `validAnswers` for checking saved selections against their own banks.
+PMLE, AIF-C01 and CCNA share the quiz UI. Each has its own data and localStorage key.
+All four quizzes share `validAnswers` for checking saved selections against their own banks.
 Within DSAI the cards and quiz share `lib/dsai.ts` (unit derivation, course
 labels), `lib/deck.ts` (the course/unit filter) and `RichText` (inline `code` + KaTeX `$math$`); the
 notes share none of those, only the `DSAI/` folder and the `ModeSwitch`.
@@ -41,6 +39,7 @@ npm run cards      # rebuild data/cards.json from DSAI/*.csv (safe to re-run)
 npm run mcq        # rebuild data/dsai-questions.json from DSAI/*.json (safe to re-run; validates)
 npm run notes      # rebuild data/notes.json from DSAI/revision-notes/*.html (safe to re-run; validates)
 npm run cards:ccna # rebuild data/ccna-cards.json and public/ccna-cards/ from the Anki .apkg and v2-cards.json (safe to re-run)
+npm run exhibits:ccna # restore public/ccna-quiz/ from the local PDF (needs pdftohtml)
 npm run notes:ccna # rebuild data/ccna-notes.json from Cisco-CCNA-200-301/revision-notes/*.html (same builder)
 npm run validate:cards  # structural integrity check of data/cards.json
 npx tsc --noEmit   # type-check the app and Node tests
@@ -365,7 +364,7 @@ and the `ModeSwitch` pill.
   not ours to redistribute; `.gitignore` lets through only `revision-notes/` and `v2-cards.json`. The
   `PDF/` folder in it is a second, older course: its OSPFv3 and wireless slides fed the notes. The card
   pictures are slides as well, so `quiz-app/public/ccna-cards/` is ignored too: a build from git shows each
-  picture's alt text instead (`Picture` in `Flashcard.tsx`). A Docker image built where the pictures are does
+  picture's alt text instead (`Picture.tsx`). A Docker image built where the pictures are does
   contain them, so do not push one to a public registry.
 - **Cards.** `scripts/extract-ccna-cards.mjs` (zero-dep: `unzip`, plus Node's own zstd and `node:sqlite`,
   so it needs a recent Node) writes **999 cards**. The Anki deck supplies 814. The other 185
@@ -406,8 +405,14 @@ and the `ModeSwitch` pill.
   only a bare `<pre><code>` and would read `R1#show …` as a Python comment; a test fails if a prompt lands
   in a coloured block. Diagrams are plain ASCII, since the monospace font has no CJK, and fit the desktop
   column at 69 characters (64 inside a box).
-- **The quiz.** `PracticeApp` already takes a `bank` (see AIF-C01). When the dump arrives, add its JSON, a
-  `/ccna/quiz` route, a `ModeSwitch` entry and a tile on the hub.
+- **The quiz.** `CcnaQuizApp` uses `PracticeApp` with `data/ccna-questions.json` and `ccna-practice-v1`.
+  Keep the PDF ids and printed labels when editing the curated bank. It has 1,204 multiple-choice
+  questions and excludes drag-and-drop tasks and simulations. The five groups follow the closest
+  revision section, including older topics outside v2.0. Each question links to a note after checking.
+  Keep community-vote letters in original label space. `lib/present.ts` remaps them on display.
+  The 419 exhibits stay out of Git. Run `npm run exhibits:ccna` before building to restore them.
+  `lib/ccna-quiz.ts` identifies missing exhibits server-side. Hide those questions from practice
+  and totals without removing their answers from storage. See `quiz-app/README.md`.
 
 ## Working notes
 

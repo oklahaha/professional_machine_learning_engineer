@@ -41,7 +41,7 @@ const resendMono = localFont({
 export const metadata: Metadata = {
   title: "Study Console",
   description:
-    "Practice the Google PMLE and AWS AIF-C01 exam banks, and study Cisco CCNA and the MSc in Data Science & AI with flashcards and notes.",
+    "Practice Google PMLE and AWS AIF-C01 exam questions, and study Cisco CCNA and Data Science & AI with quizzes, flashcards and notes.",
 };
 
 export const viewport: Viewport = {

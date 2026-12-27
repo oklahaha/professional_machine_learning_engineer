@@ -5,16 +5,18 @@ import type { Question } from "@/lib/questions";
 import { presentQuestion } from "@/lib/present";
 import { filterByDomain, type Domain } from "@/lib/domains";
 import DomainPanel, { type DomainStat } from "./DomainPanel";
-import { HomeLink } from "./ModeSwitch";
+import ModeSwitch, { HomeLink } from "./ModeSwitch";
 import StyleToggle from "./StyleToggle";
 import QuestionCard from "./QuestionCard";
 import { parsePractice, type Answers, type Persisted } from "@/lib/practice-store";
 
-/** One exam bank. PMLE and AIF-C01 each render this app with their own; nothing else differs. */
+/** One exam bank. CCNA also has other study modes and locally extracted exhibits. */
 export type Bank = {
   questions: Question[];
   domains: Domain[];
-  storageKey: string; // localStorage key; one per bank, so the two never see each other's answers
+  storageKey: string;
+  source?: "ccna";
+  unavailable?: Set<number>;
   name: string; // short code in the title: "PMLE"
   subtitle: string; // the exam's full name
 };
@@ -57,7 +59,13 @@ function load({ questions, domains, storageKey }: Bank): Persisted | null {
   }
 }
 
-// `bank` must be a module-level constant (see PmleApp / AifApp): the effects below read it once.
+// Keep the full saved order and answers even if a build is missing some exhibits.
+function available(order: number[], bank: Bank) {
+  const { unavailable, questions } = bank;
+  return unavailable?.size ? order.filter((i) => !unavailable.has(questions[i].id)) : order;
+}
+
+// Keep the bank stable: the effects below read it once.
 export default function PracticeApp({ bank }: { bank: Bank }) {
   const { questions, domains: DOMAINS, storageKey: STORAGE_KEY } = bank;
   const [baseOrder, setBaseOrder] = useState<number[]>(() => sequentialOrder(questions.length));
@@ -85,14 +93,15 @@ export default function PracticeApp({ bank }: { bank: Bank }) {
       start = 0;
     }
     const qid = Number(url.get("q"));
-    const at = url.has("q") ? ord.findIndex((i) => questions[i].id === qid) : -1;
+    const playable = available(ord, bank);
+    const at = url.has("q") ? playable.findIndex((i) => questions[i].id === qid) : -1;
     if (at >= 0) {
-      let run = filterByDomain(ord, domains, (i) => questions[i].domain);
-      if (!run.includes(ord[at])) {
+      let run = filterByDomain(playable, domains, (i) => questions[i].domain);
+      if (!run.includes(playable[at])) {
         domains = [];
-        run = ord;
+        run = playable;
       }
-      start = run.indexOf(ord[at]);
+      start = run.indexOf(playable[at]);
     }
 
     setBaseOrder(ord);
@@ -129,8 +138,8 @@ export default function PracticeApp({ bank }: { bank: Bank }) {
   // exam sections. filterByDomain guarantees a non-empty result, so `order[pos]` is always
   // a real question.
   const order = useMemo(
-    () => filterByDomain(baseOrder, domainFilter, (i) => questions[i].domain),
-    [baseOrder, domainFilter],
+    () => filterByDomain(available(baseOrder, bank), domainFilter, (i) => questions[i].domain),
+    [baseOrder, domainFilter, bank],
   );
 
   // Clamp on read: `order` shrinks the moment a filter is applied, and rawPos may point
@@ -224,6 +233,7 @@ export default function PracticeApp({ bank }: { bank: Bank }) {
       DOMAINS.map((d) => [d.id, { total: 0, answered: 0, correct: 0 }]),
     );
     for (const item of questions) {
+      if (bank.unavailable?.has(item.id)) continue;
       const s = stats.get(item.domain);
       if (!s) continue;
       s.total++;
@@ -316,7 +326,7 @@ export default function PracticeApp({ bank }: { bank: Bank }) {
     if (!hydrated) return;
     function onKey(e: KeyboardEvent) {
       const el = e.target as HTMLElement | null;
-      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable || el.closest("dialog"))) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key.toLowerCase();
       const labels = view.question.options.map((o) => o.label);
@@ -349,17 +359,22 @@ export default function PracticeApp({ bank }: { bank: Bank }) {
         </div>
         <div className="col-span-2 min-w-0 sm:col-span-1 sm:col-start-1 sm:row-start-2">
           <div className="mt-1.5 flex items-center gap-2.5">
-            <span aria-hidden className="neon-glyph text-lg">◇</span>
+            <span aria-hidden className="neon-glyph text-lg">{bank.source ? "❖" : "◇"}</span>
             <h1 className="neon-title text-balance font-display text-2xl font-semibold tracking-tight sm:text-3xl">
-              <span translate="no">{bank.name}</span> Eval Console
+              <span translate="no">{bank.name}</span> {bank.source ? "Quiz" : "Eval Console"}
             </h1>
           </div>
           <p className="hud-label mt-1">{bank.subtitle}</p>
         </div>
 
-        <div className="col-start-2 row-start-1 sm:row-span-2">
+        <div className={`col-start-2 row-start-1 justify-self-end ${bank.source ? "" : "sm:row-span-2"}`}>
           <StyleToggle />
         </div>
+        {bank.source && (
+          <div className="seg col-span-2 mt-3 justify-self-start sm:col-span-1 sm:col-start-2 sm:row-start-2 sm:justify-self-end">
+            <ModeSwitch source={bank.source} />
+          </div>
+        )}
       </header>
 
       <div className="study-grid">

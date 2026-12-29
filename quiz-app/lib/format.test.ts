@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import questions from "../data/questions.json" with { type: "json" };
 import { parseNumberedSteps, parseReferences, splitCodeBlocks, splitExplanation } from "./format.ts";
+import { presentQuestion } from "./present.ts";
 
 test("splits a numbered procedure onto one step per line", () => {
   const r = parseNumberedSteps(
@@ -233,6 +234,27 @@ test("every explanation in the question bank splits without losing text", () => 
     if (furtherReading.length > 1) lists += 1;
   }
   // Exact counts, like the other bank-wide guards: a data edit that changes them is noticed.
-  assert.equal(multi, 165, "expected 165 explanations to break into paragraphs");
-  assert.equal(lists, 13, "expected 13 explanations with a bracketed reference list");
+  assert.equal(multi, 417, "expected all 417 explanations to break into paragraphs");
+  assert.equal(lists, 0, "expected 0 explanations with a bracketed reference list");
+});
+
+test("every PMLE explanation covers all options and stays consistent after option shuffling", () => {
+  for (const q of questions) {
+    for (const seed of [1, 42, 2026]) {
+      const { question: view } = presentQuestion(q, seed);
+      for (const opt of view.options) {
+        const isAns = view.answers.includes(opt.label);
+        const expected = `Option ${opt.label}（${isAns ? "正確" : "錯誤"}）`;
+        const opposite = `Option ${opt.label}（${isAns ? "錯誤" : "正確"}）`;
+        assert.ok(
+          view.explanation.includes(expected),
+          `Q${q.id} (seed ${seed}): missing "${expected}" after shuffle`,
+        );
+        assert.ok(
+          !view.explanation.includes(opposite),
+          `Q${q.id} (seed ${seed}): found contradictory "${opposite}" after shuffle`,
+        );
+      }
+    }
+  }
 });
